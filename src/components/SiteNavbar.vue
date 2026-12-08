@@ -238,7 +238,6 @@ async function handleLogout() {
           </span>
           <span class="vnav__brand-text">
             <span class="vnav__title">{{ siteConfig.serverName }}</span>
-            <span class="vnav__meta">{{ activeMetaLine }}</span>
           </span>
         </RouterLink>
 
@@ -589,7 +588,7 @@ async function handleLogout() {
 }
 
 .vnav__container {
-  width: min(100% - 1.5rem, 1440px);
+  width: min(100% - 1.5rem, 1480px);
   margin-inline: auto;
 }
 
@@ -598,10 +597,10 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
+  gap: 0.45rem;
   width: 100%;
-  min-height: 3.85rem;
-  padding: 0.42rem 0.55rem;
+  min-height: 3.75rem;
+  padding: 0.4rem 0.6rem;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(8, 9, 14, 0.72);
@@ -698,8 +697,8 @@ async function handleLogout() {
 .vnav__nav {
   display: none;
   align-items: center;
-  gap: 0.16rem;
-  margin-left: 0.35rem;
+  gap: 0.12rem;
+  margin-left: 0.25rem;
   margin-right: auto;
   min-width: 0;
 }
@@ -707,10 +706,10 @@ async function handleLogout() {
 .vnav__link {
   display: inline-flex;
   align-items: center;
-  gap: 0.34rem;
-  padding: 0.44rem 0.64rem;
+  gap: 0.32rem;
+  padding: 0.42rem 0.54rem;
   border-radius: 11px;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
   color: #b4bacb;
   white-space: nowrap;
@@ -1166,24 +1165,16 @@ async function handleLogout() {
   }
 }
 
-@media (min-width: 1120px) and (max-width: 1580px) {
-  .vnav__meta { display: none; }
-}
-
-@media (min-width: 1120px) and (max-width: 1480px) {
+@media (min-width: 1120px) and (max-width: 1380px) {
   .vnav__ext { display: none; }
-  .vnav__cmd-kbd { display: none; }
-  .vnav__cmd-btn { padding: 0 0.5rem; }
 }
 
-@media (min-width: 1120px) and (max-width: 1320px) {
-  .vnav__link { padding: 0.42rem 0.5rem; font-size: 0.79rem; }
+@media (min-width: 1120px) and (max-width: 1260px) {
+  .vnav__link { padding: 0.4rem 0.46rem; font-size: 0.78rem; }
   .vnav__link-ic { display: none; }
-  .vnav__srv-name { max-width: 5.4rem; }
-  .vnav__user-name { max-width: 5rem; }
-}
-
-@media (min-width: 1120px) and (max-width: 1200px) {
-  .vnav__brand-text { display: none; }
+  .vnav__cmd-kbd { display: none; }
+  .vnav__cmd-btn { padding: 0 0.48rem; }
+  .vnav__srv-name { max-width: 6rem; }
+  .vnav__user-name { max-width: 5.2rem; }
 }
 </style>
