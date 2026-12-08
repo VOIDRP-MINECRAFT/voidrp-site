@@ -51,6 +51,22 @@ function headUrl(nick) {
   return `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
 }
 
+function body3dUrl(nick, rank) {
+  return `https://mc-heads.net/body/${encodeURIComponent(nick)}/${rank === 3 ? 'left' : 'right'}`
+}
+
+function onBodyError(event, nick) {
+  const img = event.target
+  if (!img.dataset.fallback) {
+    img.dataset.fallback = '1'
+    img.classList.add('is-head-fb')
+    img.src = headUrl(nick)
+  } else if (img.dataset.fallback === '1') {
+    img.dataset.fallback = '2'
+    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/96`
+  }
+}
+
 function onHeadError(event, nick) {
   const img = event.target
   if (!img.dataset.fallback) {
@@ -141,26 +157,35 @@ onMounted(load)
         </div>
 
         <template v-if="activeCategory">
-          <!-- Top-3 Podium -->
+          <!-- Top-3 Full-Body 3D Skins Voxel Podium -->
           <div v-if="podiumEntries.length === 3" class="ptop__podium page-entry">
             <RouterLink
               v-for="p in podiumEntries"
               :key="p.minecraft_nickname"
               :to="`/u/${p.minecraft_nickname}`"
-              class="ptop__pod void-glare"
+              class="ptop__pod"
               :class="`ptop__pod--${p.rank}`"
             >
-              <span class="ptop__medal">{{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}</span>
-              <img
-                :src="headUrl(p.minecraft_nickname)"
-                :alt="p.minecraft_nickname"
-                class="ptop__pod-ava"
-                loading="lazy"
-                @error="e => onHeadError(e, p.minecraft_nickname)"
-              />
-              <span class="ptop__pod-nick">{{ p.minecraft_nickname }}</span>
-              <span class="ptop__pod-val">{{ fmtValue(p, activeCategory) }}</span>
-              <span class="ptop__pod-rank">#{{ p.rank }}</span>
+              <span class="ptop__medal" :class="`is-m${p.rank}`" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+                  <path v-if="p.rank === 1" d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm2.5 13h13v2h-13v-2Z" />
+                  <polygon v-else points="12,3 19,12 12,21 5,12" />
+                </svg>
+              </span>
+              <div class="ptop__figure">
+                <img
+                  :src="body3dUrl(p.minecraft_nickname, p.rank)"
+                  :alt="p.minecraft_nickname"
+                  class="ptop__body3d"
+                  loading="lazy"
+                  @error="e => onBodyError(e, p.minecraft_nickname)"
+                />
+              </div>
+              <div class="ptop__block void-glare">
+                <span class="ptop__pod-rank">#{{ p.rank }}</span>
+                <span class="ptop__pod-nick">{{ p.minecraft_nickname }}</span>
+                <span class="ptop__pod-val">{{ fmtValue(p, activeCategory) }}</span>
+              </div>
             </RouterLink>
           </div>
 
@@ -249,36 +274,62 @@ onMounted(load)
 
 .ptop__podium {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
-  gap: 1rem; margin-bottom: 1.35rem;
+  gap: 1.2rem; max-width: 900px; margin: 1.2rem auto 1.8rem;
 }
 .ptop__pod {
   position: relative; display: flex; flex-direction: column; align-items: center;
-  padding: 1.4rem 1rem 1.05rem; border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  background: #0b0c12; text-align: center;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  text-align: center;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.ptop__pod:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.45); }
-.ptop__pod--1 {
-  padding-top: 1.85rem;
-  border-color: rgba(var(--site-gold-rgb), 0.48);
-  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.18), transparent 72%), #0c0c12;
-  box-shadow: 0 22px 56px rgba(245, 185, 66, 0.14);
+.ptop__pod:hover { transform: translateY(-6px); }
+.ptop__medal {
+  display: inline-grid; place-items: center; margin-bottom: 0.35rem;
+  color: #fde047;
+  filter: drop-shadow(0 4px 12px rgba(245, 185, 66, 0.5));
 }
-.ptop__medal { font-size: 1.5rem; line-height: 1; }
-.ptop__pod-ava {
-  width: 54px; height: 54px; margin-top: 0.7rem; border-radius: 12px;
-  image-rendering: pixelated; border: 1px solid rgba(255, 255, 255, 0.16); background: #141620;
+.ptop__medal.is-m2 { color: #cbd5e1; }
+.ptop__medal.is-m3 { color: #fdba74; }
+.ptop__figure {
+  height: 170px; display: flex; align-items: flex-end; justify-content: center;
+  z-index: 2; margin-bottom: -10px;
 }
-.ptop__pod--1 .ptop__pod-ava { width: 66px; height: 66px; border-color: rgba(var(--site-gold-rgb), 0.65); }
+.ptop__pod--1 .ptop__figure { height: 198px; }
+.ptop__body3d {
+  max-height: 100%; width: auto; object-fit: contain;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.78));
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ptop__pod:hover .ptop__body3d { transform: scale(1.06) translateY(-3px); }
+.ptop__body3d.is-head-fb { width: 72px; height: 72px; margin-bottom: 18px; border-radius: 12px; image-rendering: pixelated; }
+.ptop__block {
+  width: 100%; padding: 1.2rem 1rem 1.05rem; border-radius: 10px;
+  border: 2px solid rgba(203, 213, 225, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, #131521 26%, #0c0d14 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.16), 0 6px 0 #05060b, 0 20px 44px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; align-items: center;
+}
+.ptop__pod--1 .ptop__block {
+  padding-top: 1.5rem; padding-bottom: 1.3rem;
+  border-color: rgba(250, 204, 21, 0.62);
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(245, 185, 66, 0.28), transparent 72%), linear-gradient(180deg, rgba(253, 224, 71, 0.16) 0%, #17130c 30%, #0d0c12 100%);
+  box-shadow: inset 0 3px 0 rgba(254, 240, 138, 0.42), 0 6px 0 #261904, 0 22px 52px rgba(245, 185, 66, 0.22);
+}
+.ptop__pod--3 .ptop__block {
+  border-color: rgba(234, 155, 92, 0.42);
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(234, 155, 92, 0.18), transparent 72%), #0c0d13;
+}
+.ptop__pod-rank {
+  padding: 0.14rem 0.55rem; border-radius: 6px; background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800; color: #cbd5e1;
+}
+.ptop__pod--1 .ptop__pod-rank { background: #f5b942; color: #1c1100; }
+.ptop__pod--3 .ptop__pod-rank { background: rgba(234, 155, 92, 0.24); color: #fdba74; }
 .ptop__pod-nick {
-  margin-top: 0.75rem; font-weight: 800; font-size: 0.98rem; color: #fff;
+  margin-top: 0.55rem; font-family: var(--font-display); font-weight: 800; font-size: 1rem; color: #fff;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.ptop__pod-val { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; color: var(--acc-pale); }
+.ptop__pod-val { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; color: var(--acc-pale); }
 .ptop__pod--1 .ptop__pod-val { color: #fde68a; }
-.ptop__pod-rank { margin-top: 0.7rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--site-text-dim); }
 
 .ptop__board { padding: 0; overflow: hidden; }
 .ptop__board-head {

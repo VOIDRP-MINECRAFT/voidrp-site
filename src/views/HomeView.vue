@@ -170,32 +170,112 @@ const launcherOs = ref('win')
 
 // ── Interactive Battle Pass Preview tiers ──────────────────────────────────
 const activeBpTier = ref(2)
+const activeHotbarSlot = ref(0)
+
+const hotbarItems = computed(() => [
+  {
+    key: '1',
+    code: 'SYS · 01',
+    color: '#c4b5fd',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M4 4h3v3h2V4h6v3h2V4h3v7h-2v9H6v-9H4V4Zm6 9v7h4v-7h-4Z"/></svg>',
+    title: t('features.nations'),
+    rarity: isEn.value ? '✦ Mythic Mechanics · Geopolitics' : '✦ Мифическая механика · Геополитика',
+    lore: t('features.nationsDesc'),
+    stat: isEn.value ? '+ Territory Control · Treasury · Officers' : '+ Контроль территорий · Казна · Офицеры',
+    to: '/nations',
+    cta: isEn.value ? 'Open Nations →' : 'Открыть державы →',
+  },
+  {
+    key: '2',
+    code: 'SYS · 02',
+    color: '#7dd3fc',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M12 2 4 5.5v6c0 5.4 3.4 9.8 8 11.5 4.6-1.7 8-6.1 8-11.5v-6L12 2Zm0 4.2 4 1.8v3.6c0 3.2-1.8 5.9-4 7.1-2.2-1.2-4-3.9-4-7.1V8l4-1.8Z"/></svg>',
+    title: t('features.alliances'),
+    rarity: isEn.value ? '✦ Epic Pact · Diplomacy' : '✦ Эпический пакт · Дипломатия',
+    lore: t('features.alliancesDesc'),
+    stat: isEn.value ? '+ Military Blocks · Trade Unions' : '+ Военные блоки · Торговые союзы',
+    to: '/alliances',
+    cta: isEn.value ? 'Open Alliances →' : 'Открыть альянсы →',
+  },
+  {
+    key: '3',
+    code: 'SYS · 03',
+    color: '#6ee7b7',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><polygon points="12,2 20,9 12,22 4,9"/></svg>',
+    title: t('features.economy'),
+    rarity: isEn.value ? '✦ Live Exchange · Player Market' : '✦ Живая биржа · Экономика игроков',
+    lore: t('features.economyDesc'),
+    stat: isEn.value ? '+ Order Book · Real Supply & Demand' : '+ Стакан ордеров · Реальный спрос и цены',
+    to: '/market',
+    cta: isEn.value ? 'Open Market →' : 'Открыть биржу →',
+  },
+  {
+    key: '4',
+    code: 'SYS · 04',
+    color: '#fde047',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="22" height="22"><circle cx="12" cy="12" r="9"/><polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="currentColor" stroke="none"/></svg>',
+    title: t('features.map'),
+    rarity: isEn.value ? '✦ Arcane Atlas · BlueMap 3D' : '✦ Атлас мира · BlueMap 3D',
+    lore: t('features.mapDesc'),
+    stat: isEn.value ? '+ Real-Time 3D Voxel World View' : '+ Живой 3D-рендер построек прямо в браузере',
+    href: mapUrl.value,
+    cta: isEn.value ? 'Launch 3D Map ↗' : 'Открыть 3D-карту ↗',
+  },
+  {
+    key: '5',
+    code: 'SYS · 05',
+    color: '#fda4af',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><rect x="7" y="3" width="10" height="10" rx="1"/><path d="M4 15h16v6H4z"/></svg>',
+    title: t('features.profiles'),
+    rarity: isEn.value ? '✦ Hero Dossier · 3D Skins' : '✦ Досье героя · 3D-скины',
+    lore: t('features.profilesDesc'),
+    stat: isEn.value ? '+ Achievements · Nation Crest · Stats' : '+ Статистика · Герб державы · Прогресс эпох',
+    to: '/players/top',
+    cta: isEn.value ? 'Top Players →' : 'Зал славы игроков →',
+  },
+  {
+    key: '6',
+    code: 'SYS · 06',
+    color: '#a5b4fc',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M10 2h4l.6 2.6 2.2.9 2.3-1.4 2.8 2.8-1.4 2.3.9 2.2L24 12v4l-2.6.6-.9 2.2 1.4 2.3-2.8 2.8-2.3-1.4-2.2.9L14 24h-4l-.6-2.6-2.2-.9-2.3 1.4-2.8-2.8 1.4-2.3-.9-2.2L0 14v-4l2.6-.6.9-2.2-1.4-2.3 2.8-2.8 2.3 1.4 2.2-.9L10 2Zm2 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>',
+    title: t('features.design'),
+    rarity: isEn.value ? '✦ 320+ Modpack · NeoForge' : '✦ Сборка 320+ модов · NeoForge',
+    lore: t('features.designDesc'),
+    stat: isEn.value ? '+ Create · Magic · RPG · Custom HUD' : '+ Create · Магия · RPG · Единый стиль',
+    to: '/mods',
+    cta: isEn.value ? 'Explore Modpack →' : 'Список модов →',
+  },
+])
 const bpPreviewTiers = computed(() => [
   {
     lvl: '05',
     tag: 'FREE',
-    icon: '🪙',
+    color: '#34d399',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" opacity="0.24"/><path d="M12 4 18.5 8v8L12 20 5.5 16V8L12 4Zm0 3.2L8.4 9.4v5.2l3.6 2.2 3.6-2.2V9.4L12 7.2Z"/></svg>',
     name: isEn.value ? 'VoidCoin Pouch' : 'Мешочек VoidCoin',
     sub: isEn.value ? 'In-game currency boost' : 'Стартовый бонус валюты',
   },
   {
     lvl: '15',
     tag: 'FREE',
-    icon: '⚡',
+    color: '#38bdf8',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M13 2 4 14h6l-1 8 11-13h-6l-1-7Z"/></svg>',
     name: isEn.value ? 'Arcane Trail' : 'Аркановый след',
     sub: isEn.value ? 'Particle aura in hub & world' : 'Эффект частиц при движении',
   },
   {
     lvl: '30',
     tag: 'PREMIUM',
-    icon: '🦇',
+    color: '#c084fc',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M12 10 3 5l2 9 4-1 3 5 3-5 4 1 2-9-9 5Z"/></svg>',
     name: isEn.value ? 'Abyssal Wings (CPM)' : 'Крылья Бездны (CPM)',
     sub: isEn.value ? '3D animated back cosmetic' : 'Анимированная 3D-косметика',
   },
   {
     lvl: '50',
     tag: 'PREMIUM',
-    icon: '👑',
+    color: '#fde047',
+    svg: '<svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm2.5 13h13v2h-13v-2Z"/></svg>',
     name: isEn.value ? 'Title «Archon of Void»' : 'Титул «Архонт Бездны»',
     sub: isEn.value ? 'Golden emblem & profile crest' : 'Золотой префикс и герб профиля',
   },
@@ -345,6 +425,20 @@ const HELPERS = [
   { key: 'stoshok', nickname: 'Stoshok', profileSlug: 'stoshok', icon: '💾' },
 ]
 const playerHead = (nick) => `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
+const playerBody3d = (nick, rank) =>
+  `https://mc-heads.net/body/${encodeURIComponent(nick)}/${rank === 3 ? 'left' : 'right'}`
+
+function onBodyError(e, nick) {
+  if (!e.target.dataset.fb) {
+    e.target.dataset.fb = '1'
+    e.target.classList.add('is-head-fb')
+    e.target.src = playerHead(nick)
+  } else if (e.target.dataset.fb === '1') {
+    e.target.dataset.fb = '2'
+    e.target.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/96`
+  }
+}
+
 function onHeadError(e, nick) {
   if (!e.target.dataset.fb) {
     e.target.dataset.fb = '1'
@@ -455,15 +549,73 @@ function initAtmosphere() {
   let inView = true
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
-  const particles = Array.from({ length: 46 }, () => ({
+  // Crisp square Minecraft portal pixel sparks
+  const particles = Array.from({ length: 42 }, () => ({
     x: Math.random(),
     y: Math.random(),
-    r: 0.9 + Math.random() * 2.0,
-    vy: 0.00018 + Math.random() * 0.0004,
-    vx: (Math.random() - 0.5) * 0.00015,
+    sz: 2 + Math.floor(Math.random() * 3.5),
+    vy: 0.0002 + Math.random() * 0.00042,
+    vx: (Math.random() - 0.5) * 0.00016,
     phase: Math.random() * Math.PI * 2,
-    gold: Math.random() < 0.35,
+    gold: Math.random() < 0.32,
   }))
+
+  // Floating 3D isometric Minecraft voxel blocks
+  const voxelCubes = Array.from({ length: 11 }, (_, idx) => ({
+    x: (idx < 5 ? 0.04 + Math.random() * 0.22 : 0.74 + Math.random() * 0.22),
+    y: Math.random(),
+    size: 8 + Math.random() * 11,
+    vy: 0.00009 + Math.random() * 0.00018,
+    phase: Math.random() * Math.PI * 2,
+    gold: idx % 3 === 0,
+  }))
+
+  function drawIsoVoxel(cx, cy, r, rgbStr, alpha) {
+    const dx = r * 0.866
+    const dy = r * 0.5
+    ctx.save()
+    // Top face (brightest)
+    ctx.fillStyle = `rgba(${rgbStr}, ${alpha * 0.52})`
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - r)
+    ctx.lineTo(cx + dx, cy - dy)
+    ctx.lineTo(cx, cy)
+    ctx.lineTo(cx - dx, cy - dy)
+    ctx.closePath()
+    ctx.fill()
+
+    // Left face (medium obsidian)
+    ctx.fillStyle = `rgba(${rgbStr}, ${alpha * 0.3})`
+    ctx.beginPath()
+    ctx.moveTo(cx - dx, cy - dy)
+    ctx.lineTo(cx, cy)
+    ctx.lineTo(cx, cy + r)
+    ctx.lineTo(cx - dx, cy + dy)
+    ctx.closePath()
+    ctx.fill()
+
+    // Right face (deep shadow)
+    ctx.fillStyle = `rgba(12, 13, 22, ${alpha * 0.72})`
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(cx + dx, cy - dy)
+    ctx.lineTo(cx + dx, cy + dy)
+    ctx.lineTo(cx, cy + r)
+    ctx.closePath()
+    ctx.fill()
+
+    // Crisp voxel edge highlight
+    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.28})`
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(cx - dx, cy - dy)
+    ctx.lineTo(cx, cy - r)
+    ctx.lineTo(cx + dx, cy - dy)
+    ctx.lineTo(cx, cy)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.restore()
+  }
 
   function resize() {
     const rect = hero.getBoundingClientRect()
@@ -480,6 +632,19 @@ function initAtmosphere() {
       return
     }
     ctx.clearRect(0, 0, w, h)
+
+    // 1. Floating 3D isometric voxel blocks on flanks
+    for (const c of voxelCubes) {
+      c.y -= c.vy
+      if (c.y < -0.08) c.y = 1.08
+      const bobX = Math.sin(ts * 0.0008 + c.phase) * 10
+      const bobY = Math.cos(ts * 0.001 + c.phase) * 6
+      const al = 0.26 + 0.26 * (0.5 + 0.5 * Math.sin(ts * 0.0011 + c.phase))
+      const col = c.gold ? '245, 185, 66' : emberRgb
+      drawIsoVoxel(c.x * w + bobX, c.y * h + bobY, c.size, col, al)
+    }
+
+    // 2. Square Minecraft portal pixel sparks
     for (const p of particles) {
       p.y -= p.vy
       p.x += p.vx + Math.sin(ts * 0.0006 + p.phase) * 0.00008
@@ -490,23 +655,19 @@ function initAtmosphere() {
       if (p.x < -0.02) p.x = 1.02
       if (p.x > 1.02) p.x = -0.02
 
-      const alpha = 0.24 + 0.38 * (0.5 + 0.5 * Math.sin(ts * 0.0014 + p.phase))
-      const px = p.x * w
-      const py = p.y * h
+      const alpha = 0.28 + 0.48 * (0.5 + 0.5 * Math.sin(ts * 0.0017 + p.phase))
+      const px = Math.round(p.x * w)
+      const py = Math.round(p.y * h)
       const color = p.gold ? `245, 185, 66` : emberRgb
 
-      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.4)
-      grad.addColorStop(0, `rgba(${color}, ${alpha})`)
-      grad.addColorStop(1, `rgba(${color}, 0)`)
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.arc(px, py, p.r * 4.4, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.88})`
-      ctx.beginPath()
-      ctx.arc(px, py, p.r * 0.55, 0, Math.PI * 2)
-      ctx.fill()
+      // Outer pixel aura
+      ctx.fillStyle = `rgba(${color}, ${alpha * 0.28})`
+      ctx.fillRect(px - p.sz, py - p.sz, p.sz * 3, p.sz * 3)
+      // Inner crisp pixel core
+      ctx.fillStyle = `rgba(${color}, ${alpha * 0.92})`
+      ctx.fillRect(px, py, p.sz, p.sz)
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`
+      ctx.fillRect(px, py, Math.max(1, p.sz - 1), Math.max(1, p.sz - 1))
     }
     raf = requestAnimationFrame(frame)
   }
@@ -698,9 +859,10 @@ onUnmounted(() => {
 
           <div class="h-hero__meta h-in h-in-4">
             <button type="button" class="h-ip-pill" @click="copyIp">
-              <svg v-if="!ipCopied" viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
-              <svg v-else viewBox="0 0 20 20" fill="currentColor" width="13" height="13" class="is-ok"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+              <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
               <span>{{ ipCopied ? t('hero.copied') : serverAddress }}</span>
+              <svg v-if="!ipCopied" viewBox="0 0 20 20" fill="currentColor" width="12" height="12" opacity="0.65"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
+              <svg v-else viewBox="0 0 20 20" fill="currentColor" width="12" height="12" class="is-ok"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
             </button>
 
             <span class="h-meta-sep" aria-hidden="true" />
@@ -828,7 +990,8 @@ onUnmounted(() => {
 
             <div class="h-strip__actions" @click.stop>
               <button type="button" class="h-strip__ip" @click="copyWorldIp(s)">
-                {{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}
+                <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                <span>{{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}</span>
               </button>
               <button
                 type="button"
@@ -1184,7 +1347,7 @@ onUnmounted(() => {
           </div>
 
           <template v-if="soloTop && topEntries.length >= 3">
-            <div class="h-podium">
+            <div class="h-podium h-podium--3d">
               <RouterLink
                 v-for="p in podium"
                 :key="p.rank"
@@ -1192,17 +1355,26 @@ onUnmounted(() => {
                 class="h-pod"
                 :class="`h-pod--${p.rank}`"
               >
-                <span class="h-pod__crown">{{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}</span>
-                <img
-                  :src="playerHead(p.minecraft_nickname)"
-                  :alt="p.minecraft_nickname"
-                  class="h-pod__ava"
-                  loading="lazy"
-                  @error="onHeadError($event, p.minecraft_nickname)"
-                />
-                <span class="h-pod__nick">{{ p.minecraft_nickname }}</span>
-                <span class="h-pod__val">{{ fmtStatValue(p, activeCat) }}</span>
-                <span class="h-pod__pedestal">#{{ p.rank }}</span>
+                <span class="h-pod__crown" :class="`is-c${p.rank}`" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+                    <path v-if="p.rank === 1" d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm2.5 13h13v2h-13v-2Z" />
+                    <polygon v-else points="12,3 19,12 12,21 5,12" />
+                  </svg>
+                </span>
+                <div class="h-pod__figure">
+                  <img
+                    :src="playerBody3d(p.minecraft_nickname, p.rank)"
+                    :alt="p.minecraft_nickname"
+                    class="h-pod__body3d"
+                    loading="lazy"
+                    @error="onBodyError($event, p.minecraft_nickname)"
+                  />
+                </div>
+                <div class="h-pod__block">
+                  <span class="h-pod__rank-chip">#{{ p.rank }}</span>
+                  <span class="h-pod__nick">{{ p.minecraft_nickname }}</span>
+                  <span class="h-pod__val">{{ fmtStatValue(p, activeCat) }}</span>
+                </div>
               </RouterLink>
             </div>
 
@@ -1240,16 +1412,64 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 9. FEATURES BENTO ═══════════════════════ -->
+    <!-- ═══════════════════════ 9. FEATURES BENTO + MINECRAFT RPG HOTBAR ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
           <span class="section-kicker">{{ t('features.kicker') }}</span>
-          <h2 class="h-h2">{{ t('features.title') }}</h2>
+          <h2 class="h-h2 h-h2--ornate">{{ t('features.title') }}</h2>
         </header>
 
+        <!-- Interactive Minecraft RPG Hotbar + Authentic #100010 Enchanted Item Tooltip -->
+        <div class="h-hotbar-stage" data-reveal>
+          <div class="mc-tooltip h-hotbar-tip">
+            <div class="h-hotbar-tip__head">
+              <div>
+                <p class="mc-tooltip__title">{{ hotbarItems[activeHotbarSlot].title }}</p>
+                <p class="mc-tooltip__ench">{{ hotbarItems[activeHotbarSlot].rarity }}</p>
+              </div>
+              <RouterLink
+                v-if="hotbarItems[activeHotbarSlot].to"
+                :to="hotbarItems[activeHotbarSlot].to"
+                class="h-hotbar-tip__cta"
+              >
+                {{ hotbarItems[activeHotbarSlot].cta }}
+              </RouterLink>
+              <a
+                v-else
+                :href="hotbarItems[activeHotbarSlot].href"
+                target="_blank"
+                rel="noreferrer"
+                class="h-hotbar-tip__cta"
+              >
+                {{ hotbarItems[activeHotbarSlot].cta }}
+              </a>
+            </div>
+            <p class="mc-tooltip__lore">«{{ hotbarItems[activeHotbarSlot].lore }}»</p>
+            <div class="mc-tooltip__stats">{{ hotbarItems[activeHotbarSlot].stat }}</div>
+          </div>
+
+          <div class="h-hotbar" role="tablist" aria-label="VoidRP Mechanics Hotbar">
+            <button
+              v-for="(slot, idx) in hotbarItems"
+              :key="slot.key"
+              type="button"
+              role="tab"
+              :aria-selected="activeHotbarSlot === idx"
+              class="mc-slot h-hotbar__slot"
+              :class="{ 'is-selected': activeHotbarSlot === idx }"
+              @mouseenter="activeHotbarSlot = idx"
+              @click="activeHotbarSlot = idx"
+            >
+              <span class="h-hotbar__key">{{ slot.key }}</span>
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <span class="h-hotbar__ic" :style="{ color: slot.color }" aria-hidden="true" v-html="slot.svg" />
+            </button>
+          </div>
+        </div>
+
         <div class="h-feat-grid">
-          <article class="h-feat void-glare" data-reveal data-delay="0">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 0 }" data-reveal data-delay="0" @mouseenter="activeHotbarSlot = 0">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--violet">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -1260,7 +1480,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.nationsDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" data-reveal data-delay="50">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 1 }" data-reveal data-delay="50" @mouseenter="activeHotbarSlot = 1">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--sky">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1271,7 +1491,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.alliancesDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" data-reveal data-delay="100">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 2 }" data-reveal data-delay="100" @mouseenter="activeHotbarSlot = 2">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--green">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1282,7 +1502,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.economyDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" data-reveal data-delay="150">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 3 }" data-reveal data-delay="150" @mouseenter="activeHotbarSlot = 3">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
@@ -1293,7 +1513,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.mapDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" data-reveal data-delay="200">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 4 }" data-reveal data-delay="200" @mouseenter="activeHotbarSlot = 4">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--rose">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1304,7 +1524,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.profilesDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" data-reveal data-delay="250">
+          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 5 }" data-reveal data-delay="250" @mouseenter="activeHotbarSlot = 5">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--indigo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -1318,19 +1538,19 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 10. GAMEPLAY PATHS ═══════════════════════ -->
+    <!-- ═══════════════════════ 10. GAMEPLAY PATHS (3D VOXEL ARTIFACTS) ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
           <span class="section-kicker">{{ t('gameplay.kicker') }}</span>
-          <h2 class="h-h2">{{ t('gameplay.title') }}</h2>
+          <h2 class="h-h2 h-h2--ornate">{{ t('gameplay.title') }}</h2>
         </header>
 
         <div class="h-gp-grid">
           <article class="h-gp h-gp--red void-glare" data-reveal data-delay="0">
             <span class="h-gp__roman" aria-hidden="true">I</span>
-            <div class="h-gp__ic">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243zm9.9-9.9a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243z"/></svg>
+            <div class="h-gp__voxel">
+              <img src="/worlds/voxel-war.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <h3 class="h-gp__title">{{ t('gameplay.war') }}</h3>
             <p class="h-gp__desc">{{ t('gameplay.warDesc') }}</p>
@@ -1338,8 +1558,8 @@ onUnmounted(() => {
 
           <article class="h-gp h-gp--amber void-glare" data-reveal data-delay="60">
             <span class="h-gp__roman" aria-hidden="true">II</span>
-            <div class="h-gp__ic">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            <div class="h-gp__voxel">
+              <img src="/worlds/voxel-build.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <h3 class="h-gp__title">{{ t('gameplay.build') }}</h3>
             <p class="h-gp__desc">{{ t('gameplay.buildDesc') }}</p>
@@ -1347,8 +1567,8 @@ onUnmounted(() => {
 
           <article class="h-gp h-gp--cyan void-glare" data-reveal data-delay="120">
             <span class="h-gp__roman" aria-hidden="true">III</span>
-            <div class="h-gp__ic">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            <div class="h-gp__voxel">
+              <img src="/worlds/voxel-explore.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <h3 class="h-gp__title">{{ t('gameplay.explore') }}</h3>
             <p class="h-gp__desc">{{ t('gameplay.exploreDesc') }}</p>
@@ -1356,8 +1576,8 @@ onUnmounted(() => {
 
           <article class="h-gp h-gp--violet void-glare" data-reveal data-delay="180">
             <span class="h-gp__roman" aria-hidden="true">IV</span>
-            <div class="h-gp__ic">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <div class="h-gp__voxel">
+              <img src="/worlds/voxel-role.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <h3 class="h-gp__title">{{ t('gameplay.role') }}</h3>
             <p class="h-gp__desc">{{ t('gameplay.roleDesc') }}</p>
@@ -1366,7 +1586,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 11. INTERACTIVE BATTLE PASS TRACK ═══════════════════════ -->
+    <!-- ═══════════════════════ 11. INTERACTIVE BATTLE PASS TRACK (VOXEL CHEST + MC TOOLTIP) ═══════════════════════ -->
     <section v-if="feat('battlepass')" class="h-sec">
       <div class="container-shell">
         <div class="h-bp void-corners" data-reveal>
@@ -1374,8 +1594,13 @@ onUnmounted(() => {
           <div class="h-bp__glow" aria-hidden="true" />
 
           <div class="h-bp__body">
-            <span class="section-kicker section-kicker--gold">{{ t('battlepassTeaser.kicker') }}</span>
-            <h2 class="h-bp__title">{{ t('battlepassTeaser.title') }}</h2>
+            <div class="h-bp__hero-row">
+              <img src="/worlds/voxel-chest.webp" alt="" class="h-bp__chest" loading="lazy" decoding="async" />
+              <div>
+                <span class="section-kicker section-kicker--gold">{{ t('battlepassTeaser.kicker') }}</span>
+                <h2 class="h-bp__title">{{ t('battlepassTeaser.title') }}</h2>
+              </div>
+            </div>
             <p class="h-bp__desc">{{ t('battlepassTeaser.desc') }}</p>
             <!-- battlepassTeaser.link already contains → -->
             <RouterLink to="/battlepass" class="h-bp__btn">
@@ -1383,11 +1608,11 @@ onUnmounted(() => {
             </RouterLink>
           </div>
 
-          <!-- Interactive Seasonal Tier Track Preview -->
+          <!-- Interactive Seasonal Tier Track Preview (Minecraft Inventory Slots + Enchanted Tooltip) -->
           <div class="h-bp__track">
             <div class="h-bp__track-head">
               <span>SEASON REWARD TRACK</span>
-              <span class="h-bp__track-xp">{{ bpPreviewTiers[activeBpTier].name }}</span>
+              <span class="h-bp__track-xp">LVL {{ bpPreviewTiers[activeBpTier].lvl }} · {{ bpPreviewTiers[activeBpTier].tag }}</span>
             </div>
 
             <div class="h-bp__tiers">
@@ -1395,24 +1620,31 @@ onUnmounted(() => {
                 v-for="(tier, idx) in bpPreviewTiers"
                 :key="tier.lvl"
                 type="button"
-                class="h-bp__tier"
-                :class="[{ 'is-on': activeBpTier === idx }, tier.tag === 'PREMIUM' ? 'is-prem' : 'is-free']"
+                class="mc-slot h-bp__tier"
+                :class="[{ 'is-selected is-on': activeBpTier === idx }, tier.tag === 'PREMIUM' ? 'is-prem' : 'is-free']"
                 @mouseenter="activeBpTier = idx"
                 @click="activeBpTier = idx"
               >
                 <span class="h-bp__tier-tag">{{ tier.tag }}</span>
-                <span class="h-bp__tier-ic">{{ tier.icon }}</span>
+                <!-- eslint-disable-next-line vue/no-v-html -->
+                <span class="h-bp__tier-ic" :style="{ color: tier.color }" v-html="tier.svg" />
                 <span class="h-bp__tier-lvl">LVL {{ tier.lvl }}</span>
               </button>
             </div>
 
-            <div class="h-bp__spotlight">
-              <span class="h-bp__spotlight-ic">{{ bpPreviewTiers[activeBpTier].icon }}</span>
-              <div class="h-bp__spotlight-txt">
-                <strong>{{ bpPreviewTiers[activeBpTier].name }}</strong>
-                <span>{{ bpPreviewTiers[activeBpTier].sub }}</span>
+            <div class="mc-tooltip h-bp__mc-tip">
+              <div class="h-bp__mc-head">
+                <!-- eslint-disable-next-line vue/no-v-html -->
+                <span class="h-bp__spotlight-ic" :style="{ color: bpPreviewTiers[activeBpTier].color }" v-html="bpPreviewTiers[activeBpTier].svg" />
+                <div class="h-bp__spotlight-txt">
+                  <p class="mc-tooltip__title">{{ bpPreviewTiers[activeBpTier].name }}</p>
+                  <p class="mc-tooltip__ench">
+                    {{ bpPreviewTiers[activeBpTier].tag === 'PREMIUM' ? (isEn ? '✦ Mythic Cosmetic · CPM 3D' : '✦ Мифическая реликвия · Battle Pass') : (isEn ? '✦ Seasonal Reward · Free Track' : '✦ Сезонная награда · Бесплатная ветка') }}
+                  </p>
+                </div>
+                <span class="h-bp__spotlight-lvl">LVL {{ bpPreviewTiers[activeBpTier].lvl }}</span>
               </div>
-              <span class="h-bp__spotlight-lvl">LVL {{ bpPreviewTiers[activeBpTier].lvl }}</span>
+              <p class="mc-tooltip__lore">«{{ bpPreviewTiers[activeBpTier].sub }}»</p>
             </div>
           </div>
         </div>
@@ -1555,6 +1787,7 @@ onUnmounted(() => {
         <div class="h-cta void-corners" data-reveal>
           <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div class="h-cta__glow" aria-hidden="true" />
+          <img src="/worlds/voxel-portal.webp" alt="" class="h-cta__mascot" loading="lazy" decoding="async" />
           <div class="h-cta__inner">
             <span class="section-kicker section-kicker--light">{{ t('cta.kicker') }}</span>
             <h2 class="h-cta__title">{{ t('cta.title') }}</h2>
@@ -1705,39 +1938,53 @@ onUnmounted(() => {
   border: 1px dashed rgba(255, 255, 255, 0.12);
 }
 
-/* ── Hero buttons ── */
+/* ── Hero buttons (Tactile 3D Minecraft Dungeons Bevel) ── */
 .h-btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
-  padding: 0.88rem 1.68rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 46%, var(--acc-deep) 100%);
+  padding: 0.88rem 1.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 48%, var(--acc-deep) 100%);
   color: var(--acc-contrast);
   font-weight: 800; font-size: 0.94rem;
-  box-shadow: 0 14px 38px -6px rgba(var(--acc-rgb), 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.2s ease;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--acc-deep) 78%, #04020a),
+    0 16px 40px -4px rgba(var(--acc-rgb), 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.18s ease;
 }
 .h-btn-primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.09);
   transform: translateY(-2px);
-  box-shadow: 0 20px 46px -6px rgba(var(--acc-rgb), 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 7px 0 color-mix(in srgb, var(--acc-deep) 78%, #04020a),
+    0 22px 48px -4px rgba(var(--acc-rgb), 0.86),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.h-btn-primary:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--acc-deep) 78%, #04020a),
+    0 8px 22px -4px rgba(var(--acc-rgb), 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
 
 .h-btn-secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 0.88rem 1.52rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(12, 13, 20, 0.78);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(13, 14, 22, 0.84);
   backdrop-filter: blur(12px);
   color: #f4f5f9;
   font-weight: 700; font-size: 0.94rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
+  box-shadow: 0 4px 0 rgba(4, 5, 10, 0.92), inset 0 2px 0 rgba(255, 255, 255, 0.1);
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
 }
 .h-btn-secondary:hover {
-  border-color: rgba(var(--acc-rgb), 0.55);
-  background: rgba(var(--acc-rgb), 0.18);
+  border-color: rgba(var(--acc-rgb), 0.6);
+  background: rgba(var(--acc-rgb), 0.2);
   transform: translateY(-2px);
 }
 
@@ -2312,6 +2559,9 @@ onUnmounted(() => {
 }
 
 .h-strip__ip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   padding: 0.28rem 0.68rem;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2742,36 +2992,98 @@ onUnmounted(() => {
 .h-ptab:hover { color: #fff; }
 .h-ptab.is-active { background: rgba(var(--acc-rgb), 0.24); color: #fff; }
 
+/* Full-body 3D Minecraft Skins Podium on Sculpted Voxel Block Pedestals */
 .h-podium {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
-  gap: 1rem; max-width: 760px; margin: 0 auto 1.5rem;
+  gap: 1.15rem; max-width: 820px; margin: 0.8rem auto 1.75rem;
 }
 .h-pod {
+  position: relative;
   display: flex; flex-direction: column; align-items: center;
-  padding: 1.35rem 1rem 1rem; border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.025);
-  text-align: center; transition: transform 0.18s ease, border-color 0.18s ease;
+  text-align: center;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.h-pod:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.4); }
-.h-pod--1 {
-  padding-top: 1.75rem;
-  border-color: rgba(var(--site-gold-rgb), 0.48);
-  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.18), transparent 72%), rgba(255, 255, 255, 0.03);
-  box-shadow: 0 18px 46px rgba(245, 185, 66, 0.14);
+.h-pod:hover { transform: translateY(-6px); }
+.h-pod__crown {
+  display: inline-grid; place-items: center; margin-bottom: 0.35rem;
+  color: #fde047;
+  filter: drop-shadow(0 4px 12px rgba(245, 185, 66, 0.55));
+  animation: h-crown-float 3s ease-in-out infinite;
 }
-.h-pod__crown { font-size: 1.45rem; line-height: 1; }
-.h-pod__ava {
-  width: 52px; height: 52px; margin-top: 0.65rem; border-radius: 12px;
-  image-rendering: pixelated; border: 1px solid rgba(255, 255, 255, 0.16); background: #141620;
+.h-pod__crown.is-c2 { color: #cbd5e1; filter: drop-shadow(0 4px 10px rgba(203, 213, 225, 0.4)); }
+.h-pod__crown.is-c3 { color: #fdba74; filter: drop-shadow(0 4px 10px rgba(234, 155, 92, 0.4)); }
+@keyframes h-crown-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
 }
-.h-pod--1 .h-pod__ava { width: 64px; height: 64px; border-color: rgba(var(--site-gold-rgb), 0.65); }
+.h-pod__figure {
+  position: relative;
+  height: 158px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 2;
+  margin-bottom: -10px;
+}
+.h-pod--1 .h-pod__figure { height: 184px; }
+.h-pod__body3d {
+  max-height: 100%;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.78));
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.h-pod:hover .h-pod__body3d { transform: scale(1.06) translateY(-3px); }
+.h-pod__body3d.is-head-fb {
+  width: 72px; height: 72px; margin-bottom: 18px; border-radius: 12px; image-rendering: pixelated;
+}
+/* 3D Voxel Block Pedestal (Gold #1, Iron #2, Copper #3) */
+.h-pod__block {
+  position: relative;
+  width: 100%;
+  padding: 1.15rem 0.9rem 1rem;
+  border-radius: 10px;
+  border: 2px solid rgba(203, 213, 225, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(20, 22, 34, 0.94) 24%, #0d0e16 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.16),
+    0 6px 0 #05060b,
+    0 18px 36px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; align-items: center;
+}
+.h-pod--1 .h-pod__block {
+  padding-top: 1.45rem;
+  padding-bottom: 1.25rem;
+  border-color: rgba(250, 204, 21, 0.62);
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 0%, rgba(245, 185, 66, 0.28), transparent 72%),
+    linear-gradient(180deg, rgba(253, 224, 71, 0.16) 0%, #17130c 30%, #0d0c12 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(254, 240, 138, 0.42),
+    0 6px 0 #261904,
+    0 22px 50px rgba(245, 185, 66, 0.22);
+}
+.h-pod--3 .h-pod__block {
+  border-color: rgba(234, 155, 92, 0.42);
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 0%, rgba(234, 155, 92, 0.18), transparent 72%),
+    linear-gradient(180deg, rgba(251, 146, 60, 0.1) 0%, #151112 30%, #0c0d13 100%);
+}
+.h-pod__rank-chip {
+  padding: 0.14rem 0.55rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono); font-size: 0.7rem; font-weight: 800; color: #cbd5e1;
+}
+.h-pod--1 .h-pod__rank-chip { background: #f5b942; color: #1c1100; }
+.h-pod--3 .h-pod__rank-chip { background: rgba(234, 155, 92, 0.24); color: #fdba74; }
 .h-pod__nick {
-  margin-top: 0.7rem; font-weight: 800; font-size: 0.96rem; color: #fff;
+  margin-top: 0.5rem; font-family: var(--font-display); font-weight: 800; font-size: 0.96rem; color: #fff;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.h-pod__val { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
+.h-pod__val { margin-top: 0.22rem; font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
 .h-pod--1 .h-pod__val { color: #fde68a; }
-.h-pod__pedestal { margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--site-text-dim); }
 
 .h-plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .h-prow {
@@ -2786,17 +3098,96 @@ onUnmounted(() => {
 .h-prow__nick:hover { color: var(--acc-pale); }
 .h-prow__val { font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
 
-/* ═══════════════════════ 9. FEATURES ═══════════════════════ */
+/* ═══════════════════════ 9. FEATURES + MINECRAFT RPG HOTBAR ═══════════════════════ */
+.h-hotbar-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.9rem;
+}
+.h-hotbar-tip {
+  width: min(640px, 100%);
+}
+.h-hotbar-tip__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.h-hotbar-tip__cta {
+  padding: 0.36rem 0.82rem;
+  border-radius: 6px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.14);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fde047;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.h-hotbar-tip__cta:hover {
+  background: rgba(250, 204, 21, 0.28);
+  color: #fff;
+}
+.h-hotbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem;
+  border-radius: 11px;
+  border: 2px solid #222538;
+  background: rgba(9, 10, 16, 0.94);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.06),
+    0 4px 0 #04050a,
+    0 18px 42px rgba(0, 0, 0, 0.65);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.h-hotbar__slot {
+  width: 3.45rem;
+  height: 3.45rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.h-hotbar__key {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.42);
+  z-index: 2;
+}
+.h-hotbar__slot.is-selected .h-hotbar__key { color: #fde047; }
+.h-hotbar__ic {
+  font-size: 1.45rem;
+  line-height: 1;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+  z-index: 2;
+}
+
 .h-feat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
 .h-feat {
   position: relative; overflow: hidden;
-  padding: 1.6rem; border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(11, 12, 18, 0.96));
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  padding: 1.6rem; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(11, 12, 18, 0.96));
+  box-shadow: 0 4px 0 rgba(5, 6, 11, 0.9), 0 18px 46px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.h-feat:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.42); }
+.h-feat:hover,
+.h-feat.is-hot {
+  transform: translateY(-3px);
+  border-color: rgba(var(--acc-rgb), 0.52);
+  box-shadow: 0 5px 0 rgba(var(--acc-rgb), 0.35), 0 22px 50px rgba(0, 0, 0, 0.52);
+}
 .h-feat__top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.05rem; }
 .h-feat__idx { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.22); }
 .h-feat__ic {
@@ -2813,37 +3204,53 @@ onUnmounted(() => {
 .h-feat__title { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: #fff; }
 .h-feat__desc { margin: 0.55rem 0 0; font-size: 0.89rem; line-height: 1.62; color: var(--site-text-muted); }
 
-/* ═══════════════════════ 10. GAMEPLAY ═══════════════════════ */
-.h-gp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+/* ═══════════════════════ 10. GAMEPLAY (3D VOXEL TROPHIES) ═══════════════════════ */
+.h-gp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.15rem; }
 .h-gp {
   position: relative; overflow: hidden;
-  padding: 1.65rem 1.45rem; border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  background: #0b0c12;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  padding: 1.6rem 1.45rem 1.7rem; border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0b0c13;
+  box-shadow: 0 5px 0 #05060b, 0 20px 48px rgba(0, 0, 0, 0.48);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
 }
-.h-gp:hover { transform: translateY(-4px); }
+.h-gp:hover { transform: translateY(-6px); }
 .h-gp--red    { --gpc: 248, 113, 113; }
 .h-gp--amber  { --gpc: 245, 185, 66; }
 .h-gp--cyan   { --gpc: 56, 189, 248; }
 .h-gp--violet { --gpc: 167, 139, 250; }
 .h-gp::before {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(ellipse 90% 60% at 20% 0%, rgba(var(--gpc), 0.2), transparent 68%);
+  background: radial-gradient(ellipse 90% 65% at 30% 0%, rgba(var(--gpc), 0.22), transparent 68%);
   pointer-events: none;
 }
-.h-gp:hover { border-color: rgba(var(--gpc), 0.5); }
+.h-gp:hover { border-color: rgba(var(--gpc), 0.56); }
 .h-gp__roman {
   position: absolute; top: 1rem; right: 1.15rem;
-  font-family: var(--font-display); font-size: 1.8rem; font-weight: 900;
-  color: rgba(var(--gpc), 0.12); pointer-events: none;
+  font-family: var(--font-display); font-size: 1.9rem; font-weight: 900;
+  color: rgba(var(--gpc), 0.14); pointer-events: none;
 }
-.h-gp__ic {
-  position: relative; width: 3rem; height: 3rem; border-radius: 14px;
-  background: rgba(var(--gpc), 0.15); border: 1px solid rgba(var(--gpc), 0.34);
-  color: rgb(var(--gpc)); display: grid; place-items: center; margin-bottom: 1.1rem;
+.h-gp__voxel {
+  position: relative;
+  width: 6.2rem;
+  height: 6.2rem;
+  margin-bottom: 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
-.h-gp__title { position: relative; margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: #fff; }
+.h-gp__voxel img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 18px rgba(var(--gpc), 0.3));
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), filter 0.3s ease;
+}
+.h-gp:hover .h-gp__voxel img {
+  transform: translateY(-6px) scale(1.08) rotate(-2deg);
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 26px rgba(var(--gpc), 0.5));
+}
+.h-gp__title { position: relative; margin: 0; font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; color: #fff; }
 .h-gp__desc { position: relative; margin: 0.55rem 0 0; font-size: 0.88rem; line-height: 1.62; color: var(--site-text-muted); }
 
 /* ═══════════════════════ 11. INTERACTIVE BATTLE PASS ═══════════════════════ */
@@ -2876,20 +3283,39 @@ onUnmounted(() => {
   z-index: 1;
   min-width: 0;
 }
+.h-bp__hero-row {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+}
+.h-bp__chest {
+  width: 6.4rem;
+  height: 6.4rem;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 22px rgba(245, 185, 66, 0.32));
+  animation: h-chest-float 3.8s ease-in-out infinite;
+}
+@keyframes h-chest-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
 .h-bp__title {
   margin: 0.35rem 0 0; font-family: var(--font-display);
   font-size: clamp(1.45rem, 2.8vw, 2.15rem); font-weight: 800; color: #fff;
 }
-.h-bp__desc { margin: 0.75rem 0 1.45rem; font-size: 0.95rem; line-height: 1.65; color: var(--site-text-2); }
+.h-bp__desc { margin: 0.9rem 0 1.45rem; font-size: 0.95rem; line-height: 1.65; color: var(--site-text-2); }
 .h-bp__btn {
   display: inline-flex; align-items: center; gap: 0.5rem;
-  padding: 0.82rem 1.5rem; border-radius: 13px;
+  padding: 0.82rem 1.55rem; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
   background: linear-gradient(180deg, #fde68a, #f5b942 55%, #d98f1a);
   color: #1e1300; font-weight: 800; font-size: 0.92rem;
-  box-shadow: 0 12px 30px -6px rgba(245, 185, 66, 0.55);
-  transition: transform 0.16s ease, filter 0.16s ease;
+  box-shadow: 0 5px 0 #784606, 0 14px 32px -4px rgba(245, 185, 66, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
-.h-bp__btn:hover { filter: brightness(1.06); transform: translateY(-2px); }
+.h-bp__btn:hover { filter: brightness(1.07); transform: translateY(-2px); }
+.h-bp__btn:active { transform: translateY(3px); }
 
 /* Interactive Tier Track */
 .h-bp__track {
@@ -2937,20 +3363,21 @@ onUnmounted(() => {
 .h-bp__tier-ic { font-size: 1.55rem; line-height: 1.1; }
 .h-bp__tier-lvl { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: #e4e7f2; }
 
-.h-bp__spotlight {
-  display: flex; align-items: center; gap: 0.8rem;
-  padding: 0.75rem 0.95rem; border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.035);
+.h-bp__mc-tip {
+  padding: 0.8rem 0.95rem;
 }
-.h-bp__spotlight-ic { font-size: 1.45rem; }
+.h-bp__mc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.h-bp__spotlight-ic { font-size: 1.55rem; }
 .h-bp__spotlight-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.h-bp__spotlight-txt strong { font-size: 0.88rem; color: #fff; }
-.h-bp__spotlight-txt span { font-size: 0.76rem; color: var(--site-text-muted); }
 .h-bp__spotlight-lvl {
   font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800;
-  color: #fde68a; padding: 0.2rem 0.55rem; border-radius: 8px;
-  background: rgba(var(--site-gold-rgb), 0.15);
+  color: #fde047; padding: 0.22rem 0.55rem; border-radius: 6px;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  background: rgba(245, 185, 66, 0.16);
 }
 
 /* ═══════════════════════ 12. SHOP SHOWCASE ═══════════════════════ */
@@ -3081,6 +3508,20 @@ onUnmounted(() => {
   background:
     radial-gradient(ellipse 75% 85% at 50% 0%, rgba(var(--acc-rgb), 0.28), transparent 68%),
     radial-gradient(ellipse 50% 60% at 85% 100%, rgba(var(--site-gold-rgb), 0.14), transparent 65%);
+}
+.h-cta__mascot {
+  position: relative;
+  z-index: 1;
+  width: 7.4rem;
+  height: 7.4rem;
+  margin: 0 auto 0.65rem;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 32px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 28px rgba(var(--acc-rgb), 0.45));
+  animation: h-mascot-bob 4.2s ease-in-out infinite;
+}
+@keyframes h-mascot-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-9px) rotate(1.5deg); }
 }
 .h-cta__inner { position: relative; z-index: 1; }
 .h-cta__title {

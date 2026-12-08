@@ -939,3 +939,142 @@ footer,
 #nprogress .peg {
   box-shadow: 0 0 12px var(--acc), 0 0 6px var(--acc-pale);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MINECRAFT VOXEL AAA TACTILE DESIGN SYSTEM (PUBLIC SITE ONLY)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Tactile 3D beveled primary buttons (Minecraft Dungeons / Bedrock RPG feel) */
+.site-main--public .btn-primary {
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--acc-deep) 78%, #040308),
+    0 12px 28px -4px rgba(var(--acc-rgb), 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.32);
+}
+.site-main--public .btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--acc-deep) 78%, #040308),
+    0 16px 34px -4px rgba(var(--acc-rgb), 0.7),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+}
+.site-main--public .btn-primary:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--acc-deep) 78%, #040308),
+    0 6px 16px -4px rgba(var(--acc-rgb), 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Carved Deepslate / Obsidian micro-voxel surface texture on public cards */
+.site-main--public .surface-card {
+  border-radius: 14px;
+  background-image:
+    radial-gradient(600px circle at var(--mx, -999px) var(--my, -999px), rgba(var(--acc-rgb), 0.11), transparent 45%),
+    repeating-conic-gradient(rgba(255, 255, 255, 0.012) 0% 25%, transparent 0% 50%);
+  background-size: auto, 16px 16px;
+}
+
+/* Iconic 5-bar Pixel Minecraft Multiplayer Server Ping Indicator */
+.mc-ping {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex-shrink: 0;
+}
+.mc-ping i {
+  display: block;
+  width: 2.5px;
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
+}
+.mc-ping i:nth-child(1) { height: 3px; }
+.mc-ping i:nth-child(2) { height: 5px; }
+.mc-ping i:nth-child(3) { height: 7px; }
+.mc-ping i:nth-child(4) { height: 9px; }
+.mc-ping i:nth-child(5) { height: 11px; animation: mc-ping-flicker 2.8s steps(2, end) infinite; }
+@keyframes mc-ping-flicker {
+  0%, 88%, 100% { opacity: 1; }
+  92% { opacity: 0.42; }
+}
+
+/* Authentic Minecraft Enchanted Item Tooltip (#100010 + double violet frame) */
+.mc-tooltip {
+  position: relative;
+  border-radius: 5px;
+  padding: 0.85rem 1.05rem;
+  background: rgba(16, 2, 20, 0.96);
+  border: 2px solid color-mix(in srgb, var(--acc) 72%, #3b0764);
+  outline: 2px solid #09010d;
+  box-shadow:
+    inset 0 0 0 1px rgba(216, 180, 254, 0.22),
+    0 20px 50px rgba(0, 0, 0, 0.82);
+}
+.mc-tooltip__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fde047;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+}
+.mc-tooltip__ench {
+  margin: 0.28rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #c084fc;
+}
+.mc-tooltip__lore {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: #d8b4fe;
+  font-style: italic;
+}
+.mc-tooltip__stats {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed rgba(192, 132, 252, 0.25);
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: #6ee7b7;
+}
+
+/* Minecraft RPG Inventory / Hotbar Beveled Slot + Enchantment Glint */
+.mc-slot {
+  position: relative;
+  border-radius: 8px;
+  background: #10111a;
+  border: 2px solid #25283a;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.72),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.08),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.mc-slot.is-selected,
+.mc-slot:hover {
+  border-color: var(--acc-pale);
+  box-shadow:
+    0 0 0 2px rgba(var(--acc-rgb), 0.35),
+    0 12px 26px rgba(var(--acc-rgb), 0.35),
+    inset 0 0 18px rgba(var(--acc-rgb), 0.26);
+  transform: translateY(-2px);
+}
+.mc-slot::after {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: linear-gradient(125deg, transparent 42%, rgba(196, 181, 253, 0.24) 49%, rgba(253, 224, 71, 0.14) 52%, transparent 58%);
+  transform: translateX(-80%) rotate(12deg);
+  pointer-events: none;
+  animation: mc-glint-sweep 4.6s ease-in-out infinite;
+}
+@keyframes mc-glint-sweep {
+  0%, 55% { transform: translateX(-85%) rotate(12deg); }
+  100% { transform: translateX(85%) rotate(12deg); }
+}
