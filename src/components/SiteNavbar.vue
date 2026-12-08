@@ -1030,19 +1030,21 @@ async function handleLogout() {
 }
 
 .vnav__auth-reg {
-  padding: 0.44rem 0.88rem;
+  padding: 0.44rem 0.9rem;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 50%, var(--acc-deep) 100%);
-  color: var(--acc-contrast);
+  border: 1px solid rgba(var(--acc-rgb), 0.46);
+  background: rgba(var(--acc-rgb), 0.13);
+  color: #f3f1ff;
   font-size: 0.8rem;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 8px 22px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 .vnav__auth-reg:hover {
-  filter: brightness(1.08);
+  border-color: rgba(var(--acc-rgb), 0.78);
+  background: rgba(var(--acc-rgb), 0.24);
+  color: #fff;
   transform: translateY(-1px);
 }
 

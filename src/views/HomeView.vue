@@ -623,7 +623,7 @@ onUnmounted(() => {
 
       <div class="container-shell h-hero__inner">
         <div class="h-hero__content">
-          <!-- Eyebrow + Optional Live News Flash -->
+          <!-- Eyebrow + Quiet Secondary News Link -->
           <div class="h-hero__top-strip h-in h-in-0">
             <div class="h-hero__eyebrow">
               <span class="h-live-dot" />
@@ -642,9 +642,9 @@ onUnmounted(() => {
               :to="`/news/${latestNews.slug}`"
               class="h-news-flash"
             >
-              <span class="h-news-flash__tag">{{ isEn ? 'NEWS' : 'НОВОЕ' }}</span>
+              <span class="h-news-flash__tag">{{ isEn ? 'Update' : 'Новое' }}</span>
               <span class="h-news-flash__title">{{ latestNews.title }}</span>
-              <span aria-hidden="true">→</span>
+              <span class="h-news-flash__arr" aria-hidden="true">→</span>
             </RouterLink>
           </div>
 
@@ -702,6 +702,8 @@ onUnmounted(() => {
               <span>{{ ipCopied ? t('hero.copied') : serverAddress }}</span>
             </button>
 
+            <span class="h-meta-sep" aria-hidden="true" />
+
             <span class="h-meta-pill">
               <span class="h-live-dot" />
               <template v-if="showLiveOnline">{{ totalOnline }} {{ servers.length > 1 ? t('hero.onlineTotal') : t('hero.online') }}</template>
@@ -711,11 +713,10 @@ onUnmounted(() => {
               <template v-else>{{ t('hero.serverOnline') }}</template>
             </span>
 
-            <!-- Note: hero.chooseWorld and hero.worldMap ALREADY contain ↓ and ↗ in i18n -->
+            <span class="h-meta-sep" aria-hidden="true" />
+
+            <!-- Note: hero.chooseWorld ALREADY contains ↓ in i18n -->
             <a href="#worlds" class="h-meta-link">{{ t('hero.chooseWorld') }}</a>
-            <a v-if="feat('map')" :href="mapUrl" target="_blank" rel="noreferrer" class="h-meta-link">
-              {{ t('hero.worldMap') }}
-            </a>
           </div>
         </div>
 
@@ -1762,15 +1763,15 @@ onUnmounted(() => {
 .h-hero__content { max-width: 54rem; display: flex; flex-direction: column; align-items: center; }
 
 .h-hero__top-strip {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.55rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
 }
 
 .h-hero__eyebrow {
   display: inline-flex; align-items: center; gap: 0.55rem;
-  padding: 0.42rem 0.95rem;
+  padding: 0.42rem 0.98rem;
   border-radius: 999px;
   border: 1px solid rgba(var(--acc-rgb), 0.42);
-  background: rgba(9, 10, 15, 0.78);
+  background: rgba(9, 10, 15, 0.8);
   backdrop-filter: blur(12px);
   font-family: var(--font-mono);
   font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -1779,26 +1780,41 @@ onUnmounted(() => {
 }
 
 .h-news-flash {
-  display: inline-flex; align-items: center; gap: 0.48rem;
-  padding: 0.38rem 0.85rem 0.38rem 0.48rem;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.2rem 0.72rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(11, 12, 18, 0.78);
-  backdrop-filter: blur(12px);
-  font-size: 0.76rem; font-weight: 600; color: #e6e9f4;
-  transition: border-color 0.18s ease, transform 0.16s ease;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(9, 10, 15, 0.48);
+  backdrop-filter: blur(8px);
+  font-size: 0.74rem; font-weight: 500; color: rgba(215, 220, 235, 0.78);
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .h-news-flash:hover {
-  border-color: rgba(var(--site-gold-rgb), 0.5);
-  transform: translateY(-1px);
+  border-color: rgba(var(--acc-rgb), 0.35);
+  background: rgba(var(--acc-rgb), 0.1);
+  color: #fff;
 }
 .h-news-flash__tag {
-  padding: 0.12rem 0.46rem; border-radius: 999px;
-  background: #f5b942; color: #1c1200;
-  font-family: var(--font-mono); font-size: 0.64rem; font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--acc-pale);
+  opacity: 0.9;
+}
+.h-news-flash__tag::after {
+  content: '·';
+  margin-left: 0.42rem;
+  opacity: 0.45;
 }
 .h-news-flash__title {
-  max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 19rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.h-news-flash__arr {
+  opacity: 0.55;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+.h-news-flash:hover .h-news-flash__arr {
+  opacity: 1;
+  transform: translateX(2px);
 }
 
 .h-live-dot {
@@ -1847,18 +1863,30 @@ onUnmounted(() => {
 }
 
 .h-hero__meta {
-  margin-top: 1.5rem;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-  gap: 0.55rem 0.95rem;
-  font-size: 0.82rem; color: var(--site-text-2);
+  margin-top: 1.55rem;
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.55rem 0.85rem;
+  padding: 0.38rem 0.95rem 0.38rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 9, 14, 0.62);
+  backdrop-filter: blur(14px);
+  font-size: 0.8rem; color: var(--site-text-2);
+}
+
+.h-meta-sep {
+  width: 1px;
+  height: 0.95rem;
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .h-ip-pill {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  padding: 0.38rem 0.82rem; border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(10, 11, 17, 0.78);
-  color: #f3f4f8; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 0.42rem;
+  padding: 0.32rem 0.75rem; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f4f8; font-family: var(--font-mono); font-size: 0.77rem; font-weight: 600;
   cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease;
 }
 .h-ip-pill:hover { border-color: rgba(var(--acc-rgb), 0.55); background: rgba(var(--acc-rgb), 0.18); }
@@ -1866,9 +1894,12 @@ onUnmounted(() => {
 
 .h-meta-pill {
   display: inline-flex; align-items: center; gap: 0.45rem;
-  font-family: var(--font-mono); font-size: 0.78rem; color: #e4e7f2;
+  font-family: var(--font-mono); font-size: 0.76rem; color: #dde1ef;
 }
-.h-meta-link { font-size: 0.82rem; font-weight: 600; color: var(--site-text-2); transition: color 0.15s ease; }
+.h-meta-link {
+  font-size: 0.78rem; font-weight: 600; color: #a7aec4;
+  transition: color 0.15s ease;
+}
 .h-meta-link:hover { color: var(--acc-pale); }
 
 /* World switcher dock */
