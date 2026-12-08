@@ -622,22 +622,6 @@ onUnmounted(() => {
         <canvas ref="fxCanvas" class="h-hero__canvas" />
       </div>
 
-      <!-- Floating Season / Event Portal Badge (Genshin-style corner bobbing emblem) -->
-      <RouterLink
-        v-if="feat('battlepass')"
-        to="/battlepass"
-        class="h-hero__portal"
-        :title="isEn ? 'Season Battle Pass' : 'Сезонный Battle Pass'"
-      >
-        <span class="h-hero__portal-ring" aria-hidden="true" />
-        <span class="h-hero__portal-core">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-        </span>
-        <span class="h-hero__portal-lbl">{{ isEn ? 'Season Pass' : 'Боевой пропуск' }}</span>
-      </RouterLink>
-
       <div class="container-shell h-hero__inner">
         <div class="h-hero__content">
           <!-- Eyebrow + Quiet Secondary News Link -->
@@ -1820,68 +1804,6 @@ onUnmounted(() => {
 @keyframes h-rays-drift {
   0% { transform: translate3d(-2%, -1%, 0) rotate(-1deg); opacity: 0.55; }
   100% { transform: translate3d(2.5%, 1.5%, 0) rotate(1.2deg); opacity: 0.92; }
-}
-
-/* Floating corner portal emblem (Battle Pass / Season) */
-.h-hero__portal {
-  display: none;
-}
-@media (min-width: 1180px) {
-  .h-hero__portal {
-    position: absolute;
-    top: 6.2rem;
-    right: max(1.6rem, calc((100vw - 1560px) / 2 + 1rem));
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.55rem 0.65rem 0.45rem;
-    border-radius: 16px;
-    border: 1px solid rgba(var(--site-gold-rgb), 0.36);
-    background: rgba(10, 11, 18, 0.78);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(var(--site-gold-rgb), 0.16);
-    animation: h-portal-bob 4.4s ease-in-out infinite;
-    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .h-hero__portal:hover {
-    border-color: rgba(var(--site-gold-rgb), 0.75);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 32px rgba(var(--site-gold-rgb), 0.32);
-  }
-}
-@keyframes h-portal-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-.h-hero__portal-ring {
-  position: absolute;
-  inset: -1px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(245, 185, 66, 0.3), transparent 55%, rgba(var(--acc-rgb), 0.35));
-  opacity: 0.45;
-  pointer-events: none;
-}
-.h-hero__portal-core {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 2.55rem;
-  height: 2.55rem;
-  border-radius: 12px;
-  background: radial-gradient(circle at 30% 25%, rgba(253, 224, 71, 0.32), rgba(245, 185, 66, 0.12));
-  border: 1px solid rgba(253, 224, 71, 0.38);
-  color: #fde68a;
-}
-.h-hero__portal-lbl {
-  position: relative;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #f3e4b4;
-  white-space: nowrap;
 }
 
 .h-hero__vignette {
