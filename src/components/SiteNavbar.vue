@@ -8,6 +8,10 @@ import { setLocale, getLocale } from '../i18n'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { hasServerGuide } from '../data/serverGuides.js'
 
+const props = defineProps({
+  overlay: { type: Boolean, default: false },
+})
+
 const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
@@ -16,8 +20,22 @@ const openGroup = ref(null)
 const navRef = ref(null)
 const serverMenuOpen = ref(false)
 const userMenuOpen = ref(false)
+const scrolled = ref(false)
 
-onMounted(() => fetchServers())
+function onScroll() {
+  scrolled.value = window.scrollY > 24
+}
+
+onMounted(() => {
+  fetchServers()
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  document.addEventListener('mousedown', handleOutsideClick)
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+  document.removeEventListener('mousedown', handleOutsideClick)
+})
 
 function chooseServer(slug) {
   setActiveServer(slug)
@@ -32,6 +50,13 @@ const avatarUrl = computed(() => auth.avatarUrl.value)
 const userInitial = computed(() => {
   const name = auth.displayName.value || ''
   return name.charAt(0).toUpperCase() || '?'
+})
+
+const activeMetaLine = computed(() => {
+  const s = activeServer.value
+  if (!s) return `MC ${siteConfig.serverVersion} · ${siteConfig.serverIp}`
+  const addr = s.port && s.port !== 25565 ? `${s.host}:${s.port}` : s.host
+  return `MC ${s.mc_version || siteConfig.serverVersion} · ${addr}`
 })
 
 const currentLang = ref(getLocale())
@@ -50,51 +75,49 @@ const navItems = computed(() => [
   {
     label: t('nav.home'),
     to: '/',
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/><polyline points="9 21 9 12 15 12 15 21"/></svg>',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/><polyline points="9 21 9 12 15 12 15 21"/></svg>',
   },
   {
     label: t('nav.news'),
     to: '/news',
     feature: 'news',
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/></svg>',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/></svg>',
   },
   {
     label: t('nav.guide'),
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-    // Guide always resolves to the per-server /server-guide (reactive to the active
-    // server). The Mods list is only meaningful for the main server (is_primary).
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
     children: [
       hasServerGuide(activeServer.value?.slug)
-        ? { label: t('nav.serverGuide'), to: '/server-guide', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>', desc: t('nav.serverGuideDesc') }
-        : { label: t('nav.guideModpack'), to: '/server-guide', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>', desc: t('nav.guideModpackDesc') },
+        ? { label: t('nav.serverGuide'), to: '/server-guide', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>', desc: t('nav.serverGuideDesc') }
+        : { label: t('nav.guideModpack'), to: '/server-guide', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>', desc: t('nav.guideModpackDesc') },
       ...(activeServer.value?.is_primary
-        ? [{ label: t('nav.mods'), to: '/mods', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>', desc: t('nav.modsDesc') }]
+        ? [{ label: t('nav.mods'), to: '/mods', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>', desc: t('nav.modsDesc') }]
         : []),
     ],
   },
   {
     label: t('nav.economy'),
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
     children: [
-      { label: t('nav.market'), to: '/market', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', desc: t('nav.marketDesc'), feature: 'economy' },
-      { label: t('nav.shop'), to: '/shop', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>', desc: t('nav.shopDesc'), feature: 'shop' },
+      { label: t('nav.market'), to: '/market', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', desc: t('nav.marketDesc'), feature: 'economy' },
+      { label: t('nav.shop'), to: '/shop', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>', desc: t('nav.shopDesc'), feature: 'shop' },
     ],
   },
   {
     label: t('nav.factions'),
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
     children: [
-      { label: t('nav.nations'), to: '/nations', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', desc: t('nav.nationsDesc'), feature: 'nations' },
-      { label: t('nav.alliances'), to: '/alliances', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', desc: t('nav.alliancesDesc'), feature: 'alliances' },
+      { label: t('nav.nations'), to: '/nations', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', desc: t('nav.nationsDesc'), feature: 'nations' },
+      { label: t('nav.alliances'), to: '/alliances', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', desc: t('nav.alliancesDesc'), feature: 'alliances' },
     ],
   },
   {
     label: t('nav.rankings'),
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
     children: [
-      { label: t('nav.topPlayers'), to: '/players/top', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>', desc: t('nav.topPlayersDesc'), feature: 'leaderboards' },
-      { label: t('nav.ageProgress'), to: '/leaderboard', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>', desc: t('nav.ageProgressDesc'), feature: 'progression' },
-      { label: t('nav.nationsRanking'), to: '/nations/rankings', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', desc: t('nav.nationsRankingDesc'), feature: 'nations' },
+      { label: t('nav.topPlayers'), to: '/players/top', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>', desc: t('nav.topPlayersDesc'), feature: 'leaderboards' },
+      { label: t('nav.ageProgress'), to: '/leaderboard', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>', desc: t('nav.ageProgressDesc'), feature: 'progression' },
+      { label: t('nav.nationsRanking'), to: '/nations/rankings', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>', desc: t('nav.nationsRankingDesc'), feature: 'nations' },
     ],
   },
 ].map((item) => {
@@ -104,7 +127,6 @@ const navItems = computed(() => [
 }).filter(Boolean))
 
 const externalItems = computed(() => [
-  // Per-server map: use the server's own map URL, hide if the feature is off.
   ...(feat('map') ? [{ label: t('nav.map'), href: activeServer.value?.map_url || siteConfig.bluemapUrl }] : []),
   { label: t('nav.discord'), href: siteConfig.discordUrl },
 ])
@@ -121,7 +143,21 @@ function isActive(item) {
 }
 
 function toggleGroup(label) {
+  serverMenuOpen.value = false
+  userMenuOpen.value = false
   openGroup.value = openGroup.value === label ? null : label
+}
+
+function toggleServerMenu() {
+  openGroup.value = null
+  userMenuOpen.value = false
+  serverMenuOpen.value = !serverMenuOpen.value
+}
+
+function toggleUserMenu() {
+  openGroup.value = null
+  serverMenuOpen.value = false
+  userMenuOpen.value = !userMenuOpen.value
 }
 
 function handleOutsideClick(e) {
@@ -135,9 +171,6 @@ function handleOutsideClick(e) {
 function closeDropdown() {
   openGroup.value = null
 }
-
-onMounted(() => document.addEventListener('mousedown', handleOutsideClick))
-onUnmounted(() => document.removeEventListener('mousedown', handleOutsideClick))
 
 watch(() => route.fullPath, () => {
   mobileOpen.value = false
@@ -154,188 +187,204 @@ async function handleLogout() {
 </script>
 
 <template>
-  <header class="site-navbar" ref="navRef">
-    <div class="container-shell">
-      <div class="site-navbar__shell">
-
+  <header
+    ref="navRef"
+    class="vnav"
+    :class="{ 'vnav--overlay': props.overlay, 'vnav--scrolled': scrolled }"
+  >
+    <div class="vnav__container">
+      <div class="vnav__bar">
         <!-- Brand -->
-        <RouterLink to="/" class="site-navbar__brand">
-          <div class="site-navbar__logo">
-            <img src="/logo.jpg" alt="VoidRP" class="site-navbar__logo-image" />
-          </div>
-          <div class="site-navbar__brand-text">
-            <div class="site-navbar__title">{{ siteConfig.serverName }}</div>
-            <div class="site-navbar__meta">MC {{ siteConfig.serverVersion }} · {{ siteConfig.serverIp }}</div>
-          </div>
+        <RouterLink to="/" class="vnav__brand">
+          <span class="vnav__logo">
+            <img src="/logo.jpg" alt="VoidRP" class="vnav__logo-img" />
+          </span>
+          <span class="vnav__brand-text">
+            <span class="vnav__title">{{ siteConfig.serverName }}</span>
+            <span class="vnav__meta">{{ activeMetaLine }}</span>
+          </span>
         </RouterLink>
 
-        <!-- Desktop nav -->
-        <nav class="site-navbar__desktop-nav">
+        <!-- Desktop navigation -->
+        <nav class="vnav__nav" aria-label="Main">
           <template v-for="item in navItems" :key="item.label">
-
-            <!-- Simple link -->
             <RouterLink
               v-if="item.to"
               :to="item.to"
-              class="site-navbar__link"
-              :class="{ 'site-navbar__link--active': isActive(item) }"
+              class="vnav__link"
+              :class="{ 'is-active': isActive(item) }"
             >
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <span v-if="item.icon" class="site-navbar__link-icon" v-html="item.icon" />
-              {{ item.label }}
+              <span v-if="item.icon" class="vnav__link-ic" v-html="item.icon" />
+              <span>{{ item.label }}</span>
             </RouterLink>
 
-            <!-- Dropdown group -->
-            <div v-else class="site-navbar__dropdown-wrap">
+            <div v-else class="vnav__drop-wrap">
               <button
                 type="button"
-                class="site-navbar__link site-navbar__dropdown-btn"
-                :class="{ 'site-navbar__link--active': isActive(item) || openGroup === item.label }"
+                class="vnav__link vnav__drop-btn"
+                :class="{ 'is-active': isActive(item) || openGroup === item.label }"
                 @click="toggleGroup(item.label)"
               >
                 <!-- eslint-disable-next-line vue/no-v-html -->
-                <span v-if="item.icon" class="site-navbar__link-icon" v-html="item.icon" />
-                {{ item.label }}
+                <span v-if="item.icon" class="vnav__link-ic" v-html="item.icon" />
+                <span>{{ item.label }}</span>
                 <svg
-                  class="site-navbar__chevron"
-                  :class="{ 'site-navbar__chevron--open': openGroup === item.label }"
+                  class="vnav__chev"
+                  :class="{ 'is-open': openGroup === item.label }"
                   xmlns="http://www.w3.org/2000/svg" width="12" height="12"
                   viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
                 >
-                  <polyline points="6 9 12 15 18 9"/>
+                  <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
 
-              <!-- Dropdown panel -->
-              <Transition name="dropdown">
-                <div v-if="openGroup === item.label" class="site-navbar__dropdown">
+              <Transition name="vnav-drop">
+                <div v-if="openGroup === item.label" class="vnav__menu">
                   <RouterLink
                     v-for="child in item.children"
                     :key="child.to"
                     :to="child.to"
-                    class="site-navbar__dropdown-item"
-                    :class="{ 'site-navbar__dropdown-item--active': isLeafActive(child) }"
+                    class="vnav__menu-item"
+                    :class="{ 'is-active': isLeafActive(child) }"
                     @click="closeDropdown"
                   >
                     <!-- eslint-disable-next-line vue/no-v-html -->
-                    <span class="site-navbar__dropdown-item-icon" v-html="child.icon" />
-                    <span class="site-navbar__dropdown-item-text">
-                      <span class="site-navbar__dropdown-item-label">{{ child.label }}</span>
-                      <span v-if="child.desc" class="site-navbar__dropdown-item-desc">{{ child.desc }}</span>
+                    <span class="vnav__menu-ic" v-html="child.icon" />
+                    <span class="vnav__menu-text">
+                      <span class="vnav__menu-label">{{ child.label }}</span>
+                      <span v-if="child.desc" class="vnav__menu-desc">{{ child.desc }}</span>
                     </span>
                   </RouterLink>
                 </div>
               </Transition>
             </div>
-
           </template>
         </nav>
 
-        <!-- Right: external + auth -->
-        <div class="site-navbar__actions site-navbar__actions--desktop">
+        <!-- Right actions (desktop) -->
+        <div class="vnav__right">
           <a
             v-for="item in externalItems"
             :key="item.href"
             :href="item.href"
             target="_blank"
             rel="noreferrer"
-            class="site-navbar__ext-link"
+            class="vnav__ext"
           >
             {{ item.label }}
           </a>
 
-          <!-- Server selector -->
-          <div v-if="serverState.list.length" class="site-navbar__server-wrap">
+          <!-- Server switcher -->
+          <div v-if="serverState.list.length" class="vnav__drop-wrap">
             <button
               type="button"
-              class="site-navbar__server-btn"
+              class="vnav__srv-btn"
               :class="{ 'is-open': serverMenuOpen }"
-              @click="serverMenuOpen = !serverMenuOpen"
+              @click="toggleServerMenu"
             >
-              <span class="site-navbar__server-dot" />
-              <span class="site-navbar__server-name">{{ activeServer?.name || t('servers.pageTitle') }}</span>
-              <svg class="site-navbar__chevron" :class="{ 'site-navbar__chevron--open': serverMenuOpen }"
-                xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"/>
+              <span
+                class="vnav__srv-dot"
+                :class="activeServer?.status?.online ? 'is-online' : 'is-offline'"
+              />
+              <span class="vnav__srv-name">{{ activeServer?.name || t('servers.pageTitle') }}</span>
+              <svg
+                class="vnav__chev"
+                :class="{ 'is-open': serverMenuOpen }"
+                xmlns="http://www.w3.org/2000/svg" width="11" height="11"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
               </svg>
             </button>
 
-            <Transition name="dropdown">
-              <div v-if="serverMenuOpen" class="site-navbar__dropdown site-navbar__server-menu">
+            <Transition name="vnav-drop">
+              <div v-if="serverMenuOpen" class="vnav__menu vnav__menu--right vnav__srv-menu">
                 <button
                   v-for="s in serverState.list"
                   :key="s.slug"
                   type="button"
-                  class="site-navbar__dropdown-item site-navbar__server-item"
-                  :class="{ 'site-navbar__dropdown-item--active': activeServer?.slug === s.slug }"
+                  class="vnav__menu-item vnav__srv-item"
+                  :class="{ 'is-active': activeServer?.slug === s.slug }"
                   @click="chooseServer(s.slug)"
                 >
-                  <span class="site-navbar__server-item-dot" :class="s.status?.online ? 'is-online' : 'is-offline'" />
-                  <span class="site-navbar__dropdown-item-text">
-                    <span class="site-navbar__dropdown-item-label">
+                  <span class="vnav__srv-icon">
+                    <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+                    <span v-else>{{ s.name.charAt(0) }}</span>
+                  </span>
+                  <span class="vnav__menu-text">
+                    <span class="vnav__menu-label">
                       {{ s.name }}
-                      <!-- Сервер в списке только у персонала — помечаем замком. -->
                       <span v-if="s.staff_only" :title="t('servers.staffOnly')">🔒</span>
                     </span>
-                    <span class="site-navbar__dropdown-item-desc">
+                    <span class="vnav__menu-desc vnav__srv-desc">
+                      <span class="vnav__srv-dot-sm" :class="s.status?.online ? 'is-online' : 'is-offline'" />
                       {{ s.status?.online ? `${s.status.players_online}/${s.status.players_max} · ${t('servers.online')}` : t('servers.offline') }}
                     </span>
                   </span>
                 </button>
-                <RouterLink to="/servers" class="site-navbar__dropdown-item site-navbar__server-all" @click="serverMenuOpen = false">
+                <RouterLink
+                  to="/servers"
+                  class="vnav__srv-all"
+                  @click="serverMenuOpen = false"
+                >
                   {{ t('servers.pageTitle') }} →
                 </RouterLink>
               </div>
             </Transition>
           </div>
 
-          <div class="site-navbar__divider" />
+          <span class="vnav__sep" aria-hidden="true" />
 
           <template v-if="isAuthenticated">
-            <div class="site-navbar__user-wrap">
+            <div class="vnav__drop-wrap">
               <button
                 type="button"
-                class="site-navbar__avatar-btn"
+                class="vnav__user-btn"
                 :class="{ 'is-open': userMenuOpen }"
-                @click="userMenuOpen = !userMenuOpen"
+                @click="toggleUserMenu"
               >
-                <span class="site-navbar__avatar">
-                  <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="site-navbar__avatar-img" />
+                <span class="vnav__avatar">
+                  <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
                   <template v-else>{{ userInitial }}</template>
                 </span>
-                <span class="site-navbar__avatar-name">{{ minecraftNick || displayName }}</span>
-                <svg class="site-navbar__chevron" :class="{ 'site-navbar__chevron--open': userMenuOpen }"
-                  xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"/>
+                <span class="vnav__user-name">{{ minecraftNick || displayName }}</span>
+                <svg
+                  class="vnav__chev"
+                  :class="{ 'is-open': userMenuOpen }"
+                  xmlns="http://www.w3.org/2000/svg" width="11" height="11"
+                  viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                >
+                  <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
 
-              <Transition name="dropdown">
-                <div v-if="userMenuOpen" class="site-navbar__dropdown site-navbar__user-menu">
-                  <div class="site-navbar__user-head">
-                    <span class="site-navbar__avatar site-navbar__avatar--sm">
-                      <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="site-navbar__avatar-img" />
+              <Transition name="vnav-drop">
+                <div v-if="userMenuOpen" class="vnav__menu vnav__menu--right vnav__user-menu">
+                  <div class="vnav__user-head">
+                    <span class="vnav__avatar vnav__avatar--sm">
+                      <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
                       <template v-else>{{ userInitial }}</template>
                     </span>
-                    <span class="site-navbar__user-head-text">
-                      <span class="site-navbar__user-head-name">{{ minecraftNick || displayName }}</span>
-                      <span class="site-navbar__user-head-sub">{{ t('auth.profile') }}</span>
+                    <span class="vnav__user-head-text">
+                      <span class="vnav__user-head-name">{{ minecraftNick || displayName }}</span>
+                      <span class="vnav__user-head-sub">{{ t('auth.profile') }}</span>
                     </span>
                   </div>
-                  <RouterLink to="/profile" class="site-navbar__dropdown-item" @click="userMenuOpen = false">
-                    <span class="site-navbar__dropdown-item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-                    <span class="site-navbar__dropdown-item-label">{{ t('auth.profile') }}</span>
+                  <RouterLink to="/profile" class="vnav__menu-item" @click="userMenuOpen = false">
+                    <span class="vnav__menu-ic"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                    <span class="vnav__menu-label">{{ t('auth.profile') }}</span>
                   </RouterLink>
-                  <RouterLink v-if="isAdmin" to="/admin" class="site-navbar__dropdown-item" @click="userMenuOpen = false">
-                    <span class="site-navbar__dropdown-item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-                    <span class="site-navbar__dropdown-item-label">{{ t('auth.adminPanel') }}</span>
+                  <RouterLink v-if="isAdmin" to="/admin" class="vnav__menu-item" @click="userMenuOpen = false">
+                    <span class="vnav__menu-ic"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                    <span class="vnav__menu-label">{{ t('auth.adminPanel') }}</span>
                   </RouterLink>
-                  <button type="button" class="site-navbar__dropdown-item site-navbar__dropdown-item--danger" @click="handleLogout">
-                    <span class="site-navbar__dropdown-item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
-                    <span class="site-navbar__dropdown-item-label">{{ t('auth.logout') }}</span>
+                  <button type="button" class="vnav__menu-item vnav__menu-item--danger" @click="handleLogout">
+                    <span class="vnav__menu-ic"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+                    <span class="vnav__menu-label">{{ t('auth.logout') }}</span>
                   </button>
                 </div>
               </Transition>
@@ -343,466 +392,743 @@ async function handleLogout() {
           </template>
 
           <template v-else>
-            <RouterLink to="/login" class="btn btn-outline btn-sm">{{ t('auth.login') }}</RouterLink>
-            <RouterLink to="/register" class="btn btn-primary btn-sm">{{ t('auth.register') }}</RouterLink>
+            <RouterLink to="/login" class="vnav__auth-login">{{ t('auth.login') }}</RouterLink>
+            <RouterLink to="/register" class="vnav__auth-reg">{{ t('auth.register') }}</RouterLink>
           </template>
         </div>
 
-        <!-- Mobile toggle -->
+        <!-- Mobile hamburger -->
         <button
           type="button"
-          class="btn btn-outline btn-sm site-navbar__menu-toggle"
+          class="vnav__burger"
           :aria-expanded="mobileOpen ? 'true' : 'false'"
+          aria-label="Menu"
           @click="mobileOpen = !mobileOpen"
         >
           <svg v-if="!mobileOpen" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="7" x2="21" y2="7" />
             <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="17" x2="21" y2="17" />
           </svg>
           <svg v-else xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
-
       </div>
 
-      <!-- Mobile panel -->
-      <transition name="fade">
-        <div v-if="mobileOpen" class="site-navbar__mobile-panel surface-card">
-          <!-- Server selector -->
-          <div v-if="serverState.list.length" class="site-navbar__mobile-servers">
-            <div class="site-navbar__mobile-group-label">{{ t('servers.pageTitle') }}</div>
-            <div class="site-navbar__mobile-server-grid">
+      <!-- Mobile drawer -->
+      <Transition name="vnav-mobile">
+        <div v-if="mobileOpen" class="vnav__drawer">
+          <div v-if="serverState.list.length" class="vnav__m-servers">
+            <div class="vnav__m-label">{{ t('servers.pageTitle') }}</div>
+            <div class="vnav__m-srv-grid">
               <button
                 v-for="s in serverState.list"
                 :key="s.slug"
                 type="button"
-                class="site-navbar__mobile-server"
+                class="vnav__m-srv"
                 :class="{ 'is-active': activeServer?.slug === s.slug }"
                 @click="chooseServer(s.slug)"
               >
-                <span class="site-navbar__server-item-dot" :class="s.status?.online ? 'is-online' : 'is-offline'" />
-                <span class="site-navbar__mobile-server-name">{{ s.staff_only ? `🔒 ${s.name}` : s.name }}</span>
+                <span class="vnav__srv-dot-sm" :class="s.status?.online ? 'is-online' : 'is-offline'" />
+                <span class="vnav__m-srv-name">{{ s.staff_only ? `🔒 ${s.name}` : s.name }}</span>
               </button>
             </div>
           </div>
 
-          <div class="site-navbar__mobile-links">
+          <div class="vnav__m-links">
             <template v-for="item in navItems" :key="item.label">
-              <!-- Simple link -->
               <RouterLink
                 v-if="item.to"
                 :to="item.to"
-                class="site-navbar__mobile-link"
+                class="vnav__m-link"
+                :class="{ 'is-active': isActive(item) }"
               >
                 <!-- eslint-disable-next-line vue/no-v-html -->
-                <span v-if="item.icon" class="site-navbar__link-icon" v-html="item.icon" />
+                <span v-if="item.icon" class="vnav__link-ic" v-html="item.icon" />
                 {{ item.label }}
               </RouterLink>
-
-              <!-- Group: label + children -->
               <template v-else>
-                <div class="site-navbar__mobile-group-label">
-                  <!-- eslint-disable-next-line vue/no-v-html -->
-                  <span v-if="item.icon" class="site-navbar__link-icon" v-html="item.icon" />
-                  {{ item.label }}
-                </div>
+                <div class="vnav__m-label">{{ item.label }}</div>
                 <RouterLink
                   v-for="child in item.children"
                   :key="child.to"
                   :to="child.to"
-                  class="site-navbar__mobile-link site-navbar__mobile-link--child"
+                  class="vnav__m-link vnav__m-link--child"
+                  :class="{ 'is-active': isLeafActive(child) }"
                 >
                   <!-- eslint-disable-next-line vue/no-v-html -->
-                  <span v-if="child.icon" class="site-navbar__link-icon" v-html="child.icon" />
+                  <span v-if="child.icon" class="vnav__link-ic" v-html="child.icon" />
                   {{ child.label }}
                 </RouterLink>
               </template>
             </template>
 
-            <a
-              v-for="item in externalItems"
-              :key="item.href"
-              :href="item.href"
-              target="_blank"
-              rel="noreferrer"
-              class="site-navbar__mobile-link"
-            >
-              {{ item.label }}
-            </a>
+            <div class="vnav__m-ext-row">
+              <a
+                v-for="item in externalItems"
+                :key="item.href"
+                :href="item.href"
+                target="_blank"
+                rel="noreferrer"
+                class="vnav__m-ext"
+              >
+                {{ item.label }} ↗
+              </a>
+            </div>
           </div>
 
-          <div class="site-navbar__mobile-actions">
-            <template v-if="isAuthenticated">
-              <RouterLink to="/profile" class="btn btn-outline">
-                <span class="site-navbar__avatar site-navbar__avatar--sm">
-                  <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="site-navbar__avatar-img" />
-                  <template v-else>{{ userInitial }}</template>
-                </span>
-                {{ minecraftNick || displayName }}
-              </RouterLink>
-              <button type="button" class="btn btn-ghost" @click="handleLogout">{{ t('auth.logout') }}</button>
-            </template>
-
-            <template v-else>
-              <RouterLink to="/login" class="btn btn-outline">{{ t('auth.login') }}</RouterLink>
-              <RouterLink to="/register" class="btn btn-primary">{{ t('auth.createAccount') }}</RouterLink>
-            </template>
+          <div class="vnav__m-footer">
+            <div class="vnav__m-actions">
+              <template v-if="isAuthenticated">
+                <RouterLink to="/profile" class="btn btn-primary w-full">{{ minecraftNick || displayName }}</RouterLink>
+                <RouterLink v-if="isAdmin" to="/admin" class="btn btn-outline w-full">{{ t('auth.adminPanel') }}</RouterLink>
+                <button type="button" class="btn btn-ghost w-full" @click="handleLogout">{{ t('auth.logout') }}</button>
+              </template>
+              <template v-else>
+                <RouterLink to="/register" class="btn btn-primary w-full">{{ t('auth.createAccount') }}</RouterLink>
+                <RouterLink to="/login" class="btn btn-outline w-full">{{ t('auth.login') }}</RouterLink>
+              </template>
+            </div>
+            <div class="vnav__m-lang">
+              <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'ru' }" @click="switchLang('ru')">RU</button>
+              <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'en' }" @click="switchLang('en')">EN</button>
+            </div>
           </div>
         </div>
-      </transition>
+      </Transition>
     </div>
   </header>
 </template>
 
 <style scoped>
-.site-navbar__link-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  opacity: 0.75;
+.vnav {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  padding: 0.75rem 0 0.35rem;
+  transition: padding 0.22s ease;
 }
-.site-navbar__link:hover .site-navbar__link-icon,
-.site-navbar__link--active .site-navbar__link-icon {
-  opacity: 1;
+.vnav--overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
 }
-.site-navbar__link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
+.vnav--scrolled {
+  padding-top: 0.5rem;
 }
-.site-navbar__mobile-link {
+
+.vnav__container {
+  width: min(100% - 1.5rem, 1380px);
+  margin-inline: auto;
+}
+
+.vnav__bar {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.95rem;
-}
-
-/* ── Dropdown trigger ─────────────────── */
-.site-navbar__dropdown-wrap {
-  position: relative;
-}
-.site-navbar__dropdown-btn {
-  cursor: pointer;
-  background: none;
-  border: none;
-  gap: 0.38rem;
-}
-.site-navbar__chevron {
-  margin-left: 0.1rem;
-  flex-shrink: 0;
-  transition: transform 0.18s ease;
-  opacity: 0.6;
-}
-.site-navbar__chevron--open {
-  transform: rotate(180deg);
-  opacity: 1;
-}
-
-/* ── Dropdown panel ───────────────────── */
-.site-navbar__dropdown {
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 13rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.9rem;
+  padding: 0.45rem 0.65rem 0.45rem 0.55rem;
   border-radius: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(7, 11, 20, 0.92);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-  padding: 0.45rem;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 10, 15, 0.68);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-.site-navbar__dropdown-item {
-  display: flex;
+.vnav--scrolled .vnav__bar {
+  background: rgba(8, 9, 14, 0.9);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ── Brand ── */
+.vnav__brand {
+  display: inline-flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 12px;
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-.site-navbar__dropdown-item:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-.site-navbar__dropdown-item--active {
-  background: rgba(139, 92, 246, 0.15);
-}
-.site-navbar__dropdown-item-icon {
-  display: flex;
-  align-items: center;
+  min-width: 0;
   flex-shrink: 0;
-  color: #8b9fc8;
-  opacity: 0.8;
+  padding: 0.15rem 0.35rem 0.15rem 0.15rem;
+  border-radius: 13px;
+  transition: opacity 0.16s ease;
 }
-.site-navbar__dropdown-item--active .site-navbar__dropdown-item-icon {
-  color: #a78bfa;
-  opacity: 1;
+.vnav__brand:hover { opacity: 0.94; }
+
+.vnav__logo {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d0e14;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.site-navbar__dropdown-item-text {
+.vnav__brand:hover .vnav__logo {
+  border-color: rgba(var(--acc-rgb), 0.55);
+  box-shadow: 0 6px 22px rgba(var(--acc-rgb), 0.28);
+}
+.vnav__logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vnav__brand-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.site-navbar__dropdown-item-label {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #dbe7ff;
-  white-space: nowrap;
-}
-.site-navbar__dropdown-item--active .site-navbar__dropdown-item-label {
-  color: #c4b5fd;
-}
-.site-navbar__dropdown-item-desc {
-  font-size: 0.75rem;
-  color: #64748b;
-  white-space: nowrap;
-}
-
-/* ── Dropdown transition ──────────────── */
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-6px);
-}
-
-/* ── Admin button ────────────────────── */
-.site-navbar__admin-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.78rem;
+.vnav__title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
   font-weight: 800;
-  color: #c4b5fd;
-  background: rgba(139, 92, 246, 0.12);
-  border: 1px solid rgba(139, 92, 246, 0.2);
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.site-navbar__admin-btn:hover {
-  background: rgba(139, 92, 246, 0.2);
-  border-color: rgba(139, 92, 246, 0.35);
-}
-
-/* ── External link ────────────────────── */
-.site-navbar__ext-link {
-  padding: 0.45rem 0.75rem;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #8ea0c4;
-  border-radius: 999px;
-  transition: color 0.2s ease, background 0.2s ease;
-}
-.site-navbar__ext-link:hover {
-  color: #cbd5ea;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.site-navbar__divider {
-  width: 1px;
-  height: 1.4rem;
-  background: rgba(148, 163, 184, 0.16);
-  flex-shrink: 0;
-}
-
-/* ── Server selector ──────────────────── */
-.site-navbar__server-wrap { position: relative; }
-.site-navbar__server-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5ea;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-.site-navbar__server-btn:hover,
-.site-navbar__server-btn.is-open {
-  border-color: rgba(139, 92, 246, 0.3);
-  background: rgba(139, 92, 246, 0.08);
-}
-.site-navbar__server-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: #22c55e; box-shadow: 0 0 7px rgba(34, 197, 94, 0.6);
-  flex-shrink: 0;
-}
-.site-navbar__server-name {
-  max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.site-navbar__server-menu { min-width: 15rem; left: auto; right: 0; transform: none; }
-.site-navbar__server-item { width: 100%; background: none; border: none; cursor: pointer; text-align: left; }
-.site-navbar__server-item-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.site-navbar__server-item-dot.is-online { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.6); }
-.site-navbar__server-item-dot.is-offline { background: #ef4444; }
-.site-navbar__server-all {
-  justify-content: center;
-  margin-top: 0.15rem;
-  font-size: 0.8rem; font-weight: 800; color: #a78bfa;
-  border-top: 1px solid rgba(148,163,184,0.1);
-  border-radius: 0 0 12px 12px;
-}
-
-/* ── Avatar button ────────────────────── */
-.site-navbar__avatar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  transition: border-color 0.2s ease, background 0.2s ease;
-  text-decoration: none;
-}
-.site-navbar__avatar-btn:hover {
-  border-color: rgba(139, 92, 246, 0.28);
-  background: rgba(139, 92, 246, 0.08);
-}
-.site-navbar__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  letter-spacing: -0.02em;
   color: #fff;
-  font-size: 0.82rem;
-  font-weight: 900;
-  flex-shrink: 0;
-  line-height: 1;
+  line-height: 1.1;
+  white-space: nowrap;
 }
-.site-navbar__avatar--sm {
-  width: 1.6rem;
-  height: 1.6rem;
-  font-size: 0.75rem;
-}
-.site-navbar__avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 999px;
-}
-.site-navbar__avatar-name {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #e5eefc;
-  max-width: 7rem;
+.vnav__meta {
+  margin-top: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--site-text-muted);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* ── User dropdown ────────────────────── */
-.site-navbar__user-wrap { position: relative; }
-.site-navbar__avatar-btn { cursor: pointer; }
-.site-navbar__avatar-btn.is-open {
-  border-color: rgba(139, 92, 246, 0.28);
-  background: rgba(139, 92, 246, 0.08);
+/* ── Desktop nav links ── */
+.vnav__nav {
+  display: none;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.5rem;
+  margin-right: auto;
+  flex-shrink: 0;
 }
-.site-navbar__user-menu {
-  min-width: 15rem;
+
+.vnav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.48rem 0.72rem;
+  border-radius: 11px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #b4bacb;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.vnav__link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.055);
+}
+.vnav__link.is-active {
+  color: #fff;
+  background: rgba(var(--acc-rgb), 0.15);
+  border-color: rgba(var(--acc-rgb), 0.28);
+}
+
+.vnav__link-ic {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+.vnav__link:hover .vnav__link-ic,
+.vnav__link.is-active .vnav__link-ic {
+  opacity: 1;
+  color: var(--acc-pale);
+}
+
+.vnav__chev {
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+.vnav__chev.is-open {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+/* ── Dropdowns ── */
+.vnav__drop-wrap {
+  position: relative;
+}
+
+.vnav__menu {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 14.5rem;
+  padding: 0.45rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 12, 18, 0.96);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.vnav__menu--right {
   left: auto;
   right: 0;
   transform: none;
 }
-.site-navbar__user-head {
+
+.vnav__menu-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.75rem 0.7rem;
-  margin-bottom: 0.15rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.58rem 0.72rem;
+  border-radius: 11px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
 }
-.site-navbar__user-head-text { display: flex; flex-direction: column; min-width: 0; }
-.site-navbar__user-head-name {
-  font-size: 0.9rem; font-weight: 800; color: #f1f5ff;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.vnav__menu-item:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
-.site-navbar__user-head-sub { font-size: 0.72rem; color: #64748b; }
-.site-navbar__dropdown-item--danger { width: 100%; background: none; border: none; cursor: pointer; text-align: left; }
-.site-navbar__dropdown-item--danger .site-navbar__dropdown-item-label,
-.site-navbar__dropdown-item--danger .site-navbar__dropdown-item-icon { color: #fca5a5; }
-.site-navbar__dropdown-item--danger:hover { background: rgba(239, 68, 68, 0.1); }
+.vnav__menu-item.is-active {
+  background: rgba(var(--acc-rgb), 0.16);
+}
 
-/* Right-aligned menus: animate straight down (override the centered transform). */
-.site-navbar__user-menu.dropdown-enter-from,
-.site-navbar__user-menu.dropdown-leave-to,
-.site-navbar__server-menu.dropdown-enter-from,
-.site-navbar__server-menu.dropdown-leave-to {
+.vnav__menu-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #9ba2b8;
+  flex-shrink: 0;
+}
+.vnav__menu-item.is-active .vnav__menu-ic {
+  background: rgba(var(--acc-rgb), 0.22);
+  color: var(--acc-pale);
+}
+
+.vnav__menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vnav__menu-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f0f2f8;
+  white-space: nowrap;
+}
+.vnav__menu-item.is-active .vnav__menu-label {
+  color: #fff;
+}
+.vnav__menu-desc {
+  font-size: 0.74rem;
+  color: var(--site-text-muted);
+  white-space: nowrap;
+}
+
+.vnav__menu-item--danger .vnav__menu-label,
+.vnav__menu-item--danger .vnav__menu-ic {
+  color: #fca5a5;
+}
+.vnav__menu-item--danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+/* Transitions */
+.vnav-drop-enter-active,
+.vnav-drop-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.vnav-drop-enter-from,
+.vnav-drop-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+.vnav__menu--right.vnav-drop-enter-from,
+.vnav__menu--right.vnav-drop-leave-to {
   transform: translateY(-6px);
 }
 
-/* ── Mobile group label ───────────────── */
-.site-navbar__mobile-group-label {
-  display: flex;
+/* ── Right cluster ── */
+.vnav__right {
+  display: none;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 0.95rem 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
-}
-.site-navbar__mobile-link--child {
-  padding-left: 2.2rem;
-  font-size: 0.87rem;
+  gap: 0.45rem;
+  flex-shrink: 0;
 }
 
-/* ── Mobile server selector ───────────── */
-.site-navbar__mobile-servers {
-  margin-bottom: 0.85rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+.vnav__ext {
+  padding: 0.44rem 0.68rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #949bb2;
+  transition: color 0.16s ease, background 0.16s ease;
 }
-.site-navbar__mobile-server-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  padding: 0 0.35rem;
+.vnav__ext:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.055);
 }
-.site-navbar__mobile-server {
-  display: flex;
+
+.vnav__sep {
+  width: 1px;
+  height: 1.35rem;
+  background: rgba(255, 255, 255, 0.1);
+  margin-inline: 0.15rem;
+}
+
+/* Server selector */
+.vnav__srv-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.62rem 0.75rem;
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(255, 255, 255, 0.03);
-  color: #dbe7ff;
-  font-size: 0.85rem;
+  gap: 0.45rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e5e8f2;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.18s ease, background 0.18s ease;
 }
-.site-navbar__mobile-server.is-active {
-  border-color: rgba(139, 92, 246, 0.4);
-  background: rgba(139, 92, 246, 0.12);
-  color: #c4b5fd;
+.vnav__srv-btn:hover,
+.vnav__srv-btn.is-open {
+  border-color: rgba(var(--acc-rgb), 0.42);
+  background: rgba(var(--acc-rgb), 0.12);
 }
-.site-navbar__mobile-server-name {
+
+.vnav__srv-dot,
+.vnav__srv-dot-sm {
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.vnav__srv-dot { width: 7px; height: 7px; }
+.vnav__srv-dot-sm { width: 6px; height: 6px; display: inline-block; }
+.is-online { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+.is-offline { background: #ef4444; }
+
+.vnav__srv-name {
+  max-width: 7.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.vnav__srv-menu { min-width: 16rem; }
+.vnav__srv-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--acc-pale);
+  flex-shrink: 0;
+}
+.vnav__srv-icon img { width: 100%; height: 100%; object-fit: cover; }
+.vnav__srv-desc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+.vnav__srv-all {
+  display: block;
+  text-align: center;
+  margin-top: 0.2rem;
+  padding: 0.55rem 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--acc-pale);
+  border-radius: 0 0 11px 11px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.vnav__srv-all:hover {
+  background: rgba(var(--acc-rgb), 0.12);
+  color: #fff;
+}
+
+/* Auth buttons */
+.vnav__auth-login {
+  padding: 0.48rem 0.82rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #edf0f7;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.vnav__auth-login:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.vnav__auth-reg {
+  padding: 0.48rem 0.95rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 50%, var(--acc-deep) 100%);
+  color: var(--acc-contrast);
+  font-size: 0.82rem;
+  font-weight: 700;
+  box-shadow: 0 8px 22px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
+}
+.vnav__auth-reg:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -6px rgba(var(--acc-rgb), 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+/* User pill */
+.vnav__user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.26rem 0.7rem 0.26rem 0.28rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.vnav__user-btn:hover,
+.vnav__user-btn.is-open {
+  border-color: rgba(var(--acc-rgb), 0.42);
+  background: rgba(var(--acc-rgb), 0.12);
+}
+.vnav__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--acc), var(--acc-deep));
+  color: var(--acc-contrast);
+  font-size: 0.8rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.vnav__avatar--sm { width: 1.65rem; height: 1.65rem; font-size: 0.74rem; }
+.vnav__avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.vnav__user-name {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #f0f2f8;
+  max-width: 6.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vnav__user-menu { min-width: 15rem; }
+.vnav__user-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.72rem 0.65rem;
+  margin-bottom: 0.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vnav__user-head-text { display: flex; flex-direction: column; min-width: 0; }
+.vnav__user-head-name { font-size: 0.88rem; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vnav__user-head-sub { font-size: 0.72rem; color: var(--site-text-muted); }
+
+/* ── Mobile burger & drawer ── */
+.vnav__burger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f0f2f8;
+  cursor: pointer;
+}
+
+.vnav__drawer {
+  margin-top: 0.55rem;
+  padding: 1rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(10, 11, 16, 0.96);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.vnav__m-servers {
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vnav__m-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--site-text-dim);
+  padding: 0.45rem 0.55rem 0.25rem;
+}
+.vnav__m-srv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+.vnav__m-srv {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.72rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e4e7f2;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vnav__m-srv.is-active {
+  border-color: rgba(var(--acc-rgb), 0.5);
+  background: rgba(var(--acc-rgb), 0.16);
+  color: #fff;
+}
+.vnav__m-srv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.vnav__m-links { display: grid; gap: 0.3rem; }
+.vnav__m-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #e5e8f2;
+}
+.vnav__m-link.is-active {
+  border-color: rgba(var(--acc-rgb), 0.38);
+  background: rgba(var(--acc-rgb), 0.14);
+  color: #fff;
+}
+.vnav__m-link--child { padding-left: 1.5rem; font-size: 0.86rem; }
+
+.vnav__m-ext-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+.vnav__m-ext {
+  padding: 0.45rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--site-text-2);
+}
+
+.vnav__m-footer {
+  margin-top: 0.95rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.vnav__m-actions { display: grid; gap: 0.5rem; }
+.vnav__m-lang {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: center;
+}
+.vnav__lang-btn {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--site-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vnav__lang-btn.is-on {
+  border-color: rgba(var(--acc-rgb), 0.45);
+  background: rgba(var(--acc-rgb), 0.18);
+  color: #fff;
+}
+
+.vnav-mobile-enter-active,
+.vnav-mobile-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.vnav-mobile-enter-from,
+.vnav-mobile-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+/* ── Responsive desktop breakpoints ── */
+@media (min-width: 1120px) {
+  .vnav__nav,
+  .vnav__right {
+    display: flex;
+  }
+  .vnav__burger,
+  .vnav__drawer {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1120px) and (max-width: 1460px) {
+  .vnav__meta { display: none; }
+}
+
+@media (min-width: 1120px) and (max-width: 1340px) {
+  .vnav__ext { display: none; }
+  .vnav__link { padding: 0.44rem 0.54rem; font-size: 0.8rem; }
+  .vnav__link-ic { display: none; }
+  .vnav__srv-name { max-width: 5.5rem; }
+  .vnav__user-name { max-width: 5.2rem; }
 }
 </style>

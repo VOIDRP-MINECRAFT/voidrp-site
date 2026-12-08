@@ -393,10 +393,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sh-page { padding-block: 28px 96px; }
-.sh { --s-surface: rgba(19, 16, 33, 0.8); --s-line: rgba(255, 255, 255, 0.08); --s-line-2: rgba(255, 255, 255, 0.14); --s-text: #eeecf7; --s-muted: #9d99b6; color: var(--s-text); display: flex; flex-direction: column; gap: 20px; }
+.sh { --s-surface: #0c0d13; --s-line: rgba(255, 255, 255, 0.08); --s-line-2: rgba(255, 255, 255, 0.14); --s-text: #f3f4f8; --s-muted: #8a90a4; color: var(--s-text); display: flex; flex-direction: column; gap: 20px; }
 
 .sh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
-.sh-title { margin: 0; font-size: clamp(1.9rem, 1.3rem + 1.5vw, 2.7rem); font-weight: 900; letter-spacing: -0.025em; line-height: 1.05; }
+.sh-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.7rem, 1.3rem + 1.5vw, 2.5rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; color: #fff; }
 .sh-sub { margin: 8px 0 0; max-width: 60ch; font-size: 1rem; line-height: 1.5; color: var(--s-muted); }
 .sh-trust { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .sh-trust li { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; color: #cfcbe3; }
@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
 .sh-card { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; border: 1px solid var(--s-line); background: var(--s-surface); transition: border-color 0.2s, box-shadow 0.2s; }
 .sh-card:hover { border-color: var(--s-line-2); }
 .sh-card.in-cart { border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.55); box-shadow: 0 16px 40px -24px rgba(var(--acc-rgb, 139, 92, 246), 0.8); }
-.sh-card__media { position: relative; aspect-ratio: 1 / 1; padding: 0; border: 0; cursor: pointer; overflow: hidden; background: radial-gradient(90% 90% at 30% 20%, rgba(var(--acc-rgb, 139, 92, 246), 0.3), transparent 70%), #120f22; display: grid; place-items: center; }
+.sh-card__media { position: relative; aspect-ratio: 1 / 1; padding: 0; border: 0; cursor: pointer; overflow: hidden; background: radial-gradient(90% 90% at 30% 20%, rgba(var(--acc-rgb, 139, 92, 246), 0.24), transparent 70%), #090a0f; display: grid; place-items: center; }
 .sh-card__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
 .sh-card:hover .sh-card__media img { transform: scale(1.04); }
 .sh-card__ph { font-size: 4rem; font-weight: 900; color: rgba(255, 255, 255, 0.14); }
@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
 /* details */
 .sh-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; color: #eeecf7; }
 .sh-modal__backdrop { position: absolute; inset: 0; background: rgba(4, 3, 10, 0.72); backdrop-filter: blur(4px); }
-.sh-modal__panel { position: relative; width: min(560px, 100%); max-height: min(88dvh, 760px); overflow-y: auto; padding: 24px; border-radius: 22px; background: #15122a; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+.sh-modal__panel { position: relative; width: min(560px, 100%); max-height: min(88dvh, 760px); overflow-y: auto; padding: 24px; border-radius: 22px; background: #0e0f16; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7); }
 .sh-modal__close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 999px; border: 0; font-size: 1.5rem; line-height: 1; color: #eeecf7; background: rgba(255, 255, 255, 0.08); cursor: pointer; }
 .sh-modal__close:hover { background: rgba(255, 255, 255, 0.14); }
 .sh-modal__top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; padding-right: 36px; }
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
   .sh-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'cart' 'after'; }
   .sh-cart-wrap { position: static; scroll-margin-top: 90px; }
   .sh-mobilebar { display: flex; position: fixed; left: 0; right: 0; bottom: 12px; z-index: 40; justify-content: center; padding: 0 12px; pointer-events: none; }
-  .sh-mobilebar__inner { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(520px, 100%); height: 56px; padding: 0 8px 0 18px; border-radius: 16px; border: 1px solid rgba(var(--acc-rgb, 139, 92, 246), 0.45); background: rgba(22, 18, 40, 0.95); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); backdrop-filter: blur(12px); font: inherit; color: #eeecf7; cursor: pointer; }
+  .sh-mobilebar__inner { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(520px, 100%); height: 56px; padding: 0 8px 0 18px; border-radius: 16px; border: 1px solid rgba(var(--acc-rgb, 139, 92, 246), 0.45); background: rgba(12, 13, 19, 0.96); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); backdrop-filter: blur(14px); font: inherit; color: #f3f4f8; cursor: pointer; }
   .sh-mobilebar__inner > span:first-child { font-size: 0.9rem; color: #cfcbe3; }
   .sh-mobilebar__inner b { margin-left: auto; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
   .sh-mobilebar__go { height: 40px; padding: 0 14px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 0.9rem; color: var(--acc-contrast, #fff); background: var(--acc, #8b5cf6); }

@@ -11,6 +11,7 @@ import { getPlayersTop } from '../services/playerStatsApi.js'
 import { getDonateProducts, getTopDonors } from '../services/donateApi.js'
 import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
+import { parseHexRgb } from '../composables/usePageAccent.js'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
 
@@ -27,8 +28,6 @@ const servers = computed(() =>
   [...serverState.list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
 )
 
-// Sum of live players across all servers; null until at least one server
-// reports an online status (falls back to the generic "server is online" text).
 const totalOnline = computed(() => {
   let any = false
   let sum = 0
@@ -41,13 +40,9 @@ const totalOnline = computed(() => {
   return any ? sum : null
 })
 
-// Show the live CCU counter only once it's high enough to be social proof.
-// Below the threshold a small number reads as "dead server", so we surface
-// cumulative community stats (registered players / nations) instead.
 const ONLINE_THRESHOLD = 20
 const showLiveOnline = computed(() => totalOnline.value !== null && totalOnline.value >= ONLINE_THRESHOLD)
 
-// Lightbox: currently enlarged gallery screenshot (url) or null.
 const activeShot = ref(null)
 
 const serverAddress = computed(() => {
@@ -58,46 +53,7 @@ const serverAddress = computed(() => {
 
 const mapUrl = computed(() => activeServer.value?.map_url || siteConfig.bluemapUrl)
 
-// ── Per-server theme ────────────────────────────────────────────────────────
-// The whole page is tinted with the active server's accent color and its
-// banner becomes the hero background (crossfaded on switch) — the site
-// counterpart of the launcher's server-hero.
-const ACCENT_FALLBACK = '#7c3aed'
-
-function parseHex(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
-  if (!m) return [124, 58, 237]
-  const n = parseInt(m[1], 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-function mixRgb(a, b, t) {
-  return a.map((v, i) => Math.round(v + (b[i] - v) * t))
-}
-
-const themeVars = computed(() => {
-  const base = parseHex(activeServer.value?.accent_color || ACCENT_FALLBACK)
-  const dark = mixRgb(base, [0, 0, 0], 0.28)
-  const deep = mixRgb(base, [0, 0, 0], 0.12)
-  const soft = mixRgb(base, [255, 255, 255], 0.32)
-  const pale = mixRgb(base, [255, 255, 255], 0.56)
-  const rgb = (c) => c.join(', ')
-  const hex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')
-  return {
-    '--srv': hex(base),
-    '--srv-dark': hex(dark),
-    '--srv-soft': hex(soft),
-    '--srv-pale': hex(pale),
-    '--srv-rgb': rgb(base),
-    '--srv-deep-rgb': rgb(deep),
-    '--srv-soft-rgb': rgb(soft),
-    '--srv-pale-rgb': rgb(pale),
-  }
-})
-
-// Hero banner crossfade: the layer list holds the current banner; the
-// TransitionGroup in the template fades the outgoing layer while the new
-// one animates in on top.
+// Hero banner crossfade
 const bannerLayers = ref([])
 let bannerLayerKey = 0
 
@@ -111,14 +67,9 @@ watch(
   { immediate: true },
 )
 
-// Refetch server-scoped data in place when the active server changes (the
-// home route is excluded from App.vue's remount-by-slug key).
 let scopedWatcherReady = false
 
 async function refetchScoped() {
-  // Старый контент остаётся на месте до прихода новых данных — иначе блоки
-  // ниже дважды прыгают (скелетон → данные). Скелетоны только при первом
-  // рендере страницы.
   const [stats, rankings, tp] = await Promise.allSettled([
     getServerStats(), getNationRankings(), getPlayersTop(),
   ])
@@ -136,7 +87,7 @@ async function refetchScoped() {
   loadShop()
   loadDonors()
   await nextTick()
-  bindSpotlight()
+  refreshEmberAccent()
 }
 
 watch(
@@ -146,7 +97,6 @@ watch(
   },
 )
 
-// Feature flag of the ACTIVE server; absent/unknown key ⇒ enabled.
 function feat(key) {
   const f = activeServer.value?.features
   if (!f) return true
@@ -164,15 +114,18 @@ function worldAddress(s) {
   return s.port && s.port !== 25565 ? `${s.host}:${s.port}` : s.host
 }
 
+function fillPct(s) {
+  if (!s.status?.online || !s.status.players_max) return 0
+  return Math.min(100, Math.round((s.status.players_online / s.status.players_max) * 100))
+}
+
 function chooseWorld(s) {
-  // App.vue keys <RouterView> by the active slug, so this remounts the page
-  // and every scoped section (stats, nations) refetches for the new server.
   if (s.slug !== serverState.activeSlug) setActiveServer(s.slug)
 }
 
 const ipCopied = ref(false)
 function copyIp() {
-  navigator.clipboard.writeText(serverAddress.value).then(() => {
+  navigator.clipboard?.writeText(serverAddress.value).then(() => {
     ipCopied.value = true
     setTimeout(() => { ipCopied.value = false }, 2000)
   })
@@ -185,7 +138,7 @@ const statsData = ref(null)
 let statsAnimated = false
 let statsObserver = null
 
-function countUp(el, target, duration = 1500) {
+function countUp(el, target, duration = 1400) {
   const start = performance.now()
   const step = (now) => {
     const p = Math.min((now - start) / duration, 1)
@@ -203,15 +156,10 @@ function triggerCountUp() {
   if (statNationsEl.value) countUp(statNationsEl.value, statsData.value.total_nations)
 }
 
-// ── Screenshots ────────────────────────────────────────────────────────────
+// ── Screenshots mosaic ─────────────────────────────────────────────────────
 const screenshots = ref([])
-
-// Gallery: a fixed mosaic of up to 7 cells. When more screenshots were uploaded
-// than cells, each cell periodically flips (3D) to the next photo so the whole
-// set gets shown over time. Cell i cycles i, i+count, i+2·count… (mod N) — the
-// per-cell offset is distinct so two cells never show the same photo at once.
 const GALLERY_CELLS = 7
-const galleryCells = ref([]) // [{ front, back, showBack, seq }]
+const galleryCells = ref([])
 let galleryTimer = null
 let galleryFlipPtr = 0
 
@@ -228,7 +176,7 @@ function buildGalleryCells() {
     front: shots[i].url,
     back: shots[i].url,
     showBack: false,
-    seq: 1, // index of the next photo this cell will reveal
+    seq: 1,
   }))
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (n > count && !reduce) startGalleryRotation()
@@ -236,14 +184,13 @@ function buildGalleryCells() {
 
 function startGalleryRotation() {
   galleryFlipPtr = 0
-  // Flip one cell at a time, round-robin, so the wall feels alive but not busy.
   galleryTimer = setInterval(() => {
     const cells = galleryCells.value
     if (!cells.length) return
     const i = galleryFlipPtr % cells.length
     galleryFlipPtr = (galleryFlipPtr + 1) % cells.length
     advanceGalleryCell(i, cells.length)
-  }, 4000)
+  }, 4200)
 }
 
 function advanceGalleryCell(i, count) {
@@ -252,7 +199,6 @@ function advanceGalleryCell(i, count) {
   const cell = galleryCells.value[i]
   const nextUrl = shots[(i + cell.seq * count) % n].url
   cell.seq += 1
-  // Paint the next image onto the hidden face, then flip to reveal it.
   if (cell.showBack) cell.front = nextUrl
   else cell.back = nextUrl
   cell.showBack = !cell.showBack
@@ -266,15 +212,9 @@ function stopGalleryRotation() {
 const topNations = ref([])
 const nationsLoading = ref(true)
 
-// ── Server pulse: top players (server-scoped) ──────────────────────────────
+// ── Server pulse: top players ──────────────────────────────────────────────
 const pulseLoading = ref(true)
-
-// Top-players leaderboard with switchable categories. We surface a curated
-// subset (that actually has entries) as tabs, so on any server type the visitor
-// can flip between wealth, combat, streaks, playtime, etc.
 const CAT_ORDER = ['balance', 'playtime', 'mob_kills', 'completed_quests']
-// A category only shows when its underlying feature is enabled for the server
-// in admin (e.g. no wealth board on an anarchy server with economy off).
 const CAT_FEATURE = {
   balance: 'economy',
   completed_quests: 'quests',
@@ -284,27 +224,23 @@ const activeCatKey = ref(null)
 const activeCat = computed(() =>
   topCats.value.find((c) => c.key === activeCatKey.value) || topCats.value[0] || null,
 )
-// Card visibility respects the server's admin feature flags.
 const showTopPlayers = computed(() => feat('leaderboards') && topCats.value.length > 0)
-
-// The top-players card is alone in the section: full width with a podium.
 const soloTop = computed(() => showTopPlayers.value)
 const topEntries = computed(() =>
   (activeCat.value?.entries || []).slice(0, soloTop.value ? 8 : 5),
 )
-// Podium order: 2nd, 1st, 3rd — the winner sits in the middle, raised.
 const podium = computed(() => {
   const e = topEntries.value
   return [e[1], e[0], e[2]].filter(Boolean)
 })
 const podiumRest = computed(() => topEntries.value.slice(3))
 
-// ── FAQ accordion ───────────────────────────────────────────────────────────
+// ── FAQ accordion ──────────────────────────────────────────────────────────
 const FAQ_COUNT = 6
-const faqOpen = ref(0)
+const faqOpen = ref(1)
 function toggleFaq(i) { faqOpen.value = faqOpen.value === i ? -1 : i }
 
-// ── Shop showcase (top donate products) ─────────────────────────────────────
+// ── Shop showcase ──────────────────────────────────────────────────────────
 const shopProducts = ref([])
 async function loadShop() {
   try {
@@ -323,7 +259,6 @@ function discountPct(p) {
   if (!oldP || oldP <= cur) return 0
   return Math.round((1 - cur / oldP) * 100)
 }
-// EasyDonate descriptions are HTML with decorative bullets — strip to plain text.
 function cleanDesc(html) {
   if (!html) return ''
   const text = String(html)
@@ -335,14 +270,21 @@ function cleanDesc(html) {
   return text.length > 96 ? text.slice(0, 96).trim() + '…' : text
 }
 
-// ── Thanks board: people who helped the project with more than money ─────────
-// Hand-curated: each entry's text lives in i18n under helpers.items.<key>.
+// ── Thanks board & Player heads ────────────────────────────────────────────
 const HELPERS = [
   { key: 'stoshok', nickname: 'Stoshok', profileSlug: 'stoshok', icon: '💾' },
 ]
-const helperHead = (nick) => `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
+const playerHead = (nick) => `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
+function onHeadError(e, nick) {
+  if (!e.target.dataset.fb) {
+    e.target.dataset.fb = '1'
+    e.target.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/64`
+  } else {
+    e.target.style.visibility = 'hidden'
+  }
+}
 
-// ── Top donors wall (PII-free) ──────────────────────────────────────────────
+// ── Top donors wall ────────────────────────────────────────────────────────
 const topDonors = ref([])
 async function loadDonors() {
   try {
@@ -361,13 +303,10 @@ function fmtStatValue(entry, cat) {
 function applyPulse(tpRes) {
   if (tpRes.status === 'fulfilled') {
     const byKey = new Map((tpRes.value.categories || []).map((c) => [c.key, c]))
-    // Keep the curated order, only categories that (a) have players and (b) whose
-    // feature is enabled for this server in admin (no wealth board on anarchy, etc.).
     topCats.value = CAT_ORDER
       .filter((k) => !CAT_FEATURE[k] || feat(CAT_FEATURE[k]))
       .map((k) => byKey.get(k))
       .filter((c) => c && c.entries && c.entries.length)
-    // Keep the current tab if it still exists after a server switch, else reset.
     if (!topCats.value.some((c) => c.key === activeCatKey.value)) {
       activeCatKey.value = topCats.value[0]?.key || null
     }
@@ -378,319 +317,129 @@ function applyPulse(tpRes) {
   pulseLoading.value = false
 }
 
-// ── WOW FX: звёзды/метеоры, параллакс, аура курсора, tilt, магнит ──────────
-// Все эффекты отключаются при prefers-reduced-motion и на тач-устройствах;
-// canvas работает только пока hero в зоне видимости и вкладка активна.
+function nationAccent(nation) {
+  return nation.accent_color || activeServer.value?.accent_color || '#7c3aed'
+}
+
+// ── Atmospheric embers / starlight canvas (lightweight, world-first) ───────
 const heroEl = ref(null)
 const fxCanvas = ref(null)
-const auraEl = ref(null)
-
 const FX_ENABLED =
   typeof window !== 'undefined' &&
   window.matchMedia?.('(pointer: fine)').matches &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 let fxCleanups = []
-let accentCache = '124, 58, 237'
+let emberRgb = '124, 58, 237'
 
-function refreshAccentCache() {
-  const el = document.querySelector('.home-root')
-  const v = el ? getComputedStyle(el).getPropertyValue('--srv-rgb').trim() : ''
-  if (v) accentCache = v
+function refreshEmberAccent() {
+  emberRgb = parseHexRgb(activeServer.value?.accent_color || '#7c3aed').join(', ')
 }
-watch(themeVars, () => nextTick(refreshAccentCache))
 
-function initStarfield() {
+function initAtmosphere() {
   const canvas = fxCanvas.value
   const hero = heroEl.value
   if (!canvas || !hero) return
   const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
   let w = 0
   let h = 0
-  const stars = []
-  const meteors = []
-  let mx = -1e4
-  let my = -1e4
   let raf = 0
-  let visible = false
-  let nextMeteor = performance.now() + 2500
+  let inView = true
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+  const particles = Array.from({ length: 42 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 0.9 + Math.random() * 1.9,
+    vy: 0.00018 + Math.random() * 0.00038,
+    vx: (Math.random() - 0.5) * 0.00014,
+    phase: Math.random() * Math.PI * 2,
+    gold: Math.random() < 0.34,
+  }))
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    w = hero.clientWidth
-    h = hero.clientHeight
+    const rect = hero.getBoundingClientRect()
+    w = Math.max(1, rect.width)
+    h = Math.max(1, rect.height)
     canvas.width = Math.round(w * dpr)
     canvas.height = Math.round(h * dpr)
-    canvas.style.width = w + 'px'
-    canvas.style.height = h + 'px'
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    seed()
   }
 
-  function seed() {
-    stars.length = 0
-    const n = Math.min(130, Math.round((w * h) / 15000))
-    for (let i = 0; i < n; i++) {
-      stars.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: 0.6 + Math.random() * 1.6,
-        vy: 0.1 + Math.random() * 0.38,
-        vx: (Math.random() - 0.5) * 0.08,
-        ph: Math.random() * Math.PI * 2,
-        tw: 0.4 + Math.random() * 1.3,
-        depth: 0.35 + Math.random() * 0.65,
-      })
+  function frame(ts) {
+    if (!inView || document.hidden) {
+      raf = 0
+      return
     }
-  }
-
-  function frame(t) {
-    if (!visible) { raf = 0; return }
     ctx.clearRect(0, 0, w, h)
-    const rgb = accentCache
-
-    for (const p of stars) {
+    for (const p of particles) {
       p.y -= p.vy
-      p.x += p.vx
-      // мягкое отталкивание от курсора
-      const dx = p.x - mx
-      const dy = p.y - my
-      const d2 = dx * dx + dy * dy
-      if (d2 < 16900) {
-        const d = Math.sqrt(d2) || 1
-        const f = ((130 - d) / 130) * 1.5
-        p.x += (dx / d) * f
-        p.y += (dy / d) * f
+      p.x += p.vx + Math.sin(ts * 0.0006 + p.phase) * 0.00008
+      if (p.y < -0.04) {
+        p.y = 1.04
+        p.x = Math.random()
       }
-      if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w }
-      if (p.x < -8) p.x = w + 8
-      else if (p.x > w + 8) p.x = -8
-      const a = (0.22 + 0.5 * (0.5 + 0.5 * Math.sin((t / 1000) * p.tw + p.ph))) * p.depth
+      if (p.x < -0.02) p.x = 1.02
+      if (p.x > 1.02) p.x = -0.02
+
+      const alpha = 0.22 + 0.36 * (0.5 + 0.5 * Math.sin(ts * 0.0014 + p.phase))
+      const px = p.x * w
+      const py = p.y * h
+      const color = p.gold ? `245, 185, 66` : emberRgb
+
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.2)
+      grad.addColorStop(0, `rgba(${color}, ${alpha})`)
+      grad.addColorStop(1, `rgba(${color}, 0)`)
+      ctx.fillStyle = grad
       ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, 6.2832)
-      ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`
+      ctx.arc(px, py, p.r * 4.2, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`
+      ctx.beginPath()
+      ctx.arc(px, py, p.r * 0.55, 0, Math.PI * 2)
       ctx.fill()
     }
-
-    if (t > nextMeteor && meteors.length < 2) {
-      meteors.push({
-        x: w * (0.3 + Math.random() * 0.68),
-        y: -30,
-        vx: -(3.2 + Math.random() * 3),
-        vy: 2.1 + Math.random() * 1.9,
-        life: 1,
-      })
-      nextMeteor = t + 4500 + Math.random() * 7000
-    }
-    for (let i = meteors.length - 1; i >= 0; i--) {
-      const m = meteors[i]
-      m.x += m.vx
-      m.y += m.vy
-      m.life -= 0.009
-      const tail = 17
-      const g = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * tail, m.y - m.vy * tail)
-      g.addColorStop(0, `rgba(255,255,255,${(0.8 * m.life).toFixed(3)})`)
-      g.addColorStop(0.25, `rgba(${rgb},${(0.55 * m.life).toFixed(3)})`)
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.strokeStyle = g
-      ctx.lineWidth = 1.6
-      ctx.beginPath()
-      ctx.moveTo(m.x, m.y)
-      ctx.lineTo(m.x - m.vx * tail, m.y - m.vy * tail)
-      ctx.stroke()
-      if (m.life <= 0 || m.x < -120 || m.y > h + 120) meteors.splice(i, 1)
-    }
-
     raf = requestAnimationFrame(frame)
   }
 
-  function start() { if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame) }
-  function stop() { if (raf) { cancelAnimationFrame(raf); raf = 0 } }
-
-  const io = new IntersectionObserver((entries) => {
-    visible = entries[0]?.isIntersecting ?? false
-    visible ? start() : stop()
-  })
-  io.observe(hero)
-
-  const onVis = () => (document.hidden ? stop() : start())
-  const onMove = (e) => {
-    const r = canvas.getBoundingClientRect()
-    mx = e.clientX - r.left
-    my = e.clientY - r.top
+  function start() {
+    if (!raf && inView && !document.hidden) raf = requestAnimationFrame(frame)
   }
-  const onLeave = () => { mx = -1e4; my = -1e4 }
 
   resize()
-  window.addEventListener('resize', resize, { passive: true })
+  const ro = new ResizeObserver(resize)
+  ro.observe(hero)
+  const io = new IntersectionObserver((entries) => {
+    inView = Boolean(entries[0]?.isIntersecting)
+    if (inView) start()
+  }, { threshold: 0.05 })
+  io.observe(hero)
+  const onVis = () => { if (!document.hidden) start() }
   document.addEventListener('visibilitychange', onVis)
-  hero.addEventListener('mousemove', onMove, { passive: true })
-  hero.addEventListener('mouseleave', onLeave, { passive: true })
+  start()
 
   fxCleanups.push(() => {
-    stop()
+    if (raf) cancelAnimationFrame(raf)
+    ro.disconnect()
     io.disconnect()
-    window.removeEventListener('resize', resize)
     document.removeEventListener('visibilitychange', onVis)
-    hero.removeEventListener('mousemove', onMove)
-    hero.removeEventListener('mouseleave', onLeave)
   })
 }
 
-function initParallax() {
-  const hero = heroEl.value
-  if (!hero) return
-  let tx = 0, ty = 0, cx = 0, cy = 0
-  let ts = 0, cs = 0
-  let raf = 0
-
-  function kick() { if (!raf) raf = requestAnimationFrame(step) }
-  function step() {
-    raf = 0
-    cx += (tx - cx) * 0.07
-    cy += (ty - cy) * 0.07
-    cs += (ts - cs) * 0.12
-    hero.style.setProperty('--par-x', cx.toFixed(4))
-    hero.style.setProperty('--par-y', cy.toFixed(4))
-    hero.style.setProperty('--par-s', cs.toFixed(1) + 'px')
-    if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002 || Math.abs(ts - cs) > 0.5) kick()
-  }
-  const onMove = (e) => {
-    const r = hero.getBoundingClientRect()
-    tx = ((e.clientX - r.left) / r.width - 0.5) * 2
-    ty = ((e.clientY - r.top) / r.height - 0.5) * 2
-    kick()
-  }
-  const onLeave = () => { tx = 0; ty = 0; kick() }
-  const onScroll = () => {
-    ts = Math.min(window.scrollY, window.innerHeight)
-    kick()
-  }
-
-  hero.addEventListener('mousemove', onMove, { passive: true })
-  hero.addEventListener('mouseleave', onLeave, { passive: true })
-  window.addEventListener('scroll', onScroll, { passive: true })
-
-  fxCleanups.push(() => {
-    if (raf) cancelAnimationFrame(raf)
-    hero.removeEventListener('mousemove', onMove)
-    hero.removeEventListener('mouseleave', onLeave)
-    window.removeEventListener('scroll', onScroll)
-  })
-}
-
-function initCursorAura() {
-  const el = auraEl.value
-  if (!el) return
-  let tx = -600, ty = -600, cx = -600, cy = -600
-  let raf = 0
-  let shown = false
-
-  function kick() { if (!raf) raf = requestAnimationFrame(step) }
-  function step() {
-    raf = 0
-    cx += (tx - cx) * 0.12
-    cy += (ty - cy) * 0.12
-    el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`
-    if (Math.abs(tx - cx) > 0.4 || Math.abs(ty - cy) > 0.4) kick()
-  }
-  const onMove = (e) => {
-    tx = e.clientX
-    ty = e.clientY
-    if (!shown) { shown = true; el.style.opacity = '1' }
-    kick()
-  }
-  const onLeave = () => { shown = false; el.style.opacity = '0' }
-
-  document.addEventListener('mousemove', onMove, { passive: true })
-  document.documentElement.addEventListener('mouseleave', onLeave, { passive: true })
-
-  fxCleanups.push(() => {
-    if (raf) cancelAnimationFrame(raf)
-    document.removeEventListener('mousemove', onMove)
-    document.documentElement.removeEventListener('mouseleave', onLeave)
-  })
-}
-
-// 3D-tilt + магнитные кнопки — привязываются вместе со спотлайтом
-const TILT_SELECTOR = '.world-card, .nation-card, .launcher-card'
-const MAGNET_SELECTOR = '.btn-hero-primary, .ldb-btn'
-
-function bindTiltAndMagnet() {
-  if (!FX_ENABLED) return
-  document.querySelectorAll(TILT_SELECTOR).forEach((card) => {
-    if (card.dataset.tiltBound) return
-    card.dataset.tiltBound = '1'
-    function onMove(e) {
-      const r = card.getBoundingClientRect()
-      const x = (e.clientX - r.left) / r.width - 0.5
-      const y = (e.clientY - r.top) / r.height - 0.5
-      card.style.transform =
-        `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg) translateY(-4px)`
-    }
-    function onLeave() { card.style.transform = '' }
-    card.addEventListener('mousemove', onMove, { passive: true })
-    card.addEventListener('mouseleave', onLeave, { passive: true })
-    fxCleanups.push(() => {
-      card.removeEventListener('mousemove', onMove)
-      card.removeEventListener('mouseleave', onLeave)
-    })
-  })
-  document.querySelectorAll(MAGNET_SELECTOR).forEach((btn) => {
-    if (btn.dataset.magBound) return
-    btn.dataset.magBound = '1'
-    function onMove(e) {
-      const r = btn.getBoundingClientRect()
-      const dx = Math.max(-7, Math.min(7, (e.clientX - r.left - r.width / 2) * 0.16))
-      const dy = Math.max(-6, Math.min(6, (e.clientY - r.top - r.height / 2) * 0.22))
-      btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`
-    }
-    function onLeave() { btn.style.transform = '' }
-    btn.addEventListener('mousemove', onMove, { passive: true })
-    btn.addEventListener('mouseleave', onLeave, { passive: true })
-    fxCleanups.push(() => {
-      btn.removeEventListener('mousemove', onMove)
-      btn.removeEventListener('mouseleave', onLeave)
-    })
-  })
-}
-
-// ── Spotlight (mouse follow) ───────────────────────────────────────────────
-const LIGHT_SELECTOR = '.step-card, .feat-card, .launcher-card, .cta-card, .nation-card, .world-card'
-let lightCleanup = []
-
-function bindSpotlight() {
-  bindTiltAndMagnet()
-  document.querySelectorAll(LIGHT_SELECTOR).forEach((card) => {
-    if (card.dataset.litBound) return
-    card.dataset.litBound = '1'
-    function onMove(e) {
-      const r = card.getBoundingClientRect()
-      card.style.setProperty('--mx', (e.clientX - r.left) + 'px')
-      card.style.setProperty('--my', (e.clientY - r.top) + 'px')
-      card.classList.add('lit')
-    }
-    function onLeave() { card.classList.remove('lit') }
-    card.addEventListener('mousemove', onMove)
-    card.addEventListener('mouseleave', onLeave)
-    lightCleanup.push(() => {
-      card.removeEventListener('mousemove', onMove)
-      card.removeEventListener('mouseleave', onLeave)
-    })
-  })
+function onKeyDown(e) {
+  if (e.key === 'Escape' && activeShot.value) activeShot.value = null
 }
 
 onMounted(async () => {
-  bindSpotlight()
-  refreshAccentCache()
-  if (FX_ENABLED) {
-    initStarfield()
-    initParallax()
-    initCursorAura()
-  }
+  refreshEmberAccent()
+  if (FX_ENABLED) initAtmosphere()
+  window.addEventListener('keydown', onKeyDown)
+
   const slugAtStart = serverState.activeSlug
 
-  // Fetch all data in parallel
   const [stats, rankings, shots, , tp] = await Promise.allSettled([
     getServerStats(),
     getNationRankings(),
@@ -709,8 +458,7 @@ onMounted(async () => {
 
   if (stats.status === 'fulfilled') {
     statsData.value = stats.value
-    // Observe stats bar; trigger count-up when visible
-    const statsBar = document.querySelector('.stats-bar')
+    const statsBar = document.querySelector('.h-stats-bar')
     if (statsBar) {
       statsObserver = new IntersectionObserver(
         (entries) => {
@@ -719,7 +467,7 @@ onMounted(async () => {
             statsObserver.disconnect()
           }
         },
-        { threshold: 0.3 },
+        { threshold: 0.25 },
       )
       statsObserver.observe(statsBar)
     }
@@ -730,2632 +478,2461 @@ onMounted(async () => {
   }
   nationsLoading.value = false
 
-  // World/nation cards render after the fetches — attach spotlight to them too.
-  await nextTick()
-  bindSpotlight()
-
-  // The server list may have resolved a different default slug mid-mount —
-  // refetch scoped data once so stats/nations match the active server.
   scopedWatcherReady = true
+  refreshEmberAccent()
   if (serverState.activeSlug !== slugAtStart) refetchScoped()
 })
 
 onUnmounted(() => {
-  lightCleanup.forEach((fn) => fn())
-  lightCleanup = []
+  window.removeEventListener('keydown', onKeyDown)
   fxCleanups.forEach((fn) => fn())
   fxCleanups = []
   statsObserver?.disconnect()
   stopGalleryRotation()
 })
-
-function nationAccent(nation) {
-  return nation.accent_color || activeServer.value?.accent_color || '#7c3aed'
-}
 </script>
 
 <template>
-  <div class="home-root" :style="themeVars">
-  <!-- ═══════════════════════ HERO ═══════════════════════ -->
-  <section ref="heroEl" class="hero">
-    <!-- per-server banner background, crossfaded on switch -->
-    <div class="hero__banner" aria-hidden="true">
-      <TransitionGroup name="banner">
-        <div
-          v-for="layer in bannerLayers"
-          :key="layer.key"
-          class="hero__banner-img"
-          :style="layer.url ? { backgroundImage: `url(${layer.url})` } : {}"
-        ></div>
-      </TransitionGroup>
-      <div class="hero__banner-tint"></div>
-      <div class="hero__banner-veil"></div>
-    </div>
-
-    <!-- звёздное поле + метеоры (интерактивный canvas) -->
-    <canvas ref="fxCanvas" class="hero__fx" aria-hidden="true"></canvas>
-
-    <!-- медленно вращающиеся световые лучи -->
-    <div class="hero__beams" aria-hidden="true">
-      <div class="hero__beam hero__beam--1"></div>
-      <div class="hero__beam hero__beam--2"></div>
-    </div>
-
-    <div class="hero__noise"></div>
-    <div class="hero__grid"></div>
-    <div class="hero__orbs-par" aria-hidden="true">
-      <div class="hero__orb hero__orb--1"></div>
-      <div class="hero__orb hero__orb--2"></div>
-      <div class="hero__orb hero__orb--3"></div>
-    </div>
-
-    <!-- ambient bloom pulse on load -->
-    <div class="hero__bloom" aria-hidden="true"></div>
-
-    <!-- floating Minecraft items -->
-    <div class="hero__mc-stage" aria-hidden="true">
-      <img class="mc-item mc-item--sword"    src="/item-icons/minecraft/diamond_sword.png" alt="">
-      <img class="mc-item mc-item--beacon"   src="/item-icons/minecraft/beacon.png" alt="">
-      <img class="mc-item mc-item--star"     src="/item-icons/minecraft/nether_star.png" alt="">
-      <img class="mc-item mc-item--egg"      src="/item-icons/minecraft/dragon_egg.png" alt="">
-      <img class="mc-item mc-item--diamond"  src="/item-icons/minecraft/diamond.png" alt="">
-      <img class="mc-item mc-item--table"    src="/item-icons/minecraft/enchanting_table.png" alt="">
-      <img class="mc-item mc-item--obsidian" src="/item-icons/minecraft/obsidian.png" alt="">
-    </div>
-
-    <!-- gradient veil fading hero into page -->
-    <div class="hero__bottom-veil" aria-hidden="true"></div>
-
-    <div class="container-shell hero__inner">
-      <div class="hero__badge anim-hero anim-d0">
-        <span class="hero__badge-dot"></span>
-        <Transition name="srv-swap" mode="out-in">
-          <span :key="activeServer?.slug || 'default'" class="hero__badge-text">
-            <template v-if="activeServer">{{ /^voidrp/i.test(activeServer.name || '') ? '' : 'VoidRP · ' }}{{ activeServer.name }} · MC {{ activeServer.mc_version }}</template>
-            <template v-else>VoidRP · Minecraft Roleplay · {{ siteConfig.serverVersion }}</template>
-          </span>
-        </Transition>
+  <div class="h-root">
+    <!-- ═══════════════════════ 1. HERO (WORLD-FIRST COVER) ═══════════════════════ -->
+    <section ref="heroEl" class="h-hero">
+      <div class="h-hero__bg" aria-hidden="true">
+        <TransitionGroup name="h-banner">
+          <div
+            v-for="layer in bannerLayers"
+            :key="layer.key"
+            class="h-hero__banner"
+            :style="layer.url ? { backgroundImage: `url(${layer.url})` } : {}"
+          />
+        </TransitionGroup>
+        <div class="h-hero__grade" />
+        <div class="h-hero__vignette" />
+        <div class="h-hero__grid" />
+        <canvas ref="fxCanvas" class="h-hero__canvas" />
       </div>
 
-      <h1 class="hero__title anim-hero anim-d1">
-        {{ t('hero.title1') }}<br>
-        <span class="hero__title-grad">{{ t('hero.title2') }}</span>
-      </h1>
+      <div class="container-shell h-hero__inner">
+        <div class="h-hero__content">
+          <div class="h-hero__eyebrow h-in h-in-0">
+            <span class="h-live-dot" />
+            <Transition name="h-swap" mode="out-in">
+              <span :key="activeServer?.slug || 'default'" class="h-hero__eyebrow-txt">
+                <template v-if="activeServer">
+                  {{ /^voidrp/i.test(activeServer.name || '') ? '' : 'VoidRP · ' }}{{ activeServer.name }} · MC {{ activeServer.mc_version }}
+                </template>
+                <template v-else>VoidRP · Minecraft Roleplay · {{ siteConfig.serverVersion }}</template>
+              </span>
+            </Transition>
+          </div>
 
-      <p class="hero__desc anim-hero anim-d2">
-        {{ t('hero.desc') }}
-      </p>
+          <h1 class="h-hero__title h-in h-in-1">
+            {{ t('hero.title1') }}
+            <span class="h-hero__title-accent">{{ t('hero.title2') }}</span>
+          </h1>
 
-      <div class="hero__actions anim-hero anim-d3">
-        <RouterLink to="/register" class="btn-hero-primary">{{ t('hero.createAccount') }}</RouterLink>
-        <a :href="siteConfig.launcherPortableUrl"
-              @click="trackLauncherDownload" class="btn-hero-secondary" target="_blank" rel="noreferrer">
-          <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-          {{ t('hero.downloadLauncher') }}
-        </a>
-        <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="btn-hero-ghost">Discord</a>
-      </div>
+          <p class="h-hero__desc h-in h-in-2">{{ t('hero.desc') }}</p>
 
-      <!-- server ribbon — switching re-themes the whole page in place -->
-      <div v-if="servers.length > 1" class="hero__ribbon anim-hero anim-d4">
-        <button
-          v-for="s in servers"
-          :key="s.slug"
-          type="button"
-          class="ribbon-pill"
-          :class="{ 'ribbon-pill--active': activeServer?.slug === s.slug }"
-          @click="chooseWorld(s)"
-        >
-          <span class="ribbon-pill__icon">
-            <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
-            <span v-else>{{ s.name.charAt(0) }}</span>
-          </span>
-          <span class="ribbon-pill__text">
-            <span class="ribbon-pill__name">{{ s.name }}</span>
-            <span class="ribbon-pill__status" :class="statusMeta(s).cls">
-              <span class="ribbon-pill__dot"></span>
-              <template v-if="s.status?.online">{{ s.status.players_online }} {{ t('hero.online') }}</template>
-              <template v-else>{{ statusMeta(s).label }}</template>
+          <div class="h-hero__cta h-in h-in-3">
+            <RouterLink to="/register" class="h-btn-primary">
+              <span>{{ t('hero.createAccount') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </RouterLink>
+            <a
+              :href="siteConfig.launcherPortableUrl"
+              target="_blank"
+              rel="noreferrer"
+              class="h-btn-secondary"
+              @click="trackLauncherDownload"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+              <span>{{ t('hero.downloadLauncher') }}</span>
+            </a>
+            <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="h-btn-ghost">
+              Discord ↗
+            </a>
+          </div>
+
+          <div class="h-hero__meta h-in h-in-4">
+            <button type="button" class="h-ip-pill" @click="copyIp">
+              <svg v-if="!ipCopied" viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
+              <svg v-else viewBox="0 0 20 20" fill="currentColor" width="13" height="13" class="is-ok"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+              <span>{{ ipCopied ? t('hero.copied') : serverAddress }}</span>
+            </button>
+
+            <span class="h-meta-pill">
+              <span class="h-live-dot" />
+              <template v-if="showLiveOnline">{{ totalOnline }} {{ servers.length > 1 ? t('hero.onlineTotal') : t('hero.online') }}</template>
+              <template v-else-if="statsData && statsData.total_players">
+                {{ statsData.total_players }} {{ t('hero.playersShort') }}<template v-if="statsData.total_nations"> · {{ statsData.total_nations }} {{ t('hero.nationsShort') }}</template>
+              </template>
+              <template v-else>{{ t('hero.serverOnline') }}</template>
             </span>
-          </span>
-        </button>
-      </div>
 
-      <div class="hero__meta anim-hero anim-d4">
-        <button class="hero__ip" @click="copyIp">
-          <svg v-if="!ipCopied" viewBox="0 0 20 20" fill="currentColor" width="11" height="11"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
-          <svg v-else viewBox="0 0 20 20" fill="currentColor" width="11" height="11"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-          {{ ipCopied ? t('hero.copied') : serverAddress }}
-        </button>
-        <span class="hero__sep">·</span>
-        <span class="hero__online">
-          <span class="hero__online-dot"></span>
-          <template v-if="showLiveOnline">{{ totalOnline }} {{ servers.length > 1 ? t('hero.onlineTotal') : t('hero.online') }}</template>
-          <template v-else-if="statsData && statsData.total_players">{{ statsData.total_players }} {{ t('hero.playersShort') }}<template v-if="statsData.total_nations"> · {{ statsData.total_nations }} {{ t('hero.nationsShort') }}</template></template>
-          <template v-else>{{ t('hero.serverOnline') }}</template>
-        </span>
-        <span class="hero__sep">·</span>
-        <a href="#worlds" class="hero__map-link">{{ t('hero.chooseWorld') }}</a>
-        <template v-if="feat('map')">
-          <span class="hero__sep">·</span>
-          <a :href="mapUrl" target="_blank" rel="noreferrer" class="hero__map-link">{{ t('hero.worldMap') }}</a>
-        </template>
-      </div>
-    </div>
-
-    <div class="hero__scroll-cue anim-hero anim-d5">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="20" height="20"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ WORLDS (servers) ═══════════════════════ -->
-  <section id="worlds" class="worlds-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('homeWorlds.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('homeWorlds.title') }}</h2>
-        <p class="worlds-sub">{{ t('homeWorlds.sub') }}</p>
-      </div>
-
-      <!-- skeleton -->
-      <div v-if="serverState.loading && !servers.length" class="worlds-grid">
-        <div v-for="i in 2" :key="i" class="world-card world-card--skeleton">
-          <div class="skeleton wc-skel-banner"></div>
-          <div class="wc-skel-body">
-            <div class="skeleton wc-skel-line"></div>
-            <div class="skeleton wc-skel-line wc-skel-line--short"></div>
+            <a href="#worlds" class="h-meta-link">{{ t('hero.chooseWorld') }}</a>
+            <a v-if="feat('map')" :href="mapUrl" target="_blank" rel="noreferrer" class="h-meta-link">
+              {{ t('hero.worldMap') }} ↗
+            </a>
           </div>
         </div>
+
+        <!-- World switcher dock -->
+        <div v-if="servers.length > 1" class="h-dock h-in h-in-4">
+          <button
+            v-for="s in servers"
+            :key="s.slug"
+            type="button"
+            class="h-dock__item"
+            :class="{ 'is-active': activeServer?.slug === s.slug }"
+            @click="chooseWorld(s)"
+          >
+            <span class="h-dock__icon">
+              <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+              <span v-else>{{ s.name.charAt(0) }}</span>
+            </span>
+            <span class="h-dock__info">
+              <span class="h-dock__name">{{ s.name }}</span>
+              <span class="h-dock__status" :class="statusMeta(s).cls">
+                <span class="h-dock__dot" />
+                <template v-if="s.status?.online">{{ s.status.players_online }} {{ t('hero.online') }}</template>
+                <template v-else>{{ statusMeta(s).label }}</template>
+              </span>
+            </span>
+          </button>
+        </div>
       </div>
 
-      <div v-else-if="servers.length" class="worlds-grid">
-        <article
-          v-for="s in servers"
-          :key="s.slug"
-          class="world-card"
-          :class="{ 'world-card--active': activeServer?.slug === s.slug }"
-        >
-          <div class="world-card__banner">
-            <div
-              class="world-card__banner-img"
-              :style="s.banner_url ? { backgroundImage: `url(${s.banner_url})` } : {}"
-            ></div>
-            <div class="world-card__banner-veil"></div>
-            <span class="world-status" :class="statusMeta(s).cls">
-              <span class="world-status__dot"></span>{{ statusMeta(s).label }}
-            </span>
-            <div class="world-card__identity">
-              <div class="world-card__icon">
-                <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
-                <span v-else>{{ s.name.charAt(0) }}</span>
-              </div>
-              <div class="world-card__id-text">
-                <h3 class="world-card__name">{{ s.name }}</h3>
-                <div class="world-card__chips">
-                  <span class="world-chip">MC {{ s.mc_version }}</span>
-                  <span class="world-chip">{{ s.loader }}</span>
+      <a href="#worlds" class="h-hero__scroll" aria-label="Scroll down">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="20" height="20"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </a>
+    </section>
+
+    <!-- ═══════════════════════ 2. WORLDS (SERVERS) ═══════════════════════ -->
+    <section id="worlds" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('homeWorlds.kicker') }}</span>
+          <h2 class="h-h2">{{ t('homeWorlds.title') }}</h2>
+          <p class="h-sub">{{ t('homeWorlds.sub') }}</p>
+        </header>
+
+        <div v-if="serverState.loading && !servers.length" class="h-worlds-grid">
+          <div v-for="i in 2" :key="i" class="h-world h-world--skel">
+            <div class="skeleton h-world__skel-top" />
+            <div class="h-world__body">
+              <div class="skeleton h-skel-line" />
+              <div class="skeleton h-skel-line h-skel-line--short" />
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="servers.length" class="h-worlds-grid">
+          <article
+            v-for="s in servers"
+            :key="s.slug"
+            class="h-world"
+            :class="{ 'is-active': activeServer?.slug === s.slug }"
+          >
+            <div class="h-world__cover">
+              <div
+                class="h-world__img"
+                :style="s.banner_url ? { backgroundImage: `url(${s.banner_url})` } : {}"
+              />
+              <div class="h-world__veil" />
+              <span class="h-status" :class="statusMeta(s).cls">
+                <span class="h-status__dot" />{{ statusMeta(s).label }}
+              </span>
+              <div class="h-world__id">
+                <div class="h-world__icon">
+                  <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+                  <span v-else>{{ s.name.charAt(0) }}</span>
+                </div>
+                <div class="h-world__id-txt">
+                  <h3 class="h-world__name">{{ s.name }}</h3>
+                  <div class="h-world__chips">
+                    <span class="h-chip">MC {{ s.mc_version }}</span>
+                    <span class="h-chip">{{ s.loader }}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="world-card__body">
-            <p class="world-card__desc">{{ s.description || '' }}</p>
-            <div class="world-card__meta">
-              <span class="world-card__players" :class="{ 'is-live': s.status?.online }">
-                <span class="world-card__players-dot"></span>
-                <template v-if="s.status?.online">{{ s.status.players_online }} / {{ s.status.players_max }} {{ t('servers.players') }}</template>
-                <template v-else>—</template>
-              </span>
-              <span class="world-card__addr">{{ worldAddress(s) }}</span>
+            <div class="h-world__body">
+              <p class="h-world__desc">{{ s.description || '' }}</p>
+              <div class="h-world__telemetry">
+                <div class="h-world__meta-row">
+                  <span class="h-world__players" :class="{ 'is-live': s.status?.online }">
+                    <span class="h-world__players-dot" />
+                    <template v-if="s.status?.online">{{ s.status.players_online }} / {{ s.status.players_max }} {{ t('servers.players') }}</template>
+                    <template v-else>—</template>
+                  </span>
+                  <span class="h-world__addr">{{ worldAddress(s) }}</span>
+                </div>
+                <div class="h-world__bar">
+                  <div class="h-world__bar-fill" :style="{ width: fillPct(s) + '%' }" />
+                </div>
+              </div>
+              <button
+                type="button"
+                class="h-world__btn"
+                :class="{ 'is-active': activeServer?.slug === s.slug }"
+                @click="chooseWorld(s)"
+              >
+                {{ activeServer?.slug === s.slug ? t('homeWorlds.current') : t('homeWorlds.choose') }}
+              </button>
             </div>
-            <button
-              type="button"
-              class="world-card__btn"
-              :class="{ 'world-card__btn--active': activeServer?.slug === s.slug }"
-              @click="chooseWorld(s)"
-            >
-              {{ activeServer?.slug === s.slug ? t('homeWorlds.current') : t('homeWorlds.choose') }}
-            </button>
-          </div>
-        </article>
-      </div>
-
-      <div class="worlds-footer" data-reveal>
-        <RouterLink to="/servers" class="nations-link">{{ t('homeWorlds.details') }}</RouterLink>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ GALLERY ═══════════════════════ -->
-  <section v-if="screenshots.length" class="gallery-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('gallery.kicker') }}</p>
-          <span class="kicker-line"></span>
+          </article>
         </div>
-        <h2 class="section-h2">{{ t('gallery.title') }}</h2>
-        <p class="worlds-sub">{{ t('gallery.sub') }}</p>
-      </div>
 
-      <div class="gallery-grid" data-reveal>
-        <button
-          v-for="(cell, i) in galleryCells"
-          :key="i"
-          type="button"
-          class="gallery-cell"
-          :class="`gallery-cell--${i}`"
-          @click="activeShot = currentShotUrl(cell)"
-        >
-          <div class="gallery-stack">
-            <div class="gallery-layer" :class="{ 'is-active': !cell.showBack }">
-              <img :src="cell.front" alt="" class="gallery-layer__img" loading="lazy" decoding="async" />
+        <div class="h-sec-foot" data-reveal>
+          <RouterLink to="/servers" class="h-link-arrow">
+            {{ t('homeWorlds.details') }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 3. GALLERY ═══════════════════════ -->
+    <section v-if="screenshots.length" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('gallery.kicker') }}</span>
+          <h2 class="h-h2">{{ t('gallery.title') }}</h2>
+          <p class="h-sub">{{ t('gallery.sub') }}</p>
+        </header>
+
+        <div class="h-gallery" data-reveal>
+          <button
+            v-for="(cell, i) in galleryCells"
+            :key="i"
+            type="button"
+            class="h-gcell"
+            :class="`h-gcell--${i}`"
+            @click="activeShot = currentShotUrl(cell)"
+          >
+            <div class="h-gstack">
+              <div class="h-glayer" :class="{ 'is-active': !cell.showBack }">
+                <img :src="cell.front" alt="" loading="lazy" decoding="async" />
+              </div>
+              <div class="h-glayer" :class="{ 'is-active': cell.showBack }">
+                <img :src="cell.back" alt="" loading="lazy" decoding="async" />
+              </div>
             </div>
-            <div class="gallery-layer" :class="{ 'is-active': cell.showBack }">
-              <img :src="cell.back" alt="" class="gallery-layer__img" loading="lazy" decoding="async" />
-            </div>
-          </div>
-          <span class="gallery-zoom" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="20" height="20"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
-          </span>
+            <span class="h-gzoom" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="19" height="19"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lightbox -->
+    <Transition name="h-lb">
+      <div v-if="activeShot" class="h-lightbox" @click="activeShot = null">
+        <img :src="activeShot" alt="" class="h-lightbox__img" @click.stop />
+        <button type="button" class="h-lightbox__close" aria-label="Close" @click="activeShot = null">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-    </div>
-  </section>
+    </Transition>
 
-  <!-- Lightbox for gallery -->
-  <Transition name="lb-fade">
-    <div v-if="activeShot" class="lightbox" @click="activeShot = null">
-      <img :src="activeShot" alt="" class="lightbox-img" @click.stop />
-      <button class="lightbox-close" type="button" @click="activeShot = null" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-  </Transition>
+    <!-- ═══════════════════════ 4. STEPS ═══════════════════════ -->
+    <section class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('steps.kicker') }}</span>
+          <h2 class="h-h2">{{ t('steps.title') }}</h2>
+        </header>
 
-  <!-- ═══════════════════════ STEPS ═══════════════════════ -->
-  <section class="steps-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('steps.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('steps.title') }}</h2>
-      </div>
-      <div class="steps-grid">
-        <div class="step-card" data-num="01" data-reveal data-delay="0">
-          <div class="step-card__num">01</div>
-          <h3 class="step-card__title">{{ t('steps.s1title') }}</h3>
-          <p class="step-card__desc">{{ t('steps.s1desc') }}</p>
-          <RouterLink to="/register" class="step-card__link">{{ t('steps.s1link') }}</RouterLink>
-        </div>
-        <div class="step-card step-card--accent" data-num="02" data-reveal data-delay="80">
-          <div class="step-card__num">02</div>
-          <h3 class="step-card__title">{{ t('steps.s2title') }}</h3>
-          <p class="step-card__desc">{{ t('steps.s2desc') }}</p>
-          <a :href="siteConfig.launcherPortableUrl"
-              @click="trackLauncherDownload" target="_blank" rel="noreferrer" class="step-card__link">{{ t('steps.s2link') }}</a>
-        </div>
-        <div class="step-card" data-num="03" data-reveal data-delay="160">
-          <div class="step-card__num">03</div>
-          <h3 class="step-card__title">{{ t('steps.s3title') }}</h3>
-          <p class="step-card__desc">{{ t('steps.s3desc') }}</p>
-          <span class="step-card__link step-card__link--muted">IP: {{ serverAddress }}</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ STATS ═══════════════════════ -->
-  <section class="stats-section">
-    <div class="container-shell">
-      <div class="stats-bar" data-reveal>
-        <div v-if="showLiveOnline" class="stat-item stat-item--live">
-          <span class="stat-num stat-num--live"><span class="stat-live-dot" aria-hidden="true"></span>{{ totalOnline }}</span>
-          <span class="stat-label">{{ t('stats.online') }}</span>
-        </div>
-        <div v-if="showLiveOnline" class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
-          <span class="stat-num">{{ servers.length || '—' }}</span>
-          <span class="stat-label">{{ t('stats.servers') }}</span>
-        </div>
-        <div class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
-          <span class="stat-num" ref="statPlayersEl">—</span>
-          <span class="stat-label">{{ t('stats.players') }}</span>
-        </div>
-        <div class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
-          <span class="stat-num" ref="statNationsEl">—</span>
-          <span class="stat-label">{{ t('stats.nations') }}</span>
-        </div>
-        <div class="stat-divider" aria-hidden="true"></div>
-        <div class="stat-item">
-          <span class="stat-num">320+</span>
-          <span class="stat-label">{{ t('stats.mods') }}</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ LAUNCHER ═══════════════════════ -->
-  <section class="launcher-section">
-    <div class="container-shell">
-      <div class="launcher-card" data-reveal>
-        <div class="launcher-card__glow"></div>
-        <div class="launcher-card__left">
-          <div class="kicker-wrap kicker-wrap--left">
-            <span class="kicker-line"></span>
-            <p class="section-kicker section-kicker--light">{{ t('launcher.kicker') }}</p>
+        <div class="h-steps" data-reveal>
+          <div class="h-step">
+            <span class="h-step__wm" aria-hidden="true">01</span>
+            <span class="h-step__badge">01</span>
+            <h3 class="h-step__title">{{ t('steps.s1title') }}</h3>
+            <p class="h-step__desc">{{ t('steps.s1desc') }}</p>
+            <RouterLink to="/register" class="h-step__link">{{ t('steps.s1link') }}</RouterLink>
           </div>
-          <h2 class="launcher-card__title">{{ t('launcher.title') }}</h2>
-          <p class="launcher-card__desc">{{ t('launcher.desc') }}</p>
-          <ul class="launcher-features">
-            <li><span class="lf-dot"></span>{{ t('launcher.f1') }}</li>
-            <li><span class="lf-dot"></span>{{ t('launcher.f2') }}</li>
-            <li><span class="lf-dot"></span>{{ t('launcher.f3') }}</li>
-            <li><span class="lf-dot"></span>{{ t('launcher.f4') }}</li>
-          </ul>
-        </div>
-        <div class="launcher-card__right">
-          <div class="launcher-download-box">
-            <p class="ldb-label">{{ t('launcher.ready') }}</p>
-            <a :href="siteConfig.launcherPortableUrl"
-              @click="trackLauncherDownload" target="_blank" rel="noreferrer" class="ldb-btn">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-              {{ t('launcher.download') }}
-            </a>
-            <p class="ldb-note">
-              {{ t('launcher.needAccount') }}<br>
-              <RouterLink to="/register">{{ t('launcher.registerFree') }}</RouterLink>
-            </p>
+
+          <div class="h-step h-step--accent">
+            <span class="h-step__wm" aria-hidden="true">02</span>
+            <span class="h-step__badge">02</span>
+            <h3 class="h-step__title">{{ t('steps.s2title') }}</h3>
+            <p class="h-step__desc">{{ t('steps.s2desc') }}</p>
+            <a
+              :href="siteConfig.launcherPortableUrl"
+              target="_blank"
+              rel="noreferrer"
+              class="h-step__link"
+              @click="trackLauncherDownload"
+            >{{ t('steps.s2link') }}</a>
+          </div>
+
+          <div class="h-step">
+            <span class="h-step__wm" aria-hidden="true">03</span>
+            <span class="h-step__badge">03</span>
+            <h3 class="h-step__title">{{ t('steps.s3title') }}</h3>
+            <p class="h-step__desc">{{ t('steps.s3desc') }}</p>
+            <button type="button" class="h-step__ip" @click="copyIp">
+              IP: {{ ipCopied ? t('hero.copied') : serverAddress }}
+            </button>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ═══════════════════════ TOP NATIONS ═══════════════════════ -->
-  <section v-if="feat('nations')" class="top-nations-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('topNations.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('topNations.title') }}</h2>
-        <p v-if="activeServer && servers.length > 1" class="section-server-note">
-          {{ t('topNations.onServer', { name: activeServer.name }) }}
-        </p>
-      </div>
-
-      <!-- skeleton -->
-      <div v-if="nationsLoading" class="nations-grid">
-        <div v-for="i in 3" :key="i" class="nation-card nation-card--skeleton">
-          <div class="skeleton nc-skel-rank"></div>
-          <div class="skeleton nc-skel-title"></div>
-          <div class="skeleton nc-skel-meta"></div>
-        </div>
-      </div>
-
-      <!-- data -->
-      <div v-else-if="topNations.length" class="nations-grid nations-grid--loaded">
-        <div
-          v-for="(nation, i) in topNations"
-          :key="nation.slug"
-          class="nation-card"
-          :style="{ '--nc-accent': nationAccent(nation) }"
-        >
-          <div class="nation-card__accent-bar"></div>
-          <div class="nation-card__top">
-            <span class="nation-card__rank" :class="`nc-rank--${i + 1}`">#{{ i + 1 }}</span>
-            <span class="nation-card__tag" :style="{ color: nationAccent(nation) }">[{{ nation.tag }}]</span>
+    <!-- ═══════════════════════ 5. STATS TELEMETRY ═══════════════════════ -->
+    <section class="h-sec h-sec--tight">
+      <div class="container-shell">
+        <div class="h-stats-bar" data-reveal>
+          <div v-if="showLiveOnline" class="h-stat h-stat--live">
+            <span class="h-stat__val"><span class="h-live-dot" aria-hidden="true" />{{ totalOnline }}</span>
+            <span class="h-stat__lbl">{{ t('stats.online') }}</span>
           </div>
-          <router-link :to="`/nation/${nation.slug}`" class="nation-card__title">
-            {{ nation.title }}
-          </router-link>
-          <div class="nation-card__meta">
-            <span>{{ t('topNations.members', { n: nation.members_count }) }}</span>
-            <span class="nc-dot">·</span>
-            <span>{{ t('topNations.score', { n: Math.round(nation.score) }) }}</span>
+          <div class="h-stat">
+            <span class="h-stat__val">{{ servers.length || '—' }}</span>
+            <span class="h-stat__lbl">{{ t('stats.servers') }}</span>
           </div>
-          <div class="nation-card__bar">
-            <div
-              class="nation-card__bar-fill"
-              :style="{ width: i === 0 ? '100%' : i === 1 ? '72%' : '48%', background: nationAccent(nation) }"
-            ></div>
+          <div class="h-stat">
+            <span ref="statPlayersEl" class="h-stat__val">—</span>
+            <span class="h-stat__lbl">{{ t('stats.players') }}</span>
+          </div>
+          <div class="h-stat">
+            <span ref="statNationsEl" class="h-stat__val">—</span>
+            <span class="h-stat__lbl">{{ t('stats.nations') }}</span>
+          </div>
+          <div class="h-stat">
+            <span class="h-stat__val">320+</span>
+            <span class="h-stat__lbl">{{ t('stats.mods') }}</span>
           </div>
         </div>
       </div>
+    </section>
 
-      <!-- empty -->
-      <p v-else class="nations-empty">{{ t('topNations.noData') }}</p>
+    <!-- ═══════════════════════ 6. LAUNCHER SHOWCASE ═══════════════════════ -->
+    <section class="h-sec">
+      <div class="container-shell">
+        <div class="h-launcher" data-reveal>
+          <div class="h-launcher__glow" aria-hidden="true" />
+          <div class="h-launcher__left">
+            <span class="section-kicker section-kicker--light">{{ t('launcher.kicker') }}</span>
+            <h2 class="h-launcher__title">{{ t('launcher.title') }}</h2>
+            <p class="h-launcher__desc">{{ t('launcher.desc') }}</p>
+            <ul class="h-launcher__list">
+              <li v-for="k in ['f1', 'f2', 'f3', 'f4']" :key="k">
+                <span class="h-launcher__check" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                </span>
+                <span>{{ t(`launcher.${k}`) }}</span>
+              </li>
+            </ul>
+          </div>
 
-      <div class="nations-footer">
-        <RouterLink to="/nations/rankings" class="nations-link">{{ t('topNations.allRankings') }}</RouterLink>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ SERVER PULSE (top players) ═══════════════════════ -->
-  <section
-    v-if="!pulseLoading && showTopPlayers"
-    class="pulse-section"
-  >
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('pulse.kicker') }}</p>
-          <span class="kicker-line"></span>
+          <div class="h-launcher__right">
+            <div class="h-launcher__dock">
+              <p class="h-launcher__ready">{{ t('launcher.ready') }}</p>
+              <a
+                :href="siteConfig.launcherPortableUrl"
+                target="_blank"
+                rel="noreferrer"
+                class="h-btn-primary h-launcher__btn"
+                @click="trackLauncherDownload"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                <span>{{ t('launcher.download') }}</span>
+              </a>
+              <p class="h-launcher__note">
+                {{ t('launcher.needAccount') }}
+                <RouterLink to="/register">{{ t('launcher.registerFree') }}</RouterLink>
+              </p>
+            </div>
+          </div>
         </div>
-        <h2 class="section-h2">{{ t('pulse.title') }}</h2>
-        <p v-if="activeServer && servers.length > 1" class="section-server-note">
-          {{ t('topNations.onServer', { name: activeServer.name }) }}
-        </p>
       </div>
+    </section>
 
-      <div class="pulse-grid pulse-grid--solo">
-        <!-- Top players -->
-        <div v-if="showTopPlayers" class="pulse-card" :class="{ 'pulse-card--wide': soloTop }" data-reveal>
-          <div class="pulse-card__head">
-            <span class="pulse-card__title">{{ t('pulse.topPlayers') }}</span>
-            <RouterLink to="/players/top" class="pulse-card__link">{{ t('pulse.all') }}</RouterLink>
+    <!-- ═══════════════════════ 7. TOP NATIONS ═══════════════════════ -->
+    <section v-if="feat('nations')" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker section-kicker--gold">{{ t('topNations.kicker') }}</span>
+          <h2 class="h-h2">{{ t('topNations.title') }}</h2>
+          <p v-if="activeServer && servers.length > 1" class="h-srv-note">
+            {{ t('topNations.onServer', { name: activeServer.name }) }}
+          </p>
+        </header>
+
+        <div v-if="nationsLoading" class="h-nations-grid">
+          <div v-for="i in 3" :key="i" class="h-nation h-nation--skel">
+            <div class="skeleton h-skel-line h-skel-line--short" />
+            <div class="skeleton h-skel-line" />
           </div>
-          <div class="tp-tabs" :class="{ 'tp-tabs--center': soloTop }">
-            <button
-              v-for="c in topCats"
-              :key="c.key"
-              class="tp-tab"
-              :class="{ 'tp-tab--active': c.key === activeCat?.key }"
-              @click="activeCatKey = c.key"
-            >{{ c.label }}</button>
+        </div>
+
+        <div v-else-if="topNations.length" class="h-nations-grid">
+          <article
+            v-for="(nation, i) in topNations"
+            :key="nation.slug"
+            class="h-nation"
+            :style="{ '--nc': nationAccent(nation) }"
+          >
+            <div class="h-nation__top">
+              <span class="h-rank" :class="`h-rank--${i + 1}`">#{{ i + 1 }}</span>
+              <span class="h-nation__tag">[{{ nation.tag }}]</span>
+            </div>
+            <RouterLink :to="`/nation/${nation.slug}`" class="h-nation__title">
+              {{ nation.title }}
+            </RouterLink>
+            <div class="h-nation__meta">
+              <span>{{ t('topNations.members', { n: nation.members_count }) }}</span>
+              <span class="h-dot">·</span>
+              <span>{{ t('topNations.score', { n: Math.round(nation.score) }) }}</span>
+            </div>
+            <div class="h-nation__bar">
+              <div
+                class="h-nation__bar-fill"
+                :style="{ width: i === 0 ? '100%' : i === 1 ? '72%' : '48%' }"
+              />
+            </div>
+          </article>
+        </div>
+
+        <p v-else class="h-empty">{{ t('topNations.noData') }}</p>
+
+        <div class="h-sec-foot">
+          <RouterLink to="/nations/rankings" class="h-link-arrow">
+            {{ t('topNations.allRankings') }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 8. SERVER PULSE (TOP PLAYERS) ═══════════════════════ -->
+    <section v-if="!pulseLoading && showTopPlayers" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker section-kicker--gold">{{ t('pulse.kicker') }}</span>
+          <h2 class="h-h2">{{ t('pulse.title') }}</h2>
+          <p v-if="activeServer && servers.length > 1" class="h-srv-note">
+            {{ t('topNations.onServer', { name: activeServer.name }) }}
+          </p>
+        </header>
+
+        <div class="h-pulse" data-reveal>
+          <div class="h-pulse__head">
+            <span class="h-pulse__title">{{ t('pulse.topPlayers') }}</span>
+            <div class="h-pulse__tabs">
+              <button
+                v-for="c in topCats"
+                :key="c.key"
+                type="button"
+                class="h-ptab"
+                :class="{ 'is-active': c.key === activeCat?.key }"
+                @click="activeCatKey = c.key"
+              >
+                {{ c.label }}
+              </button>
+            </div>
+            <RouterLink to="/players/top" class="h-link-arrow h-link-arrow--sm">
+              {{ t('pulse.all') }} →
+            </RouterLink>
           </div>
 
-          <!-- Podium (solo, full width) -->
           <template v-if="soloTop && topEntries.length >= 3">
-            <div class="tp-podium">
+            <div class="h-podium">
               <div
                 v-for="p in podium"
                 :key="p.rank"
-                class="tp-pod"
-                :class="`tp-pod--${p.rank}`"
+                class="h-pod"
+                :class="`h-pod--${p.rank}`"
               >
-                <span class="tp-pod__medal">{{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}</span>
-                <span class="tp-pod__nick">{{ p.minecraft_nickname }}</span>
-                <span class="tp-pod__value">{{ fmtStatValue(p, activeCat) }}</span>
-                <span class="tp-pod__base">{{ p.rank }}</span>
+                <span class="h-pod__crown">{{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}</span>
+                <img
+                  :src="playerHead(p.minecraft_nickname)"
+                  :alt="p.minecraft_nickname"
+                  class="h-pod__ava"
+                  loading="lazy"
+                  @error="onHeadError($event, p.minecraft_nickname)"
+                />
+                <span class="h-pod__nick">{{ p.minecraft_nickname }}</span>
+                <span class="h-pod__val">{{ fmtStatValue(p, activeCat) }}</span>
+                <span class="h-pod__pedestal">#{{ p.rank }}</span>
               </div>
             </div>
-            <ul v-if="podiumRest.length" class="tp-list tp-list--rest">
-              <li v-for="p in podiumRest" :key="p.rank" class="tp-row">
-                <span class="tp-rank">{{ p.rank }}</span>
-                <span class="tp-nick">{{ p.minecraft_nickname }}</span>
-                <span class="tp-value">{{ fmtStatValue(p, activeCat) }}</span>
+
+            <ul v-if="podiumRest.length" class="h-plist">
+              <li v-for="p in podiumRest" :key="p.rank" class="h-prow">
+                <span class="h-prow__rank">{{ p.rank }}</span>
+                <img
+                  :src="playerHead(p.minecraft_nickname)"
+                  :alt="p.minecraft_nickname"
+                  class="h-prow__ava"
+                  loading="lazy"
+                  @error="onHeadError($event, p.minecraft_nickname)"
+                />
+                <span class="h-prow__nick">{{ p.minecraft_nickname }}</span>
+                <span class="h-prow__val">{{ fmtStatValue(p, activeCat) }}</span>
               </li>
             </ul>
           </template>
 
-          <!-- Compact list (fewer than three players) -->
-          <ul v-else class="tp-list">
-            <li v-for="p in topEntries" :key="p.rank" class="tp-row" :class="`tp-row--${p.rank}`">
-              <span class="tp-rank">{{ p.rank }}</span>
-              <span class="tp-nick">{{ p.minecraft_nickname }}</span>
-              <span class="tp-value">{{ fmtStatValue(p, activeCat) }}</span>
+          <ul v-else class="h-plist">
+            <li v-for="p in topEntries" :key="p.rank" class="h-prow">
+              <span class="h-prow__rank">{{ p.rank }}</span>
+              <img
+                :src="playerHead(p.minecraft_nickname)"
+                :alt="p.minecraft_nickname"
+                class="h-prow__ava"
+                loading="lazy"
+                @error="onHeadError($event, p.minecraft_nickname)"
+              />
+              <span class="h-prow__nick">{{ p.minecraft_nickname }}</span>
+              <span class="h-prow__val">{{ fmtStatValue(p, activeCat) }}</span>
             </li>
           </ul>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ═══════════════════════ FEATURES ═══════════════════════ -->
-  <section class="features-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('features.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('features.title') }}</h2>
-      </div>
-      <div class="features-grid">
-        <div class="feat-card" data-reveal data-delay="0">
-          <div class="feat-card__icon feat-icon--violet">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.nations') }}</h3>
-          <p class="feat-card__desc">{{ t('features.nationsDesc') }}</p>
-        </div>
-        <div class="feat-card" data-reveal data-delay="60">
-          <div class="feat-card__icon feat-icon--sky">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.alliances') }}</h3>
-          <p class="feat-card__desc">{{ t('features.alliancesDesc') }}</p>
-        </div>
-        <div class="feat-card" data-reveal data-delay="120">
-          <div class="feat-card__icon feat-icon--green">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.economy') }}</h3>
-          <p class="feat-card__desc">{{ t('features.economyDesc') }}</p>
-        </div>
-        <div class="feat-card" data-reveal data-delay="180">
-          <div class="feat-card__icon feat-icon--amber">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.map') }}</h3>
-          <p class="feat-card__desc">{{ t('features.mapDesc') }}</p>
-        </div>
-        <div class="feat-card" data-reveal data-delay="240">
-          <div class="feat-card__icon feat-icon--rose">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.profiles') }}</h3>
-          <p class="feat-card__desc">{{ t('features.profilesDesc') }}</p>
-        </div>
-        <div class="feat-card" data-reveal data-delay="300">
-          <div class="feat-card__icon feat-icon--indigo">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          </div>
-          <h3 class="feat-card__title">{{ t('features.design') }}</h3>
-          <p class="feat-card__desc">{{ t('features.designDesc') }}</p>
-        </div>
-      </div>
-    </div>
-  </section>
+    <!-- ═══════════════════════ 9. FEATURES ═══════════════════════ -->
+    <section class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('features.kicker') }}</span>
+          <h2 class="h-h2">{{ t('features.title') }}</h2>
+        </header>
 
-  <!-- ═══════════════════════ GAMEPLAY ═══════════════════════ -->
-  <section class="gameplay-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('gameplay.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('gameplay.title') }}</h2>
-      </div>
-      <div class="gameplay-grid">
-        <div class="gp-card" data-reveal data-delay="0">
-          <div class="gp-card__icon gp-icon--red">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243zm9.9-9.9a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243z"/></svg>
-          </div>
-          <h3 class="gp-card__title">{{ t('gameplay.war') }}</h3>
-          <p class="gp-card__desc">{{ t('gameplay.warDesc') }}</p>
-        </div>
-        <div class="gp-card" data-reveal data-delay="70">
-          <div class="gp-card__icon gp-icon--amber">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-          </div>
-          <h3 class="gp-card__title">{{ t('gameplay.build') }}</h3>
-          <p class="gp-card__desc">{{ t('gameplay.buildDesc') }}</p>
-        </div>
-        <div class="gp-card" data-reveal data-delay="140">
-          <div class="gp-card__icon gp-icon--cyan">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-          </div>
-          <h3 class="gp-card__title">{{ t('gameplay.explore') }}</h3>
-          <p class="gp-card__desc">{{ t('gameplay.exploreDesc') }}</p>
-        </div>
-        <div class="gp-card" data-reveal data-delay="210">
-          <div class="gp-card__icon gp-icon--violet">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-          </div>
-          <h3 class="gp-card__title">{{ t('gameplay.role') }}</h3>
-          <p class="gp-card__desc">{{ t('gameplay.roleDesc') }}</p>
-        </div>
-      </div>
-    </div>
-  </section>
+        <div class="h-feat-grid">
+          <article class="h-feat" data-reveal data-delay="0">
+            <div class="h-feat__ic h-ic--violet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.nations') }}</h3>
+            <p class="h-feat__desc">{{ t('features.nationsDesc') }}</p>
+          </article>
 
-  <!-- ═══════════════════════ BATTLE PASS ═══════════════════════ -->
-  <section v-if="feat('battlepass')" class="bp-section">
-    <div class="container-shell">
-      <div class="bp-card" data-reveal>
-        <div class="bp-card__glow"></div>
-        <div class="bp-card__left">
-          <p class="bp-kicker">{{ t('battlepassTeaser.kicker') }}</p>
-          <h2 class="bp-card__title">{{ t('battlepassTeaser.title') }}</h2>
-          <p class="bp-card__desc">{{ t('battlepassTeaser.desc') }}</p>
-          <RouterLink to="/battlepass" class="bp-card__link">{{ t('battlepassTeaser.link') }}</RouterLink>
-        </div>
-        <div class="bp-card__right" aria-hidden="true">
-          <div class="bp-icon">⭐</div>
+          <article class="h-feat" data-reveal data-delay="50">
+            <div class="h-feat__ic h-ic--sky">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.alliances') }}</h3>
+            <p class="h-feat__desc">{{ t('features.alliancesDesc') }}</p>
+          </article>
+
+          <article class="h-feat" data-reveal data-delay="100">
+            <div class="h-feat__ic h-ic--green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.economy') }}</h3>
+            <p class="h-feat__desc">{{ t('features.economyDesc') }}</p>
+          </article>
+
+          <article class="h-feat" data-reveal data-delay="150">
+            <div class="h-feat__ic h-ic--amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.map') }}</h3>
+            <p class="h-feat__desc">{{ t('features.mapDesc') }}</p>
+          </article>
+
+          <article class="h-feat" data-reveal data-delay="200">
+            <div class="h-feat__ic h-ic--rose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.profiles') }}</h3>
+            <p class="h-feat__desc">{{ t('features.profilesDesc') }}</p>
+          </article>
+
+          <article class="h-feat" data-reveal data-delay="250">
+            <div class="h-feat__ic h-ic--indigo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </div>
+            <h3 class="h-feat__title">{{ t('features.design') }}</h3>
+            <p class="h-feat__desc">{{ t('features.designDesc') }}</p>
+          </article>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ═══════════════════════ SHOP SHOWCASE ═══════════════════════ -->
-  <section v-if="feat('shop') && shopProducts.length" class="shop-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('shopTeaser.kicker') }}</p>
-          <span class="kicker-line"></span>
+    <!-- ═══════════════════════ 10. GAMEPLAY ═══════════════════════ -->
+    <section class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('gameplay.kicker') }}</span>
+          <h2 class="h-h2">{{ t('gameplay.title') }}</h2>
+        </header>
+
+        <div class="h-gp-grid">
+          <article class="h-gp h-gp--red" data-reveal data-delay="0">
+            <div class="h-gp__ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243zm9.9-9.9a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243z"/></svg>
+            </div>
+            <h3 class="h-gp__title">{{ t('gameplay.war') }}</h3>
+            <p class="h-gp__desc">{{ t('gameplay.warDesc') }}</p>
+          </article>
+
+          <article class="h-gp h-gp--amber" data-reveal data-delay="60">
+            <div class="h-gp__ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            </div>
+            <h3 class="h-gp__title">{{ t('gameplay.build') }}</h3>
+            <p class="h-gp__desc">{{ t('gameplay.buildDesc') }}</p>
+          </article>
+
+          <article class="h-gp h-gp--cyan" data-reveal data-delay="120">
+            <div class="h-gp__ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            </div>
+            <h3 class="h-gp__title">{{ t('gameplay.explore') }}</h3>
+            <p class="h-gp__desc">{{ t('gameplay.exploreDesc') }}</p>
+          </article>
+
+          <article class="h-gp h-gp--violet" data-reveal data-delay="180">
+            <div class="h-gp__ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            </div>
+            <h3 class="h-gp__title">{{ t('gameplay.role') }}</h3>
+            <p class="h-gp__desc">{{ t('gameplay.roleDesc') }}</p>
+          </article>
         </div>
-        <h2 class="section-h2">{{ t('shopTeaser.title') }}</h2>
-        <p class="section-sub">{{ t('shopTeaser.sub') }}</p>
       </div>
+    </section>
 
-      <!-- Trust strip -->
-      <div class="shop-perks" data-reveal>
-        <span class="shop-perk"><span class="shop-perk__ic">⚡</span>{{ t('shopTeaser.perk1') }}</span>
-        <span class="shop-perk"><span class="shop-perk__ic">🔒</span>{{ t('shopTeaser.perk2') }}</span>
-        <span class="shop-perk"><span class="shop-perk__ic">💜</span>{{ t('shopTeaser.perk3') }}</span>
-      </div>
-
-      <div class="shop-grid" data-reveal>
-        <RouterLink v-for="p in shopProducts" :key="p.id" to="/shop" class="shop-card">
-          <div class="shop-card__media">
-            <img v-if="p.image" :src="p.image" :alt="p.name" class="shop-card__img" loading="lazy" decoding="async" />
-            <div v-else class="shop-card__img shop-card__img--ph">★</div>
-            <span v-if="discountPct(p) > 0" class="shop-card__disc">−{{ discountPct(p) }}%</span>
+    <!-- ═══════════════════════ 11. BATTLE PASS ═══════════════════════ -->
+    <section v-if="feat('battlepass')" class="h-sec">
+      <div class="container-shell">
+        <div class="h-bp" data-reveal>
+          <div class="h-bp__glow" aria-hidden="true" />
+          <div class="h-bp__body">
+            <span class="section-kicker section-kicker--gold">{{ t('battlepassTeaser.kicker') }}</span>
+            <h2 class="h-bp__title">{{ t('battlepassTeaser.title') }}</h2>
+            <p class="h-bp__desc">{{ t('battlepassTeaser.desc') }}</p>
+            <RouterLink to="/battlepass" class="h-bp__btn">
+              {{ t('battlepassTeaser.link') }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </RouterLink>
           </div>
-          <div class="shop-card__body">
-            <p class="shop-card__name">{{ p.name }}</p>
-            <p v-if="cleanDesc(p.description)" class="shop-card__desc">{{ cleanDesc(p.description) }}</p>
-            <div class="shop-card__foot">
-              <div class="shop-card__price">
-                <span class="shop-card__cur">{{ Number(p.price).toLocaleString('ru') }} ₽</span>
-                <span v-if="discountPct(p) > 0" class="shop-card__old">{{ Number(p.old_price).toLocaleString('ru') }} ₽</span>
+          <div class="h-bp__emblem" aria-hidden="true">
+            <div class="h-bp__ring">★</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 12. SHOP SHOWCASE ═══════════════════════ -->
+    <section v-if="feat('shop') && shopProducts.length" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker section-kicker--gold">{{ t('shopTeaser.kicker') }}</span>
+          <h2 class="h-h2">{{ t('shopTeaser.title') }}</h2>
+          <p class="h-sub">{{ t('shopTeaser.sub') }}</p>
+        </header>
+
+        <div class="h-shop-perks" data-reveal>
+          <span class="h-perk"><span>⚡</span>{{ t('shopTeaser.perk1') }}</span>
+          <span class="h-perk"><span>🔒</span>{{ t('shopTeaser.perk2') }}</span>
+          <span class="h-perk"><span>💜</span>{{ t('shopTeaser.perk3') }}</span>
+        </div>
+
+        <div class="h-shop-grid" data-reveal>
+          <RouterLink v-for="p in shopProducts" :key="p.id" to="/shop" class="h-shop-card">
+            <div class="h-shop-card__media">
+              <img v-if="p.image" :src="p.image" :alt="p.name" loading="lazy" decoding="async" />
+              <div v-else class="h-shop-card__ph">★</div>
+              <span v-if="discountPct(p) > 0" class="h-shop-card__disc">−{{ discountPct(p) }}%</span>
+            </div>
+            <div class="h-shop-card__body">
+              <p class="h-shop-card__name">{{ p.name }}</p>
+              <p v-if="cleanDesc(p.description)" class="h-shop-card__desc">{{ cleanDesc(p.description) }}</p>
+              <div class="h-shop-card__foot">
+                <div class="h-shop-card__price">
+                  <span class="h-shop-card__cur">{{ Number(p.price).toLocaleString('ru') }} ₽</span>
+                  <span v-if="discountPct(p) > 0" class="h-shop-card__old">{{ Number(p.old_price).toLocaleString('ru') }} ₽</span>
+                </div>
+                <span class="h-shop-card__buy">
+                  {{ t('shopTeaser.buy') }} →
+                </span>
               </div>
-              <span class="shop-card__buy">{{ t('shopTeaser.buy') }}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </span>
+            </div>
+          </RouterLink>
+        </div>
+
+        <div class="h-sec-foot">
+          <RouterLink to="/shop" class="h-link-arrow">
+            {{ t('shopTeaser.all') }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 13. TOP DONORS ═══════════════════════ -->
+    <section v-if="feat('shop') && topDonors.length" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker section-kicker--gold">{{ t('donors.kicker') }}</span>
+          <h2 class="h-h2">{{ t('donors.title') }}</h2>
+          <p class="h-sub">{{ t('donors.sub') }}</p>
+        </header>
+
+        <div class="h-donors" data-reveal>
+          <div
+            v-for="(d, i) in topDonors"
+            :key="d.nickname"
+            class="h-donor"
+            :class="`h-donor--${i + 1}`"
+          >
+            <span class="h-donor__rank">{{ i + 1 }}</span>
+            <img
+              :src="playerHead(d.nickname)"
+              :alt="d.nickname"
+              class="h-donor__ava"
+              loading="lazy"
+              @error="onHeadError($event, d.nickname)"
+            />
+            <span class="h-donor__nick">{{ d.nickname }}</span>
+            <span class="h-donor__sum">{{ d.total.toLocaleString('ru') }} ₽</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 14. THANKS BOARD ═══════════════════════ -->
+    <section id="helpers" class="h-sec">
+      <div class="container-shell">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('helpers.kicker') }}</span>
+          <h2 class="h-h2">{{ t('helpers.title') }}</h2>
+          <p class="h-sub">{{ t('helpers.sub') }}</p>
+        </header>
+
+        <div class="h-helpers" data-reveal>
+          <article v-for="h in HELPERS" :key="h.key" class="h-helper">
+            <RouterLink :to="`/u/${h.profileSlug}`" class="h-helper__head" :title="t('helpers.openProfile')">
+              <img :src="playerHead(h.nickname)" :alt="h.nickname" loading="lazy" @error="onHeadError($event, h.nickname)" />
+              <span class="h-helper__badge" aria-hidden="true">{{ h.icon }}</span>
+            </RouterLink>
+            <div class="h-helper__body">
+              <RouterLink :to="`/u/${h.profileSlug}`" class="h-helper__nick">{{ h.nickname }}</RouterLink>
+              <p class="h-helper__what">{{ t(`helpers.items.${h.key}.what`) }}</p>
+              <p class="h-helper__detail">{{ t(`helpers.items.${h.key}.detail`) }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ 15. FAQ ═══════════════════════ -->
+    <section class="h-sec">
+      <div class="container-shell h-narrow">
+        <header class="h-head" data-reveal>
+          <span class="section-kicker">{{ t('faq.kicker') }}</span>
+          <h2 class="h-h2">{{ t('faq.title') }}</h2>
+        </header>
+
+        <div class="h-faq" data-reveal>
+          <div
+            v-for="i in FAQ_COUNT"
+            :key="i"
+            class="h-faq__item"
+            :class="{ 'is-open': faqOpen === i }"
+          >
+            <button type="button" class="h-faq__q" :aria-expanded="faqOpen === i" @click="toggleFaq(i)">
+              <span>{{ t(`faq.q${i}`) }}</span>
+              <svg class="h-faq__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="h-faq__a-wrap">
+              <p class="h-faq__a">{{ t(`faq.a${i}`) }}</p>
             </div>
           </div>
-        </RouterLink>
-      </div>
-
-      <div class="shop-footer">
-        <RouterLink to="/shop" class="shop-all-link">{{ t('shopTeaser.all') }}</RouterLink>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ TOP DONORS ═══════════════════════ -->
-  <section v-if="feat('shop') && topDonors.length" class="donors-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('donors.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('donors.title') }}</h2>
-        <p class="section-sub">{{ t('donors.sub') }}</p>
-      </div>
-
-      <div class="donors-wall" data-reveal>
-        <div
-          v-for="(d, i) in topDonors"
-          :key="d.nickname"
-          class="donor-chip"
-          :class="`donor-chip--${i + 1}`"
-        >
-          <span class="donor-rank">{{ i + 1 }}</span>
-          <span class="donor-nick">{{ d.nickname }}</span>
-          <span class="donor-total">{{ d.total.toLocaleString('ru') }} ₽</span>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ═══════════════════════ THANKS BOARD ═══════════════════════ -->
-  <section id="helpers" class="helpers-section">
-    <div class="container-shell">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('helpers.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('helpers.title') }}</h2>
-        <p class="section-sub">{{ t('helpers.sub') }}</p>
-      </div>
-
-      <div class="helpers-board" data-reveal>
-        <article v-for="h in HELPERS" :key="h.key" class="helper-card">
-          <RouterLink :to="`/u/${h.profileSlug}`" class="helper-head" :title="t('helpers.openProfile')">
-            <img :src="helperHead(h.nickname)" :alt="h.nickname" loading="lazy" @error="$event.target.style.visibility='hidden'" />
-            <span class="helper-badge" aria-hidden="true">{{ h.icon }}</span>
-          </RouterLink>
-          <div class="helper-body">
-            <RouterLink :to="`/u/${h.profileSlug}`" class="helper-nick">{{ h.nickname }}</RouterLink>
-            <p class="helper-what">{{ t(`helpers.items.${h.key}.what`) }}</p>
-            <p class="helper-detail">{{ t(`helpers.items.${h.key}.detail`) }}</p>
+    <!-- ═══════════════════════ 16. FINAL CTA ═══════════════════════ -->
+    <section class="h-sec h-sec--cta">
+      <div class="container-shell">
+        <div class="h-cta" data-reveal>
+          <div class="h-cta__glow" aria-hidden="true" />
+          <span class="section-kicker section-kicker--light">{{ t('cta.kicker') }}</span>
+          <h2 class="h-cta__title">{{ t('cta.title') }}</h2>
+          <p class="h-cta__desc">{{ t('cta.desc') }}</p>
+          <div class="h-cta__actions">
+            <RouterLink to="/register" class="h-btn-primary">{{ t('cta.createAccount') }}</RouterLink>
+            <a
+              :href="siteConfig.launcherPortableUrl"
+              target="_blank"
+              rel="noreferrer"
+              class="h-btn-secondary"
+              @click="trackLauncherDownload"
+            >{{ t('cta.downloadLauncher') }}</a>
+            <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="h-btn-ghost">Discord ↗</a>
           </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ FAQ ═══════════════════════ -->
-  <section class="faq-section">
-    <div class="container-shell container-shell--narrow">
-      <div class="section-header" data-reveal>
-        <div class="kicker-wrap">
-          <span class="kicker-line"></span>
-          <p class="section-kicker">{{ t('faq.kicker') }}</p>
-          <span class="kicker-line"></span>
-        </div>
-        <h2 class="section-h2">{{ t('faq.title') }}</h2>
-      </div>
-
-      <div class="faq-list" data-reveal>
-        <div
-          v-for="i in FAQ_COUNT"
-          :key="i"
-          class="faq-item"
-          :class="{ 'faq-item--open': faqOpen === i }"
-        >
-          <button class="faq-q" :aria-expanded="faqOpen === i" @click="toggleFaq(i)">
-            <span>{{ t(`faq.q${i}`) }}</span>
-            <svg class="faq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="faq-a-wrap">
-            <p class="faq-a">{{ t(`faq.a${i}`) }}</p>
+          <div class="h-cta__links">
+            <RouterLink to="/servers">{{ t('nav.servers') }}</RouterLink>
+            <template v-if="feat('nations')">
+              <span>·</span>
+              <RouterLink to="/nations">{{ t('cta.nations') }}</RouterLink>
+            </template>
+            <template v-if="feat('map')">
+              <span>·</span>
+              <a :href="mapUrl" target="_blank" rel="noreferrer">{{ t('cta.worldMap') }}</a>
+            </template>
+            <template v-if="feat('nations')">
+              <span>·</span>
+              <RouterLink to="/nations/rankings">{{ t('cta.ranking') }}</RouterLink>
+            </template>
+            <span>·</span>
+            <RouterLink to="/guide">{{ t('cta.guide') }}</RouterLink>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════ CTA ═══════════════════════ -->
-  <section class="cta-section">
-    <div class="container-shell">
-      <div class="cta-card" data-reveal>
-        <div class="cta-card__beam" aria-hidden="true"></div>
-        <div class="cta-card__glow"></div>
-        <div class="cta-card__orb cta-card__orb--1"></div>
-        <div class="cta-card__orb cta-card__orb--2"></div>
-        <div class="kicker-wrap">
-          <span class="kicker-line kicker-line--dim"></span>
-          <p class="section-kicker section-kicker--light">{{ t('cta.kicker') }}</p>
-          <span class="kicker-line kicker-line--dim"></span>
-        </div>
-        <h2 class="cta-card__title">{{ t('cta.title') }}</h2>
-        <p class="cta-card__desc">{{ t('cta.desc') }}</p>
-        <div class="cta-actions">
-          <RouterLink to="/register" class="btn-hero-primary">{{ t('cta.createAccount') }}</RouterLink>
-          <a :href="siteConfig.launcherPortableUrl"
-              @click="trackLauncherDownload" target="_blank" rel="noreferrer" class="btn-hero-secondary">{{ t('cta.downloadLauncher') }}</a>
-          <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="btn-hero-ghost">Discord</a>
-        </div>
-        <div class="cta-links">
-          <RouterLink to="/servers" class="cta-link">{{ t('nav.servers') }}</RouterLink>
-          <template v-if="feat('nations')">
-            <span>·</span>
-            <RouterLink to="/nations" class="cta-link">{{ t('cta.nations') }}</RouterLink>
-          </template>
-          <template v-if="feat('map')">
-            <span>·</span>
-            <a :href="mapUrl" target="_blank" rel="noreferrer" class="cta-link">{{ t('cta.worldMap') }}</a>
-          </template>
-          <template v-if="feat('nations')">
-            <span>·</span>
-            <RouterLink to="/nations/rankings" class="cta-link">{{ t('cta.ranking') }}</RouterLink>
-          </template>
-          <span>·</span>
-          <RouterLink to="/guide" class="cta-link">{{ t('cta.guide') }}</RouterLink>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- световая аура за курсором -->
-  <div ref="auraEl" class="cursor-aura" aria-hidden="true"></div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-/* ════════════════════════════════════
-   KEYFRAMES
-════════════════════════════════════ */
-@keyframes hero-in {
-  from { opacity: 0; transform: translateY(32px); }
+/* ══════════════════════════════════════════════════════════════════════════
+   HomeView — Atmospheric Gaming / World-First
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.h-root {
+  position: relative;
+}
+
+/* Entrance & Scroll reveal */
+@keyframes h-up {
+  from { opacity: 0; transform: translateY(24px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-
-@keyframes hero-bloom {
-  0%   { opacity: 0;   transform: translate(-50%, -50%) scale(.5); }
-  25%  { opacity: 1;   transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0;   transform: translate(-50%, -50%) scale(1.8); }
-}
-
-@keyframes orb-float-1 {
-  0%   { transform: translate(0, 0) scale(1); }
-  50%  { transform: translate(30px, -40px) scale(1.08); }
-  100% { transform: translate(-10px, 20px) scale(0.96); }
-}
-@keyframes orb-float-2 {
-  0%   { transform: translate(0, 0) scale(1); }
-  40%  { transform: translate(-40px, 30px) scale(1.06); }
-  100% { transform: translate(20px, -20px) scale(0.94); }
-}
-@keyframes orb-float-3 {
-  0%   { transform: translate(0, 0); }
-  60%  { transform: translate(20px, -30px); }
-  100% { transform: translate(-15px, 15px); }
-}
-
-@keyframes pulse-dot {
-  0%, 100% { box-shadow: 0 0 6px rgba(74,222,128,.6); opacity: 1; }
-  50%       { box-shadow: 0 0 14px rgba(74,222,128,.9), 0 0 28px rgba(74,222,128,.3); opacity: .85; }
-}
-
-@keyframes grad-shift {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes scroll-bounce {
-  0%, 100% { transform: translateY(0); opacity: .4; }
-  50%       { transform: translateY(7px); opacity: .9; }
-}
-
-@keyframes reveal-up {
-  from { opacity: 0; transform: translateY(40px) scale(.985); }
-  to   { opacity: 1; transform: translateY(0)    scale(1); }
-}
-
-@keyframes ldb-pulse {
-  0%, 100% { box-shadow: 0 0 28px rgba(var(--srv-deep-rgb),.4); }
-  50%       { box-shadow: 0 0 48px rgba(var(--srv-deep-rgb),.65), 0 0 80px rgba(var(--srv-deep-rgb),.2); }
-}
-
-/* ════════════════════════════════════
-   HERO ENTRY — staggered
-════════════════════════════════════ */
-.anim-hero {
+.h-in {
   opacity: 0;
-  animation: hero-in .85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: h-up 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.anim-d0 { animation-delay: .05s; }
-.anim-d1 { animation-delay: .22s; }
-.anim-d2 { animation-delay: .38s; }
-.anim-d3 { animation-delay: .54s; }
-.anim-d4 { animation-delay: .70s; }
-.anim-d5 { animation-delay: .90s; }
+.h-in-0 { animation-delay: 0.04s; }
+.h-in-1 { animation-delay: 0.14s; }
+.h-in-2 { animation-delay: 0.24s; }
+.h-in-3 { animation-delay: 0.34s; }
+.h-in-4 { animation-delay: 0.46s; }
 
-/* ════════════════════════════════════
-   SCROLL REVEAL
-════════════════════════════════════ */
 [data-reveal] {
   opacity: 0;
-  transform: translateY(40px) scale(.985);
-  transition: opacity .75s cubic-bezier(0.16, 1, 0.3, 1),
-              transform .75s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(26px);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
 }
 [data-reveal].is-revealed {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
 }
 
-/* ════════════════════════════════════
-   SHARED BUTTONS
-════════════════════════════════════ */
-.btn-hero-primary {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .78rem 1.55rem;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--srv), var(--srv-dark));
-  color: #fff; font-weight: 800; font-size: .92rem;
-  text-decoration: none;
-  box-shadow: 0 0 28px rgba(var(--srv-deep-rgb),.38);
-  transition: box-shadow .25s, transform .18s;
-}
-.btn-hero-primary:hover {
-  box-shadow: 0 0 48px rgba(var(--srv-deep-rgb),.65);
-  transform: translateY(-2px);
-}
-.btn-hero-primary:active { transform: translateY(0); }
+.h-swap-enter-active, .h-swap-leave-active { transition: opacity 0.24s ease, transform 0.24s ease; }
+.h-swap-enter-from { opacity: 0; transform: translateY(5px); }
+.h-swap-leave-to   { opacity: 0; transform: translateY(-5px); }
 
-.btn-hero-secondary {
-  display: inline-flex; align-items: center; gap: .45rem;
-  padding: .78rem 1.55rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.16);
-  background: rgba(255,255,255,.06);
-  color: #e2e8f0; font-weight: 700; font-size: .92rem;
-  text-decoration: none; backdrop-filter: blur(8px);
-  transition: border-color .22s, background .22s, transform .18s, box-shadow .22s;
-}
-.btn-hero-secondary:hover {
-  border-color: rgba(var(--srv-rgb),.55);
-  background: rgba(var(--srv-rgb),.14);
-  box-shadow: 0 0 24px rgba(var(--srv-rgb),.2);
-  transform: translateY(-2px);
-}
-
-.btn-hero-ghost {
-  display: inline-flex; align-items: center;
-  padding: .78rem 1.1rem;
-  border-radius: 14px;
-  color: rgba(255,255,255,.45); font-weight: 700; font-size: .92rem;
-  text-decoration: none;
-  transition: color .2s;
-}
-.btn-hero-ghost:hover { color: rgba(255,255,255,.88); }
-
-/* ════════════════════════════════════
-   PER-SERVER THEME
-   .home-root carries --srv / --srv-rgb… from the active server's
-   accent_color; every accent below resolves through them, so switching
-   the server re-tints the entire page.
-════════════════════════════════════ */
-.home-root {
-  /* fallback = brand violet, until the server list resolves */
-  --srv: #7c3aed;
-  --srv-dark: #5a2aab;
-  --srv-soft: #a578f0;
-  --srv-pale: #c5a9f5;
-  --srv-rgb: 124, 58, 237;
-  --srv-deep-rgb: 109, 51, 209;
-  --srv-soft-rgb: 165, 120, 240;
-  --srv-pale-rgb: 197, 169, 245;
-}
-
-/* server-name swap in the hero badge */
-.srv-swap-enter-active, .srv-swap-leave-active { transition: opacity .28s ease, transform .28s ease; }
-.srv-swap-enter-from { opacity: 0; transform: translateY(6px); }
-.srv-swap-leave-to   { opacity: 0; transform: translateY(-6px); }
-
-/* ════════════════════════════════════
-   HERO
-════════════════════════════════════ */
-.hero {
-  /* overflow:hidden резал орбы-свечения ровно по кромке секции — получалась
-     чёткая линия под навбаром. Даём свечению продолжаться за пределы hero
-     (горизонтальный излишек прячет body{overflow-x:hidden}). */
-  position: relative; overflow: visible;
-  padding: 7rem 0 8rem;
-  min-height: 100svh;
-  display: flex; align-items: center;
-}
-
-/* per-server banner background */
-.hero__banner {
-  position: absolute; inset: 0; z-index: 0;
-  pointer-events: none;
-  overflow: hidden; /* клип баннера теперь тут, а не на всём hero */
-  isolation: isolate; /* keeps the color-blend tint inside the banner stack */
-  transform: translate3d(calc(var(--par-x, 0) * 14px), calc(var(--par-y, 0) * 10px + var(--par-s, 0px) * 0.28), 0);
-  will-change: transform;
-  /* сам баннер растворяется по верхней и нижней кромке — переход к навбару
-     и к секции ниже происходит на прозрачности, а не на подгонке цвета */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 34%, #000 50%, transparent 86%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 34%, #000 50%, transparent 86%);
-}
-@keyframes banner-in {
-  from { opacity: 0; transform: scale(1.06); }
-  to   { opacity: 1; transform: scale(1); }
-}
-.hero__banner-img {
-  position: absolute; inset: 0;
-  background-size: cover; background-position: center;
-  /* приглушаем и частично перекрашиваем баннер в акцент мира (маска выше
-     решает швы, поэтому духоту duotone ослабили — цвета живее) */
-  filter: grayscale(.55) brightness(.72) contrast(1.03);
-  animation: banner-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: opacity, transform;
-}
-
-/* перекраска светотени баннера в акцент сервера */
-.hero__banner-tint {
-  position: absolute; inset: 0;
-  background: linear-gradient(160deg, rgb(var(--srv-rgb)) 0%, rgb(var(--srv-deep-rgb)) 100%);
-  mix-blend-mode: color;
-  opacity: .55;
-}
-.banner-leave-active { transition: opacity 1s ease; }
-.banner-leave-to { opacity: 0; }
-/* затемнение под читаемость текста; кромки закрывает маска на .hero__banner */
-.hero__banner-veil {
-  position: absolute; inset: 0;
-  background:
-    linear-gradient(90deg, rgba(7,11,20,.82) 0%, rgba(7,11,20,.55) 42%, rgba(7,11,20,.3) 100%),
-    linear-gradient(180deg, rgba(7,11,20,.35) 0%, rgba(7,11,20,.25) 50%, rgba(7,11,20,.5) 100%);
-}
-
-/* server ribbon — launcher-style switcher */
-.hero__ribbon {
-  display: flex; flex-wrap: wrap; gap: .55rem;
-  margin-bottom: 1.8rem;
-}
-.ribbon-pill {
+/* ── Shared section anatomy ── */
+.h-sec {
   position: relative;
-  display: inline-flex; align-items: center; gap: .6rem;
-  padding: .48rem .85rem .48rem .5rem;
-  border-radius: 16px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.1);
-  background: rgba(10,10,22,.55);
+  padding: 4.5rem 0;
+}
+.h-sec--tight { padding: 2.2rem 0; }
+.h-sec--cta { padding: 3.5rem 0 2rem; }
+.h-narrow { max-width: 820px; }
+
+.h-head {
+  text-align: center;
+  margin-bottom: 2.4rem;
+}
+.h-h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 3.1vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #f8f9fc;
+}
+.h-sub {
+  margin: 0.7rem auto 0;
+  max-width: 38rem;
+  font-size: 0.96rem;
+  line-height: 1.65;
+  color: var(--site-text-muted);
+}
+.h-srv-note {
+  margin: 0.55rem auto 0;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--acc-pale);
+}
+
+.h-sec-foot {
+  margin-top: 1.85rem;
+  display: flex;
+  justify-content: center;
+}
+.h-link-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--acc-pale);
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--acc-rgb), 0.28);
+  background: rgba(var(--acc-rgb), 0.08);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.h-link-arrow:hover {
+  background: rgba(var(--acc-rgb), 0.18);
+  border-color: rgba(var(--acc-rgb), 0.5);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.h-link-arrow--sm {
+  font-size: 0.8rem;
+  padding: 0.36rem 0.78rem;
+}
+
+.h-empty {
+  text-align: center;
+  color: var(--site-text-muted);
+  padding: 2.5rem 1rem;
+  border-radius: 18px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+/* ── Hero buttons ── */
+.h-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.88rem 1.65rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 45%, var(--acc-deep) 100%);
+  color: var(--acc-contrast);
+  font-weight: 800;
+  font-size: 0.94rem;
+  box-shadow: 0 14px 36px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.2s ease;
+}
+.h-btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 20px 44px -6px rgba(var(--acc-rgb), 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.h-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.88rem 1.5rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 15, 22, 0.72);
   backdrop-filter: blur(12px);
-  font: inherit; text-align: left;
-  transition: border-color .25s, background .25s, box-shadow .25s, transform .18s;
+  color: #f3f4f8;
+  font-weight: 700;
+  font-size: 0.94rem;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
 }
-.ribbon-pill:hover {
-  border-color: rgba(var(--srv-rgb), .45);
-  background: rgba(var(--srv-rgb), .1);
+.h-btn-secondary:hover {
+  border-color: rgba(var(--acc-rgb), 0.55);
+  background: rgba(var(--acc-rgb), 0.16);
   transform: translateY(-2px);
 }
-.ribbon-pill--active {
-  border-color: rgba(var(--srv-rgb), .65);
-  background: linear-gradient(135deg, rgba(var(--srv-rgb), .22), rgba(var(--srv-deep-rgb), .1)), rgba(10,10,22,.6);
-  box-shadow: 0 0 22px rgba(var(--srv-rgb), .28), inset 0 0 18px rgba(var(--srv-rgb), .08);
-}
-.ribbon-pill__icon {
-  width: 2.15rem; height: 2.15rem; border-radius: 11px; flex-shrink: 0; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.14); background: rgba(12,16,30,.85);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--srv-soft); font-weight: 900; font-size: .95rem;
-}
-.ribbon-pill__icon img { width: 100%; height: 100%; object-fit: cover; }
-.ribbon-pill__text { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
-.ribbon-pill__name {
-  font-size: .8rem; font-weight: 800; color: #eef1fb;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 11rem;
-}
-.ribbon-pill__status {
-  display: inline-flex; align-items: center; gap: .32rem;
-  font-size: .66rem; font-weight: 700;
-}
-.ribbon-pill__dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; }
-.ribbon-pill__status.is-online  { color: #86efac; }
-.ribbon-pill__status.is-online .ribbon-pill__dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.7); }
-.ribbon-pill__status.is-offline { color: #fca5a5; }
-.ribbon-pill__status.is-offline .ribbon-pill__dot { background: #ef4444; }
-.ribbon-pill__status.is-maint   { color: #fde047; }
-.ribbon-pill__status.is-maint .ribbon-pill__dot { background: #eab308; }
 
-/* ── WOW FX ────────────────────────────────────────────────── */
-/* интерактивное звёздное поле */
-.hero__fx {
-  position: absolute; inset: 0; z-index: 1;
-  pointer-events: none;
+.h-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.88rem 1.15rem;
+  border-radius: 14px;
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 700;
+  font-size: 0.92rem;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+.h-btn-ghost:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-/* медленные световые лучи за контентом */
-.hero__beams {
-  position: absolute; inset: -20%;
-  z-index: 1; pointer-events: none;
-  mix-blend-mode: screen;
-}
-.hero__beam {
-  position: absolute; inset: 0;
-  border-radius: 999px;
-}
-.hero__beam--1 {
-  background: conic-gradient(
-    from 0deg at 62% 38%,
-    transparent 0deg,
-    rgba(var(--srv-rgb), .055) 42deg,
-    transparent 96deg,
-    transparent 208deg,
-    rgba(var(--srv-rgb), .04) 250deg,
-    transparent 300deg
-  );
-  animation: beam-rot 52s linear infinite;
-}
-.hero__beam--2 {
-  background: conic-gradient(
-    from 140deg at 38% 55%,
-    transparent 0deg,
-    rgba(125, 211, 252, .05) 50deg,
-    transparent 110deg
-  );
-  animation: beam-rot 74s linear infinite reverse;
-}
-@keyframes beam-rot { to { transform: rotate(360deg); } }
-
-/* параллакс-слои */
-.hero__orbs-par {
-  position: absolute; inset: 0;
-  transform: translate3d(calc(var(--par-x, 0) * 22px), calc(var(--par-y, 0) * 16px), 0);
-  will-change: transform;
-}
-
-/* аура за курсором — на всю страницу */
-.cursor-aura {
-  position: fixed; left: -260px; top: -260px;
-  width: 520px; height: 520px;
-  border-radius: 999px;
-  pointer-events: none;
-  z-index: 2;
-  background: radial-gradient(circle,
-    rgba(var(--srv-rgb), .07) 0%,
-    rgba(var(--srv-rgb), .025) 38%,
-    transparent 70%);
-  mix-blend-mode: screen;
-  opacity: 0;
-  transition: opacity .6s ease;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero__beams, .cursor-aura, .hero__fx { display: none; }
-}
-
-/* ambient bloom — fades in then expands out on load */
-.hero__bloom {
-  position: absolute;
-  top: 42%; left: 50%;
-  width: 780px; height: 480px;
-  border-radius: 999px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(var(--srv-rgb), .38) 0%,
-    rgba(var(--srv-deep-rgb), .18) 40%,
-    transparent 70%
-  );
-  filter: blur(48px);
-  animation: hero-bloom 2.2s cubic-bezier(0.16, 1, 0.3, 1) .1s both;
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* gradient veil — fades hero into rest of page */
-.hero__bottom-veil {
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 320px;
-  background: linear-gradient(to bottom, transparent 0%, #070b14 100%);
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* subtle noise grain */
-.hero__noise {
-  position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: .028;
-}
-
-/* subtle dot grid */
-.hero__grid {
-  position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background-image: radial-gradient(circle, rgba(148,163,184,.12) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse 80% 80% at 50% 0%, black 40%, transparent 100%);
-}
-
-/* glow orbs */
-.hero__orb {
-  position: absolute; border-radius: 999px; pointer-events: none;
-  filter: blur(90px);
-}
-.hero__orb--1 {
-  width: 680px; height: 680px;
-  background: radial-gradient(circle, rgba(var(--srv-deep-rgb),.28), transparent 70%);
-  top: -200px; left: -160px;
-  animation: orb-float-1 12s ease-in-out infinite alternate;
-}
-.hero__orb--2 {
-  width: 560px; height: 560px;
-  background: radial-gradient(circle, rgba(56,189,248,.16), transparent 70%);
-  top: 5%; right: -140px;
-  animation: orb-float-2 16s ease-in-out infinite alternate;
-}
-.hero__orb--3 {
-  width: 420px; height: 280px;
-  background: radial-gradient(circle, rgba(var(--srv-rgb),.12), transparent 70%);
-  bottom: 5%; left: 28%;
-  animation: orb-float-3 10s ease-in-out infinite alternate;
-}
-
-.hero__inner {
-  position: relative; z-index: 3;
-  display: flex; flex-direction: column; align-items: flex-start;
-  transform: translate3d(calc(var(--par-x, 0) * -7px), calc(var(--par-y, 0) * -5px + var(--par-s, 0px) * 0.1), 0);
-  will-change: transform;
-}
-
-.hero__badge {
-  display: inline-flex; align-items: center; gap: .5rem;
-  border: 1px solid rgba(var(--srv-rgb),.32);
-  background: rgba(var(--srv-rgb),.1);
-  border-radius: 999px;
-  padding: .38rem .9rem;
-  font-size: .75rem; font-weight: 700; letter-spacing: .14em;
-  text-transform: uppercase; color: rgb(var(--srv-pale-rgb));
-  margin-bottom: 1.6rem;
-  backdrop-filter: blur(6px);
-}
-.hero__badge-dot {
-  width: 6px; height: 6px; border-radius: 999px;
-  background: var(--srv-soft);
-  animation: pulse-dot 2.4s ease-in-out infinite;
-  flex-shrink: 0;
-}
-
-.hero__title {
-  font-size: clamp(3rem, 7vw, 4.8rem);
-  font-weight: 900; letter-spacing: -.055em; line-height: .92;
-  color: #f8faff;
-  margin: 0 0 1.3rem;
-}
-.hero__title-grad {
-  display: block; margin-top: .18em;
-  background: linear-gradient(110deg, #fff 0%, var(--srv-pale) 30%, #7dd3fc 60%, var(--srv-pale) 90%, #fff 100%);
-  background-size: 300% 300%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: grad-shift 6s ease-in-out infinite;
-}
-
-.hero__desc {
-  font-size: clamp(.9rem, 2vw, 1.05rem);
-  line-height: 1.72; color: rgba(148,163,184,.9);
-  max-width: 500px; margin: 0 0 2.2rem;
-}
-
-.hero__actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 2.2rem; }
-
-.hero__meta {
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: .55rem; font-size: .82rem;
-}
-.hero__sep { color: rgba(255,255,255,.18); }
-
-.hero__ip {
-  display: inline-flex; align-items: center; gap: .38rem;
-  border: 1px solid rgba(148,163,184,.13);
-  background: rgba(255,255,255,.04); border-radius: 8px;
-  padding: .3rem .68rem; cursor: pointer;
-  font: inherit; font-size: .8rem; font-weight: 700; color: rgb(203 213 225);
-  transition: border-color .18s, color .18s, background .18s;
-}
-.hero__ip:hover { border-color: rgba(var(--srv-rgb),.38); background: rgba(var(--srv-rgb),.07); color: #fff; }
-
-.hero__online {
-  display: inline-flex; align-items: center; gap: .38rem;
-  font-size: .8rem; font-weight: 600; color: rgba(255,255,255,.48);
-}
-.hero__online-dot {
-  width: 7px; height: 7px; border-radius: 999px;
-  background: rgb(74 222 128);
-  animation: pulse-dot 2s ease-in-out infinite;
-  flex-shrink: 0;
-}
-
-.hero__map-link {
-  font-size: .8rem; font-weight: 600;
-  color: rgba(var(--srv-soft-rgb),.72); text-decoration: none;
-  transition: color .18s;
-}
-.hero__map-link:hover { color: var(--srv-pale); }
-
-.hero__scroll-cue {
-  position: absolute; bottom: 2.5rem; left: 50%; transform: translateX(-50%);
-  z-index: 3; color: rgba(255,255,255,.3);
-  animation: scroll-bounce 2.2s ease-in-out infinite;
-}
-
-/* ════════════════════════════════════
-   KICKER WITH FLANKING LINES
-════════════════════════════════════ */
-.kicker-wrap {
-  display: flex; align-items: center; gap: .75rem;
-  margin-bottom: .5rem;
-}
-.kicker-wrap--left { justify-content: flex-start; }
-
-.kicker-line {
-  flex: 1; max-width: 2.8rem; height: 1px;
-  background: rgba(var(--srv-rgb),.45);
-}
-.kicker-line--dim { background: rgba(var(--srv-soft-rgb),.25); }
-
-/* ════════════════════════════════════
-   SCREENSHOT MARQUEE
-════════════════════════════════════ */
-/* ── Gallery ─────────────────────────────────────────────────────────── */
-.gallery-section { padding: 1rem 0 5rem; }
-
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 150px;
-  gap: .75rem;
-  margin-top: 2.25rem;
-}
-
-.gallery-cell {
+/* ═══════════════════════ 1. HERO ═══════════════════════ */
+.h-hero {
   position: relative;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding: 7.5rem 0 4.5rem;
   overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,.07);
-  background: rgba(255,255,255,.03);
-  cursor: pointer;
-  padding: 0;
-  display: block;
 }
 
-/* Mosaic: first tile is a 2×2 hero, the rest fill around it. */
-.gallery-cell--0 { grid-column: span 2; grid-row: span 2; }
-
-/* Crossfade wall: two stacked layers per cell. The active one fades in while a
-   slow Ken-Burns zoom keeps it alive; on swap the layers cross-dissolve. Feels
-   like a living lookbook rather than a mechanical flip. */
-.gallery-stack {
-  position: absolute; inset: 0;
-  transition: transform .6s cubic-bezier(.2,.8,.2,1);
-}
-.gallery-cell:hover .gallery-stack { transform: scale(1.04); }
-
-.gallery-layer {
-  position: absolute; inset: 0;
-  opacity: 0;
-  transition: opacity 1.1s ease;
-  will-change: opacity;
-}
-.gallery-layer.is-active { opacity: 1; }
-
-.gallery-layer__img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-  transform: scale(1.02);
-}
-/* Re-triggered each time a layer becomes active (element re-enters the active
-   state), so every revealed photo drifts in with a slow settle-zoom. */
-.gallery-layer.is-active .gallery-layer__img {
-  animation: gallery-kenburns 11s ease-out both;
-}
-@keyframes gallery-kenburns {
-  from { transform: scale(1.16); }
-  to   { transform: scale(1.02); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gallery-layer { transition: none; }
-  .gallery-layer.is-active .gallery-layer__img { animation: none; }
-}
-
-.gallery-zoom {
+.h-hero__bg {
   position: absolute;
   inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  color: #fff;
-  background: linear-gradient(180deg, rgba(15,10,30,.05), rgba(15,10,30,.55));
-  opacity: 0;
-  transition: opacity .3s ease;
-}
-.gallery-cell:hover .gallery-zoom,
-.gallery-cell:focus-visible .gallery-zoom { opacity: 1; }
-
-@media (max-width: 720px) {
-  .gallery-grid { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 120px; }
-  .gallery-cell--0 { grid-column: span 2; grid-row: span 2; }
+  z-index: 0;
+  pointer-events: none;
 }
 
-/* ── Lightbox ────────────────────────────────────────────────────────── */
-.lightbox {
-  position: fixed; inset: 0; z-index: 200;
-  display: flex; align-items: center; justify-content: center;
-  padding: 2rem;
-  background: rgba(8,5,18,.88);
-  backdrop-filter: blur(6px);
-  cursor: zoom-out;
+.h-hero__banner {
+  position: absolute;
+  inset: 0;
+  background-color: #0b0c12;
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.03);
+  filter: saturate(1.12) contrast(1.04);
 }
-.lightbox-img {
-  max-width: min(1100px, 92vw);
-  max-height: 88vh;
-  border-radius: 14px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.6);
-  cursor: default;
+.h-banner-enter-active, .h-banner-leave-active {
+  transition: opacity 0.85s ease, transform 1.1s ease;
 }
-.lightbox-close {
-  position: absolute; top: 1.25rem; right: 1.25rem;
-  width: 42px; height: 42px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%;
-  color: #fff;
-  background: rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.2);
-  cursor: pointer;
-  transition: background .2s ease;
-}
-.lightbox-close:hover { background: rgba(255,255,255,.24); }
+.h-banner-enter-from { opacity: 0; transform: scale(1.09); }
+.h-banner-leave-to   { opacity: 0; }
 
-.lb-fade-enter-active, .lb-fade-leave-active { transition: opacity .25s ease; }
-.lb-fade-enter-from, .lb-fade-leave-to { opacity: 0; }
-
-/* ════════════════════════════════════
-   GAMEPLAY
-════════════════════════════════════ */
-.gameplay-section { padding: 0 0 5.5rem; }
-
-.gameplay-grid {
-  display: grid; gap: .85rem;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+.h-hero__grade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 25%, rgba(var(--acc-rgb), 0.28), transparent 68%),
+    radial-gradient(ellipse 50% 45% at 85% 80%, rgba(var(--site-gold-rgb), 0.12), transparent 65%);
+  mix-blend-mode: screen;
 }
 
-.gp-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 20px;
-  background: rgba(255,255,255,.022);
-  padding: 1.6rem; display: flex; flex-direction: column; gap: .8rem;
-  transition: border-color .28s, transform .22s, box-shadow .28s;
-}
-.gp-card:hover {
-  border-color: rgba(var(--srv-rgb),.25);
-  transform: translateY(-3px);
-  box-shadow: 0 10px 36px rgba(0,0,0,.25);
+.h-hero__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 7, 10, 0.72) 0%, rgba(6, 7, 10, 0.42) 38%, rgba(6, 7, 10, 0.78) 76%, #06070a 100%),
+    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 30%, rgba(6, 7, 10, 0.74) 100%);
 }
 
-.gp-card__icon {
-  width: 46px; height: 46px; border-radius: 13px;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.gp-icon--red    { background: rgba(239,68,68,.1);   border: 1px solid rgba(239,68,68,.22);   color: #fca5a5; }
-.gp-icon--amber  { background: rgba(245,158,11,.09);  border: 1px solid rgba(245,158,11,.2);   color: #fcd34d; }
-.gp-icon--cyan   { background: rgba(6,182,212,.1);    border: 1px solid rgba(6,182,212,.22);   color: #67e8f9; }
-.gp-icon--violet { background: rgba(var(--srv-rgb),.11);  border: 1px solid rgba(var(--srv-rgb),.24);  color: var(--srv-soft); }
-
-.gp-card__title { font-size: .97rem; font-weight: 800; color: #e2e8f0; margin: 0; }
-.gp-card__desc  { font-size: .81rem; line-height: 1.65; color: rgba(100,116,139,.95); margin: 0; }
-
-/* ════════════════════════════════════
-   BATTLE PASS TEASER
-════════════════════════════════════ */
-.bp-section { padding: 0 0 5.5rem; }
-
-.bp-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(251,191,36,.2);
-  border-radius: 24px;
-  background: radial-gradient(ellipse at top left, rgba(251,191,36,.1) 0%, transparent 55%),
-    linear-gradient(135deg, rgba(20,16,42,.98), rgba(10,10,22,1));
-  padding: 2.5rem 2.75rem;
-  display: flex; align-items: center; justify-content: space-between; gap: 2rem;
-  transition: box-shadow .3s;
-}
-.bp-card:hover { box-shadow: 0 0 60px rgba(251,191,36,.08), 0 20px 50px rgba(0,0,0,.35); }
-
-.bp-card__glow {
-  position: absolute; width: 400px; height: 250px;
-  background: rgba(251,191,36,.07); filter: blur(90px);
-  border-radius: 999px; top: -80px; left: -60px; pointer-events: none;
+.h-hero__grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 55% at 50% 45%, #000 0%, transparent 78%);
 }
 
-.bp-kicker {
-  font-size: .72rem; font-weight: 700; letter-spacing: .16em;
-  text-transform: uppercase; color: rgba(251,191,36,.7); margin: 0 0 .5rem;
-}
-.bp-card__title {
-  font-size: clamp(1.4rem, 3vw, 2rem);
-  font-weight: 900; letter-spacing: -.04em; color: #fff; margin: 0 0 .7rem;
-}
-.bp-card__desc {
-  font-size: .88rem; line-height: 1.7;
-  color: rgba(255,255,255,.48); margin: 0 0 1.4rem; max-width: 460px;
-}
-.bp-card__link {
-  display: inline-flex; align-items: center;
-  font-size: .9rem; font-weight: 700;
-  color: rgba(251,191,36,.85); text-decoration: none;
-  transition: color .18s;
-}
-.bp-card__link:hover { color: #fde68a; }
-
-.bp-card__right { flex-shrink: 0; }
-.bp-icon { font-size: 4.5rem; line-height: 1; opacity: .45; filter: drop-shadow(0 0 24px rgba(251,191,36,.5)); }
-
-@media (max-width: 600px) { .bp-card__right { display: none; } .bp-card { padding: 2rem 1.5rem; } }
-
-/* ════════════════════════════════════
-   STATS
-════════════════════════════════════ */
-.stats-section { padding: 0 0 4rem; }
-
-.stats-bar {
-  display: flex; align-items: center; justify-content: center;
-  flex-wrap: wrap; gap: 0;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 22px;
-  background: rgba(255,255,255,.022);
-  backdrop-filter: blur(10px);
-  padding: 2rem 2.5rem;
-  overflow: hidden;
+.h-hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.stat-item {
-  flex: 1; min-width: 140px;
-  display: flex; flex-direction: column; align-items: center; gap: .38rem;
-  padding: .5rem 1rem;
-}
-
-.stat-num {
-  font-size: clamp(2rem, 5vw, 2.9rem);
-  font-weight: 900; letter-spacing: -.04em;
-  background: linear-gradient(120deg, #fff 0%, var(--srv-pale) 40%, #7dd3fc 70%, #fff 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  line-height: 1;
-  min-width: 4ch; text-align: center;
-  animation: stat-breathe 7s ease-in-out infinite alternate;
-}
-@keyframes stat-breathe {
-  from { background-position: 0% 50%; }
-  to   { background-position: 100% 50%; }
-}
-
-/* Live "online now" stat — green, pulsing, distinct from the registered total */
-.stat-num--live {
-  background: none; -webkit-background-clip: initial; background-clip: initial;
-  color: #4ade80; animation: none;
-  display: inline-flex; align-items: center; gap: .5rem;
-}
-.stat-live-dot {
-  width: .6rem; height: .6rem; border-radius: 999px; background: #4ade80;
-  box-shadow: 0 0 0 0 rgba(74,222,128,.5); animation: pulse-dot 2s ease-in-out infinite;
-}
-.stat-item--live .stat-label { color: #86efac; }
-
-.stat-label {
-  font-size: .72rem; font-weight: 600; letter-spacing: .1em;
-  text-transform: uppercase; color: rgba(148,163,184,.55);
-  text-align: center;
-}
-
-.stat-divider {
-  width: 1px; height: 52px; flex-shrink: 0;
-  background: rgba(255,255,255,.07);
-  margin: 0 .5rem;
-}
-
-@media (max-width: 520px) {
-  .stat-divider { display: none; }
-  .stats-bar { gap: 1.2rem; padding: 1.5rem; }
-  .stat-item { min-width: 100%; border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: 1rem; }
-  .stat-item:last-child { border-bottom: none; }
-}
-
-/* ════════════════════════════════════
-   TOP NATIONS
-════════════════════════════════════ */
-.top-nations-section { padding: 0 0 5.5rem; }
-
-.nations-grid {
-  display: grid; gap: 1rem;
-  grid-template-columns: repeat(3, 1fr);
-}
-@media (max-width: 768px) { .nations-grid { grid-template-columns: 1fr; } }
-
-.nation-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 20px;
-  background: rgba(255,255,255,.022);
-  padding: 1.5rem 1.4rem 1.3rem;
-  display: flex; flex-direction: column; gap: .7rem;
-  transition: border-color .28s, transform .22s, box-shadow .28s;
-}
-.nation-card:hover {
-  border-color: color-mix(in srgb, var(--nc-accent, var(--srv)) 50%, transparent);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0,0,0,.3);
-}
-
-/* coloured top strip */
-.nation-card__accent-bar {
-  position: absolute; top: 0; left: 0; right: 0; height: 3px;
-  background: var(--nc-accent, var(--srv));
-  opacity: .65;
-}
-
-.nation-card__top {
-  display: flex; align-items: center; gap: .55rem;
-}
-
-.nation-card__rank {
-  font-size: .82rem; font-weight: 900; letter-spacing: .04em;
-}
-.nc-rank--1 { color: #fbbf24; }
-.nc-rank--2 { color: #94a3b8; }
-.nc-rank--3 { color: #b45309; }
-
-.nation-card__tag {
-  font-size: .78rem; font-weight: 700; letter-spacing: .04em;
-}
-
-.nation-card__title {
-  font-size: 1.05rem; font-weight: 800; color: #f1f5f9;
-  text-decoration: none; line-height: 1.25;
-  transition: color .18s;
-}
-.nation-card__title:hover { color: var(--srv-pale); }
-
-.nation-card__meta {
-  font-size: .77rem; color: rgba(148,163,184,.65);
-  display: flex; align-items: center; gap: .4rem;
-}
-.nc-dot { opacity: .4; }
-
-/* relative score bar */
-.nation-card__bar {
-  height: 3px; border-radius: 999px;
-  background: rgba(255,255,255,.06); overflow: hidden;
-  margin-top: .2rem;
-}
-.nation-card__bar-fill {
-  height: 100%; border-radius: 999px;
-  opacity: .55;
-  transition: width .8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* skeleton */
-.nation-card--skeleton { pointer-events: none; min-height: 9.4rem; }
-.nc-skel-rank  { height: 12px; width: 60px;  border-radius: 6px; }
-.nc-skel-title { height: 20px; width: 120px; border-radius: 8px; margin-top: .3rem; }
-.nc-skel-meta  { height: 10px; width: 90px;  border-radius: 6px; margin-top: .2rem; }
-
-.nations-grid--loaded {
-  animation: reveal-up .65s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.nations-footer {
-  margin-top: 1.4rem; display: flex; justify-content: flex-end;
-  animation: reveal-up .65s cubic-bezier(0.16, 1, 0.3, 1) .15s both;
-}
-.nations-link {
-  font-size: .82rem; font-weight: 700;
-  color: rgba(var(--srv-soft-rgb),.7); text-decoration: none;
-  transition: color .18s;
-}
-.nations-link:hover { color: var(--srv-pale); }
-
-.nations-empty {
-  font-size: .9rem; color: rgba(148,163,184,.45);
-  text-align: center; padding: 2.5rem 0;
-  min-height: 9.4rem;
-  display: flex; align-items: center; justify-content: center;
-}
-
-/* nation-card spotlight */
-.nation-card::after {
-  content: '';
-  position: absolute; inset: 0; border-radius: inherit;
-  background: radial-gradient(
-    circle 200px at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--nc-accent, var(--srv)) 18%, transparent) 0%,
-    transparent 70%
-  );
-  opacity: 0; transition: opacity .35s ease; pointer-events: none;
-}
-.nation-card.lit::after { opacity: 1; }
-
-/* ════════════════════════════════════
-   WORLDS (servers)
-════════════════════════════════════ */
-.worlds-section {
-  position: relative; z-index: 3;
-  padding: 3.5rem 0 5.5rem;
-  scroll-margin-top: 5rem;
-}
-
-.worlds-sub {
-  margin: .55rem 0 0;
-  font-size: .88rem; color: rgba(148,163,184,.7);
-  max-width: 520px;
-}
-
-.worlds-grid {
-  display: grid; gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
-  align-items: stretch;
-}
-
-.world-card {
-  position: relative; overflow: hidden;
-  display: flex; flex-direction: column;
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 22px;
-  background: rgba(255,255,255,.022);
-  transition: border-color .28s, transform .22s, box-shadow .28s;
-}
-.world-card:hover {
-  border-color: rgba(var(--srv-rgb),.32);
-  transform: translateY(-4px);
-  box-shadow: 0 16px 48px rgba(0,0,0,.32), 0 0 0 1px rgba(var(--srv-rgb),.12);
-}
-.world-card--active {
-  border-color: rgba(var(--srv-rgb),.45);
-  box-shadow: 0 0 0 1px rgba(var(--srv-rgb),.3), 0 12px 40px rgba(0,0,0,.3), 0 0 36px rgba(var(--srv-deep-rgb),.12);
-}
-
-/* spotlight, same pattern as the other landing cards */
-.world-card::after {
-  content: '';
-  position: absolute; inset: 0; border-radius: inherit;
-  background: radial-gradient(
-    circle 240px at var(--mx, 50%) var(--my, 50%),
-    rgba(var(--srv-rgb),.12) 0%,
-    transparent 70%
-  );
-  opacity: 0; transition: opacity .35s ease; pointer-events: none;
-}
-.world-card.lit::after { opacity: 1; }
-
-.world-card__banner {
+.h-hero__inner {
   position: relative;
-  min-height: 118px;
-  padding: 1rem 1.15rem;
-  display: flex; align-items: flex-end;
-}
-.world-card__banner-img {
-  position: absolute; inset: 0;
-  background: linear-gradient(135deg, rgba(var(--srv-deep-rgb), .5) 0%, rgba(15,14,32,.9) 60%, rgba(7,11,20,.95) 100%);
-  background-size: cover; background-position: center;
-}
-.world-card__banner-veil {
-  position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(7,11,20,.12) 0%, rgba(7,11,20,.5) 55%, rgba(7,11,20,.96) 100%);
-}
-
-.world-status {
-  position: absolute; top: .8rem; right: .85rem; z-index: 2;
-  display: inline-flex; align-items: center; gap: .38rem;
-  padding: .26rem .62rem; border-radius: 999px;
-  font-size: .7rem; font-weight: 800;
-  background: rgba(6,9,17,.72); backdrop-filter: blur(8px);
-  border: 1px solid rgba(255,255,255,.08);
-}
-.world-status__dot { width: 7px; height: 7px; border-radius: 999px; }
-.world-status.is-online  { color: #86efac; }
-.world-status.is-online .world-status__dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.7); }
-.world-status.is-offline { color: #fca5a5; }
-.world-status.is-offline .world-status__dot { background: #ef4444; }
-.world-status.is-maint   { color: #fde047; }
-.world-status.is-maint .world-status__dot { background: #eab308; }
-
-.world-card__identity {
-  position: relative; z-index: 2;
-  display: flex; align-items: center; gap: .75rem;
-  width: 100%; min-width: 0;
-}
-.world-card__icon {
-  width: 2.9rem; height: 2.9rem; border-radius: 13px; flex-shrink: 0; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.14); background: rgba(12,16,30,.85);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--srv-soft); font-weight: 900; font-size: 1.2rem;
-  box-shadow: 0 8px 20px rgba(0,0,0,.35);
-}
-.world-card__icon img { width: 100%; height: 100%; object-fit: cover; }
-.world-card__id-text { min-width: 0; flex: 1; }
-.world-card__name {
-  margin: 0;
-  font-size: 1.08rem; font-weight: 800; color: #f4f7ff;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  text-shadow: 0 2px 8px rgba(0,0,0,.5);
-}
-.world-card__chips { display: flex; flex-wrap: wrap; gap: .32rem; margin-top: .32rem; }
-.world-chip {
-  font-size: .66rem; font-weight: 700; padding: .13rem .48rem; border-radius: 999px;
-  color: #c9d6f0; background: rgba(255,255,255,.09); backdrop-filter: blur(4px);
-}
-
-.world-card__body {
-  display: flex; flex-direction: column; gap: .85rem;
-  padding: 1.05rem 1.15rem 1.2rem; flex: 1;
-}
-.world-card__desc {
-  margin: 0; font-size: .83rem; line-height: 1.55; color: rgba(148,163,184,.85);
-  min-height: 2.5em;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-
-.world-card__meta {
-  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-  font-size: .78rem;
-}
-.world-card__players {
-  display: inline-flex; align-items: center; gap: .4rem;
-  font-weight: 700; color: rgba(148,163,184,.6);
-}
-.world-card__players-dot {
-  width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0;
-  background: rgba(148,163,184,.4);
-}
-.world-card__players.is-live { color: #86efac; }
-.world-card__players.is-live .world-card__players-dot {
-  background: rgb(74 222 128);
-  animation: pulse-dot 2s ease-in-out infinite;
-}
-.world-card__addr {
-  font-family: ui-monospace, monospace; color: rgba(148,163,184,.5);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.world-card__btn {
-  position: relative; z-index: 2;
-  margin-top: auto; width: 100%; padding: .68rem;
-  border: 1px solid rgba(255,255,255,.1); border-radius: 13px;
-  font: inherit; font-size: .87rem; font-weight: 800; cursor: pointer;
-  color: #e5e7ff; background: rgba(255,255,255,.05);
-  transition: background .18s, border-color .18s, transform .12s;
-}
-.world-card__btn:hover { background: rgba(var(--srv-rgb),.14); border-color: rgba(var(--srv-rgb),.4); }
-.world-card__btn:active { transform: scale(.99); }
-.world-card__btn--active {
-  color: #fff; border-color: transparent;
-  background: linear-gradient(135deg, var(--srv), var(--srv-dark));
-  box-shadow: 0 0 24px rgba(var(--srv-deep-rgb),.3);
-  cursor: default;
-}
-
-.worlds-footer {
-  margin-top: 1.4rem; display: flex; justify-content: flex-end;
-}
-
-/* skeleton */
-.world-card--skeleton { pointer-events: none; min-height: 300px; }
-.wc-skel-banner { height: 118px; border-radius: 0; }
-.wc-skel-body { padding: 1.05rem 1.15rem; display: flex; flex-direction: column; gap: .7rem; }
-.wc-skel-line { height: 14px; border-radius: 7px; width: 80%; }
-.wc-skel-line--short { width: 45%; }
-
-/* server note under scoped section headers */
-.section-server-note {
-  margin: .45rem 0 0;
-  font-size: .78rem; font-weight: 600;
-  color: rgba(var(--srv-soft-rgb),.6);
-}
-
-/* ════════════════════════════════════
-   STEPS
-════════════════════════════════════ */
-.steps-section { padding: 5.5rem 0; }
-
-.section-header { margin-bottom: 2.8rem; }
-.section-h2 {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  font-weight: 900; letter-spacing: -.045em;
-  color: #f1f5f9; margin: .3rem 0 0;
-}
-
-.steps-grid {
-  display: grid; gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-}
-
-.step-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 22px;
-  background:
-    linear-gradient(180deg, rgba(var(--srv-rgb),.055) 0%, transparent 50%),
-    rgba(255,255,255,.022);
-  padding: 2rem;
-  display: flex; flex-direction: column; gap: .8rem;
-  transition: border-color .28s, background .28s, transform .22s, box-shadow .28s;
-}
-.step-card:hover {
-  border-color: rgba(var(--srv-rgb),.32);
-  background:
-    linear-gradient(180deg, rgba(var(--srv-rgb),.1) 0%, transparent 60%),
-    rgba(var(--srv-rgb),.04);
-  transform: translateY(-4px);
-  box-shadow: 0 16px 48px rgba(0,0,0,.32), 0 0 0 1px rgba(var(--srv-rgb),.12);
-}
-
-/* large ghost number — decorative */
-.step-card::before {
-  content: attr(data-num);
-  position: absolute;
-  right: 1.2rem; bottom: -.6rem;
-  font-size: 7.5rem; font-weight: 900; line-height: 1;
-  letter-spacing: -.08em;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255,255,255,.055);
-  user-select: none; pointer-events: none;
-}
-
-.step-card--accent {
-  background:
-    linear-gradient(180deg, rgba(var(--srv-deep-rgb),.18) 0%, transparent 60%),
-    rgba(255,255,255,.032);
-  border-color: rgba(var(--srv-rgb),.28);
-}
-.step-card--accent:hover {
-  border-color: rgba(var(--srv-rgb),.52);
-  box-shadow: 0 16px 48px rgba(0,0,0,.32), 0 0 36px rgba(var(--srv-deep-rgb),.16);
-}
-.step-card--accent::before {
-  -webkit-text-stroke: 1px rgba(var(--srv-rgb),.1);
-}
-
-.step-card__num {
-  font-size: .75rem; font-weight: 900; letter-spacing: .16em;
-  color: rgba(var(--srv-rgb),.7);
-}
-.step-card__title {
-  font-size: 1.12rem; font-weight: 900; color: #f1f5f9; margin: 0;
-}
-.step-card__desc {
-  font-size: .84rem; line-height: 1.65; color: rgba(148,163,184,.85); margin: 0; flex: 1;
-}
-.step-card__link {
-  display: inline-block; font-size: .82rem; font-weight: 700;
-  color: var(--srv-soft); text-decoration: none;
-  transition: color .18s, letter-spacing .18s;
-}
-.step-card__link:hover { color: var(--srv-pale); letter-spacing: .01em; }
-.step-card__link--muted { color: rgba(148,163,184,.4); pointer-events: none; }
-
-/* ════════════════════════════════════
-   LAUNCHER
-════════════════════════════════════ */
-.launcher-section { padding: 0 0 5.5rem; }
-
-.launcher-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(var(--srv-rgb),.32);
-  border-radius: 28px;
-  background: radial-gradient(ellipse at top left, rgba(var(--srv-deep-rgb),.3) 0%, transparent 55%),
-    linear-gradient(135deg, rgba(20,16,42,.98), rgba(10,10,22,1));
-  padding: 2.75rem;
-  display: grid; gap: 2.5rem;
-  grid-template-columns: 1fr auto;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  transition: box-shadow .3s;
-}
-.launcher-card:hover {
-  box-shadow: 0 0 80px rgba(var(--srv-deep-rgb),.15), 0 24px 60px rgba(0,0,0,.4);
-}
-@media (max-width: 768px) { .launcher-card { grid-template-columns: 1fr; } }
-
-.launcher-card__glow {
-  position: absolute; width: 500px; height: 350px;
-  background: rgba(var(--srv-deep-rgb),.18);
-  filter: blur(100px); border-radius: 999px;
-  top: -100px; left: -80px; pointer-events: none;
-}
-
-.launcher-card__title {
-  font-size: clamp(1.6rem, 3vw, 2.3rem);
-  font-weight: 900; letter-spacing: -.045em; color: #fff;
-  margin: .4rem 0 .8rem;
-}
-.launcher-card__desc {
-  font-size: .9rem; line-height: 1.72;
-  color: rgba(255,255,255,.52); margin: 0 0 1.4rem; max-width: 480px;
-}
-
-.launcher-features {
-  list-style: none; margin: 0; padding: 0;
-  display: flex; flex-direction: column; gap: .5rem;
-}
-.launcher-features li {
-  display: flex; align-items: center; gap: .6rem;
-  font-size: .84rem; font-weight: 600; color: rgba(255,255,255,.62);
-}
-.lf-dot {
-  width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0;
-  background: var(--srv-soft); box-shadow: 0 0 6px rgba(var(--srv-soft-rgb),.65);
-}
-
-.launcher-download-box {
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: 22px;
-  background: rgba(255,255,255,.04);
-  padding: 1.6rem 1.85rem;
-  display: flex; flex-direction: column; align-items: center; gap: .9rem;
-  text-align: center; min-width: min(230px, 100%);
-  backdrop-filter: blur(10px);
-  transition: border-color .25s;
-}
-.launcher-download-box:hover { border-color: rgba(var(--srv-rgb),.35); }
-
-.ldb-label {
-  font-size: .75rem; font-weight: 700; letter-spacing: .18em;
-  text-transform: uppercase; color: rgba(var(--srv-soft-rgb),.8); margin: 0;
-}
-.ldb-btn {
-  display: inline-flex; align-items: center; gap: .5rem;
-  padding: .9rem 1.7rem; border-radius: 15px;
-  background: linear-gradient(135deg, var(--srv), var(--srv-dark));
-  color: #fff; font-weight: 800; font-size: .95rem;
-  text-decoration: none; white-space: nowrap;
-  animation: ldb-pulse 3s ease-in-out infinite;
-  transition: transform .18s;
-}
-.ldb-btn:hover { transform: translateY(-2px); }
-.ldb-note {
-  font-size: .75rem; line-height: 1.6; color: rgba(255,255,255,.38); margin: 0;
-}
-.ldb-note a { color: rgba(var(--srv-soft-rgb),.75); text-decoration: none; transition: color .18s; }
-.ldb-note a:hover { color: var(--srv-pale); }
-
-/* ════════════════════════════════════
-   FEATURES
-════════════════════════════════════ */
-.features-section { padding: 0 0 5.5rem; }
-
-.features-grid {
-  display: grid; gap: .85rem;
-  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
-}
-
-.feat-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 20px; background: rgba(255,255,255,.022);
-  padding: 1.7rem; display: flex; flex-direction: column; gap: .85rem;
-  transition: border-color .28s, background .28s, transform .22s, box-shadow .28s;
-}
-.feat-card:hover {
-  border-color: rgba(var(--srv-rgb),.28);
-  background: rgba(var(--srv-rgb),.05);
-  transform: translateY(-4px);
-  box-shadow: 0 10px 38px rgba(0,0,0,.28), 0 0 0 1px rgba(var(--srv-rgb),.1);
-}
-
-/* gradient border reveal on hover */
-.feat-card::before {
-  content: '';
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(var(--srv-rgb),.55) 0%, rgba(56,189,248,.3) 50%, transparent 70%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity .35s ease;
-  pointer-events: none;
-}
-.feat-card:hover::before { opacity: 1; }
-
-.feat-card__icon {
-  width: 46px; height: 46px; border-radius: 13px;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  transition: transform .22s;
-}
-.feat-card:hover .feat-card__icon { transform: scale(1.1); }
-
-.feat-icon--violet { background: rgba(var(--srv-rgb),.14);  border: 1px solid rgba(var(--srv-rgb),.24); color: var(--srv-soft); }
-.feat-icon--sky    { background: rgba(56,189,248,.11);  border: 1px solid rgba(56,189,248,.22);  color: #7dd3fc; }
-.feat-icon--green  { background: rgba(74,222,128,.11);  border: 1px solid rgba(74,222,128,.22);  color: #86efac; }
-.feat-icon--amber  { background: rgba(251,191,36,.09);  border: 1px solid rgba(251,191,36,.2);   color: #fcd34d; }
-.feat-icon--rose   { background: rgba(251,113,133,.09); border: 1px solid rgba(251,113,133,.2);  color: #fda4af; }
-.feat-icon--indigo { background: rgba(99,102,241,.11);  border: 1px solid rgba(99,102,241,.22);  color: #a5b4fc; }
-
-.feat-card__title {
-  font-size: .97rem; font-weight: 800; color: #e2e8f0; margin: 0;
-}
-.feat-card__desc {
-  font-size: .81rem; line-height: 1.65; color: rgba(100,116,139,.95); margin: 0;
-}
-
-/* ════════════════════════════════════
-   CTA
-════════════════════════════════════ */
-.cta-section { padding: 0 0 6rem; }
-
-.cta-card {
-  position: relative; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.09); border-radius: 28px;
-  background: radial-gradient(ellipse at center top, rgba(var(--srv-deep-rgb),.22) 0%, transparent 55%),
-    linear-gradient(180deg, rgba(18,14,36,.98), rgba(8,8,18,1));
-  padding: 5.5rem 2rem;
-  display: flex; flex-direction: column; align-items: center;
   text-align: center;
+  gap: 2.5rem;
 }
 
-/* бегущий по рамке луч */
-.cta-card__beam {
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+.h-hero__content {
+  max-width: 52rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.h-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--acc-rgb), 0.38);
+  background: rgba(10, 11, 16, 0.72);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--acc-pale);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.h-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+  flex-shrink: 0;
+  display: inline-block;
+  animation: h-pulse 2.2s ease-in-out infinite;
+}
+@keyframes h-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.9); }
+}
+
+.h-hero__title {
+  margin: 1.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 5.2vw, 4.1rem);
+  font-weight: 900;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+  color: #fff;
+  text-shadow: 0 12px 44px rgba(0, 0, 0, 0.65);
+}
+
+.h-hero__title-accent {
+  display: block;
+  margin-top: 0.15rem;
+  background: linear-gradient(95deg, #ffffff 0%, var(--acc-pale) 48%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.h-hero__desc {
+  margin: 1.25rem 0 0;
+  max-width: 39rem;
+  font-size: clamp(0.98rem, 1.3vw, 1.12rem);
+  line-height: 1.72;
+  color: rgba(235, 238, 248, 0.82);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+}
+
+.h-hero__cta {
+  margin-top: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.h-hero__meta {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 0.95rem;
+  font-size: 0.82rem;
+  color: var(--site-text-2);
+}
+
+.h-ip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 12, 18, 0.72);
+  color: #f3f4f8;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.h-ip-pill:hover {
+  border-color: rgba(var(--acc-rgb), 0.5);
+  background: rgba(var(--acc-rgb), 0.16);
+}
+.h-ip-pill .is-ok { color: #34d399; }
+
+.h-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #e4e7f2;
+}
+.h-meta-link {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--site-text-2);
+  transition: color 0.15s ease;
+}
+.h-meta-link:hover { color: var(--acc-pale); }
+
+/* World switcher dock */
+.h-dock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.5rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 10, 15, 0.74);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.h-dock__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.55rem;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
+}
+.h-dock__item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  transform: translateY(-1px);
+}
+.h-dock__item.is-active {
+  border-color: rgba(var(--acc-rgb), 0.55);
+  background: rgba(var(--acc-rgb), 0.18);
+  box-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25);
+}
+
+.h-dock__icon {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #12141e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--acc-pale);
+  flex-shrink: 0;
+}
+.h-dock__icon img { width: 100%; height: 100%; object-fit: cover; }
+.h-dock__info { display: flex; flex-direction: column; }
+.h-dock__name { font-size: 0.86rem; font-weight: 700; color: #fff; line-height: 1.15; }
+.h-dock__status {
+  margin-top: 0.18rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--site-text-muted);
+}
+.h-dock__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.is-online { color: #6ee7b7; }
+.is-offline { color: #f87171; }
+.is-maint { color: #fde047; }
+
+.h-hero__scroll {
+  position: absolute;
+  bottom: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  color: rgba(255, 255, 255, 0.45);
+  animation: h-bounce 2.4s ease-in-out infinite;
+}
+@keyframes h-bounce {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.4; }
+  50% { transform: translate(-50%, 6px); opacity: 0.9; }
+}
+
+/* ═══════════════════════ 2. WORLDS ═══════════════════════ */
+.h-worlds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 1.35rem;
+}
+
+.h-world {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.h-world:hover {
+  transform: translateY(-4px);
+  border-color: rgba(var(--acc-rgb), 0.36);
+}
+.h-world.is-active {
+  border-color: rgba(var(--acc-rgb), 0.6);
+  box-shadow: 0 0 0 1px rgba(var(--acc-rgb), 0.3), 0 24px 60px rgba(0, 0, 0, 0.56);
+}
+.h-world__skel-top { height: 170px; }
+.h-skel-line { height: 16px; border-radius: 8px; }
+.h-skel-line--short { width: 55%; }
+
+.h-world__cover {
+  position: relative;
+  min-height: 175px;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  align-items: flex-end;
   overflow: hidden;
 }
-.cta-card__beam::before {
-  content: '';
-  position: absolute; inset: -60%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(var(--srv-rgb), .65) 18deg,
-    rgba(125, 211, 252, .35) 32deg,
-    transparent 55deg
-  );
-  animation: beam-rot 8s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cta-card__beam { display: none; }
-}
-
-.cta-card__glow {
-  position: absolute; width: 600px; height: 200px;
-  background: rgba(var(--srv-deep-rgb),.16); filter: blur(90px);
-  border-radius: 999px; top: -30px; left: 50%; transform: translateX(-50%);
-  pointer-events: none;
-}
-.cta-card__orb {
-  position: absolute; border-radius: 999px; pointer-events: none; filter: blur(70px);
-}
-.cta-card__orb--1 {
-  width: 300px; height: 200px;
-  background: rgba(56,189,248,.07);
-  bottom: -40px; left: -60px;
-  animation: orb-float-2 14s ease-in-out infinite alternate;
-}
-.cta-card__orb--2 {
-  width: 250px; height: 180px;
-  background: rgba(var(--srv-soft-rgb),.07);
-  bottom: -30px; right: -50px;
-  animation: orb-float-1 11s ease-in-out infinite alternate;
-}
-
-.cta-card__title {
-  font-size: clamp(2.2rem, 5vw, 3.2rem);
-  font-weight: 900; letter-spacing: -.055em; color: #fff;
-  margin: .5rem 0 .8rem;
-}
-.cta-card__desc {
-  font-size: .95rem; color: rgba(255,255,255,.46);
-  margin: 0 0 2.4rem; max-width: 360px;
-}
-
-.cta-actions {
-  display: flex; flex-wrap: wrap; gap: .65rem;
-  justify-content: center; margin-bottom: 2rem;
-}
-
-.cta-links {
-  display: flex; flex-wrap: wrap; gap: .55rem;
-  align-items: center; justify-content: center;
-}
-.cta-link {
-  font-size: .78rem; font-weight: 600;
-  color: rgba(148,163,184,.48); text-decoration: none;
-  transition: color .18s;
-}
-.cta-link:hover { color: rgba(255,255,255,.72); }
-.cta-links span { color: rgba(255,255,255,.14); }
-
-/* ════════════════════════════════════
-   SPOTLIGHT — свет за мышью
-════════════════════════════════════ */
-.step-card::after,
-.feat-card::after,
-.launcher-card::after,
-.cta-card::after {
-  content: '';
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  opacity: 0;
-  transition: opacity .35s ease;
-  pointer-events: none;
-}
-
-.step-card::after,
-.feat-card::after {
-  background: radial-gradient(
-    circle 220px at var(--mx, 50%) var(--my, 50%),
-    rgba(var(--srv-rgb), .11) 0%,
-    transparent 70%
-  );
-}
-.launcher-card::after {
-  background: radial-gradient(
-    circle 300px at var(--mx, 50%) var(--my, 50%),
-    rgba(var(--srv-rgb), .14) 0%,
-    transparent 65%
-  );
-}
-.cta-card::after {
-  background: radial-gradient(
-    circle 340px at var(--mx, 50%) var(--my, 50%),
-    rgba(var(--srv-rgb), .11) 0%,
-    rgba(56, 189, 248, .05) 50%,
-    transparent 70%
-  );
-}
-
-.step-card.lit::after,
-.feat-card.lit::after,
-.launcher-card.lit::after,
-.cta-card.lit::after { opacity: 1; }
-
-/* ════════════════════════════════════
-   MINECRAFT FLOATING ITEMS
-════════════════════════════════════ */
-@keyframes mc-float-a {
-  0%, 100% { transform: translateY(0)    rotate(-5deg)  scale(1);    }
-  50%       { transform: translateY(-22px) rotate(3deg)   scale(1.04); }
-}
-@keyframes mc-float-b {
-  0%, 100% { transform: translateY(0)    rotate(8deg)   scale(1);    }
-  50%       { transform: translateY(-16px) rotate(2deg)   scale(0.97); }
-}
-@keyframes mc-float-c {
-  0%, 100% { transform: translateY(0)    rotate(-10deg) scale(1);    }
-  50%       { transform: translateY(-26px) rotate(-4deg)  scale(1.06); }
-}
-@keyframes mc-float-d {
-  0%, 100% { transform: translateY(0)    rotate(12deg)  scale(1);    }
-  50%       { transform: translateY(-13px) rotate(6deg)   scale(0.96); }
-}
-@keyframes mc-float-e {
-  0%, 100% { transform: translateY(0)    rotate(3deg)   scale(1);    }
-  50%       { transform: translateY(-19px) rotate(-5deg)  scale(1.03); }
-}
-@keyframes mc-stage-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.hero__mc-stage {
+.h-world__img {
   position: absolute;
-  top: 0; bottom: 0;
-  left: 50%;
-  transform: translateX(calc(-50% + var(--par-x, 0) * -18px)) translateY(calc(var(--par-y, 0) * -12px));
-  width: min(1180px, 100vw);
-  pointer-events: none;
-  z-index: 1;
-  animation: mc-stage-in 1.4s ease-out 1.1s both;
-  will-change: transform;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(var(--acc-rgb), 0.35), #0e1018 70%);
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.5s ease;
 }
-
-.mc-item {
+.h-world:hover .h-world__img { transform: scale(1.05); }
+.h-world__veil {
   position: absolute;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  user-select: none; pointer-events: none;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 9, 14, 0.12) 0%, rgba(12, 13, 19, 0.65) 55%, #0c0d13 100%);
 }
 
-.mc-item--sword {
-  width: 108px; height: 108px;
-  top: 14%; right: 18%; opacity: .42;
-  animation: mc-float-a 7.5s ease-in-out infinite;
-  filter: drop-shadow(0 0 18px rgba(103,232,249,.55)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
+.h-status {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(6, 7, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
 }
-.mc-item--beacon {
-  width: 84px; height: 84px;
-  top: 40%; right: 7%; opacity: .34;
-  animation: mc-float-b 9.2s ease-in-out infinite;
-  filter: drop-shadow(0 0 14px rgba(56,189,248,.5)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-.mc-item--star {
-  width: 76px; height: 76px;
-  top: 8%; right: 32%; opacity: .32;
-  animation: mc-float-c 11s ease-in-out infinite;
-  filter: drop-shadow(0 0 12px rgba(251,191,36,.55)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-.mc-item--egg {
-  width: 70px; height: 70px;
-  top: 60%; right: 11%; opacity: .30;
-  animation: mc-float-d 8.3s ease-in-out infinite;
-  filter: drop-shadow(0 0 12px rgba(var(--srv-soft-rgb),.5)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-.mc-item--diamond {
-  width: 64px; height: 64px;
-  top: 26%; right: 35%; opacity: .33;
-  animation: mc-float-e 6.8s ease-in-out infinite;
-  filter: drop-shadow(0 0 10px rgba(103,232,249,.5)) drop-shadow(0 4px 6px rgba(0,0,0,.35));
-}
-.mc-item--table {
-  width: 82px; height: 82px;
-  top: 72%; right: 26%; opacity: .28;
-  animation: mc-float-a 10.5s ease-in-out infinite reverse;
-  filter: drop-shadow(0 0 12px rgba(var(--srv-rgb),.45)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-.mc-item--obsidian {
-  width: 66px; height: 66px;
-  top: 46%; right: 38%; opacity: .22;
-  animation: mc-float-b 13s ease-in-out infinite;
-  filter: drop-shadow(0 0 10px rgba(var(--srv-deep-rgb),.4)) drop-shadow(0 4px 6px rgba(0,0,0,.35));
-}
+.h-status__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-@media (max-width: 1100px) {
-  .hero__mc-stage { display: none; }
-}
-
-@media (max-width: 768px) {
-  .container-shell { padding-inline: .9rem; }
-  .hero { padding: 5.5rem 0 6rem; }
-  .hero__bottom-veil { height: 200px; }
-  .steps-section { padding: 4rem 0; }
-  .launcher-section { padding: 0 0 4rem; }
-  .features-section { padding: 0 0 4rem; }
-  .section-h2 { font-size: 1.55rem; }
-}
-
-/* ════════════════════════════════════
-   SERVER PULSE (top players)
-════════════════════════════════════ */
-.pulse-section { padding: 0 0 5rem; }
-.pulse-grid {
-  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.1rem;
-  margin-top: 2.2rem;
-}
-@media (max-width: 860px) { .pulse-grid { grid-template-columns: minmax(0, 1fr); } }
-.pulse-grid--solo { grid-template-columns: minmax(0, 1fr); }
-.pulse-card--wide { padding: 1.25rem 1.5rem 1.5rem; }
-
-.pulse-card {
-  background: rgba(255,255,255,.025);
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 18px;
-  padding: 1.1rem 1.25rem 1.25rem;
-  backdrop-filter: blur(6px);
+.h-world__id {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
   min-width: 0;
 }
-.pulse-card__head {
-  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-  margin-bottom: .85rem; padding-bottom: .75rem;
-  border-bottom: 1px solid rgba(255,255,255,.06);
-}
-.pulse-card__title { font-size: .9rem; font-weight: 800; color: #e8ecf4; display: inline-flex; align-items: center; gap: .5rem; }
-.pulse-card__cat { color: #64748b; font-weight: 600; font-size: .82rem; }
-.pulse-card__link { font-size: .74rem; font-weight: 700; color: var(--srv-pale, #a78bfa); text-decoration: none; white-space: nowrap; }
-.pulse-card__link:hover { text-decoration: underline; }
-
-/* Top players */
-.tp-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .7rem; }
-.tp-tabs--center { justify-content: center; }
-
-/* Podium (solo, full-width) */
-.tp-podium {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
-  gap: .8rem; max-width: 560px; margin: 1.4rem auto .4rem;
-}
-.tp-pod {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem;
-  padding: .9rem .5rem 1rem; border-radius: 14px 14px 0 0;
-  border: 1px solid rgba(255,255,255,.08); border-bottom: none;
-  background: rgba(255,255,255,.03);
-}
-.tp-pod--1 { padding-top: 1.5rem; background: linear-gradient(180deg, rgba(251,191,36,.14), rgba(255,255,255,.02)); border-color: rgba(251,191,36,.28); }
-.tp-pod--2 { background: linear-gradient(180deg, rgba(203,213,225,.12), rgba(255,255,255,.02)); }
-.tp-pod--3 { background: linear-gradient(180deg, rgba(251,146,60,.12), rgba(255,255,255,.02)); }
-.tp-pod__medal { font-size: 1.5rem; line-height: 1; }
-.tp-pod--1 .tp-pod__medal { font-size: 1.9rem; }
-.tp-pod__nick { font-weight: 800; color: #e8ecf4; font-size: .86rem; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-pod__value { font-size: .8rem; font-weight: 800; color: var(--srv-pale, #c5a9f5); text-align: center; line-height: 1.3; }
-.tp-pod__base {
-  margin-top: .4rem; width: 100%; text-align: center;
-  font-size: .8rem; font-weight: 900; color: rgba(255,255,255,.35);
-  border-top: 1px dashed rgba(255,255,255,.1); padding-top: .35rem;
-}
-/* Places 4+ span the full card width in two balanced columns */
-.tp-list--rest {
-  max-width: none; margin: .5rem 0 0;
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem;
-  border-top: 1px solid rgba(255,255,255,.06); padding-top: .5rem;
-}
-.tp-list--rest .tp-row { padding: .5rem .5rem; border-radius: 8px; }
-@media (max-width: 620px) {
-  .tp-list--rest { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .pulse-card--wide { padding: 1rem .9rem 1.1rem; }
-  .tp-podium { gap: .45rem; }
-  .tp-pod { padding-inline: .3rem; }
-  .tp-pod__nick { font-size: .78rem; }
-  .tp-pod__value { font-size: .74rem; }
-}
-
-
-.tp-tab {
-  padding: .28rem .6rem; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.02);
-  color: #94a0b8; font-size: .72rem; font-weight: 700; cursor: pointer;
-  transition: color .13s, background-color .13s, border-color .13s;
-}
-.tp-tab:hover { color: #e8ecf4; }
-.tp-tab--active { background: var(--srv-soft, #a578f0); border-color: transparent; color: #140a24; }
-.tp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
-.tp-row {
-  display: flex; align-items: center; gap: .7rem;
-  padding: .5rem .3rem; border-radius: 8px;
-  transition: background-color .12s;
-}
-.tp-row:hover { background: rgba(255,255,255,.03); }
-.tp-rank {
-  width: 1.6rem; height: 1.6rem; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 7px; font-size: .78rem; font-weight: 900;
-  background: rgba(148,163,184,.1); color: #94a0b8;
-}
-.tp-row--1 .tp-rank { background: rgba(251,191,36,.16); color: #fcd34d; }
-.tp-row--2 .tp-rank { background: rgba(203,213,225,.16); color: #e2e8f0; }
-.tp-row--3 .tp-rank { background: rgba(251,146,60,.16); color: #fdba74; }
-.tp-nick { flex: 1; min-width: 0; font-weight: 700; color: #e8ecf4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-value { font-size: .82rem; font-weight: 800; color: var(--srv-pale, #a78bfa); white-space: nowrap; }
-
-/* ════════════════════════════════════
-   SHOP SHOWCASE
-════════════════════════════════════ */
-.shop-section { padding: 0 0 5rem; }
-.section-sub { margin: .5rem 0 0; font-size: .9rem; color: #94a0b8; }
-
-/* Trust strip */
-.shop-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.5rem; margin-top: 1.5rem; }
-.shop-perk { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; color: #94a0b8; }
-.shop-perk__ic { font-size: .95rem; }
-
-.shop-grid {
-  display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 1.1rem; margin-top: 2rem;
-}
-.shop-card {
-  flex: 1 1 280px; max-width: 340px;
-  display: flex; flex-direction: column; text-decoration: none;
-  border: 1px solid rgba(255,255,255,.07); border-radius: 16px; overflow: hidden;
-  background: rgba(255,255,255,.02);
-  transition: transform .16s ease, border-color .16s, box-shadow .16s;
-}
-.shop-card:hover { transform: translateY(-4px); border-color: var(--srv-line, rgba(167,139,250,.35)); box-shadow: 0 16px 44px rgba(0,0,0,.45); }
-.shop-card__media { position: relative; aspect-ratio: 16/9; background: rgba(0,0,0,.25); overflow: hidden; }
-.shop-card__img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
-.shop-card:hover .shop-card__img { transform: scale(1.05); }
-.shop-card__img--ph { display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--srv-pale, #a78bfa); }
-.shop-card__disc {
-  position: absolute; top: .6rem; right: .6rem;
-  padding: .18rem .55rem; border-radius: 999px;
-  background: #22c55e; color: #04140a; font-size: .72rem; font-weight: 900;
-}
-.shop-card__body { padding: 1rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: .45rem; flex: 1; }
-.shop-card__name { margin: 0; font-size: .95rem; font-weight: 800; color: #e8ecf4; line-height: 1.3; }
-.shop-card__desc { margin: 0; font-size: .78rem; line-height: 1.45; color: #94a0b8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.shop-card__foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: auto; padding-top: .7rem; }
-.shop-card__price { display: flex; align-items: baseline; gap: .45rem; }
-.shop-card__cur { font-size: 1.1rem; font-weight: 900; color: #fff; }
-.shop-card__old { font-size: .78rem; color: #64748b; text-decoration: line-through; }
-.shop-card__buy {
-  display: inline-flex; align-items: center; gap: .3rem;
-  padding: .38rem .7rem; border-radius: 999px;
-  background: var(--srv-soft, #a578f0); color: #140a24;
-  font-size: .76rem; font-weight: 800; white-space: nowrap;
-  transition: filter .15s;
-}
-.shop-card__buy svg { width: 13px; height: 13px; }
-.shop-card:hover .shop-card__buy { filter: brightness(1.1); }
-.shop-footer { margin-top: 1.6rem; text-align: center; }
-.shop-all-link {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .6rem 1.4rem; border-radius: 999px;
-  border: 1px solid var(--srv-line, rgba(167,139,250,.3));
-  color: var(--srv-pale, #a78bfa); font-size: .85rem; font-weight: 700; text-decoration: none;
-  transition: background-color .15s, color .15s;
-}
-.shop-all-link:hover { background: rgba(var(--srv-rgb, 167,139,250), .16); color: var(--srv-pale, #c5a9f5); border-color: var(--srv-soft, #a578f0); }
-
-/* ════════════════════════════════════
-   TOP DONORS WALL
-════════════════════════════════════ */
-.donors-section { padding: 0 0 5rem; }
-.donors-wall { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
-.donor-chip {
-  display: inline-flex; align-items: center; gap: .5rem;
-  padding: .5rem .85rem .5rem .5rem; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.025);
-  transition: transform .15s, border-color .15s;
-}
-.donor-chip:hover { transform: translateY(-2px); border-color: var(--srv-line, rgba(167,139,250,.35)); }
-.donor-rank {
-  width: 1.5rem; height: 1.5rem; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 999px; font-size: .74rem; font-weight: 900;
-  background: rgba(148,163,184,.14); color: #94a0b8;
-}
-.donor-chip--1 .donor-rank { background: rgba(251,191,36,.2); color: #fcd34d; }
-.donor-chip--2 .donor-rank { background: rgba(203,213,225,.2); color: #e2e8f0; }
-.donor-chip--3 .donor-rank { background: rgba(251,146,60,.2); color: #fdba74; }
-.donor-nick { font-weight: 700; color: #e8ecf4; font-size: .88rem; }
-.donor-total { font-size: .78rem; font-weight: 800; color: var(--srv-pale, #a78bfa); }
-.donor-chip--1 { border-color: rgba(251,191,36,.3); background: rgba(251,191,36,.06); }
-
-/* ════════════════════════════════════
-   THANKS BOARD
-════════════════════════════════════ */
-.helpers-section { padding: 0 0 5rem; }
-.helpers-board {
-  margin: 2rem auto 0; max-width: 760px;
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem;
-}
-.helper-card {
-  display: flex; gap: 1rem; align-items: flex-start;
-  padding: 1.15rem 1.25rem; border-radius: 16px;
-  border: 1px solid rgba(251,191,36,.28);
-  background: linear-gradient(135deg, rgba(251,191,36,.07), rgba(255,255,255,.02));
-  transition: transform .15s, border-color .15s;
-}
-.helper-card:hover { transform: translateY(-2px); border-color: rgba(251,191,36,.45); }
-.helper-head {
-  position: relative; width: 3.5rem; height: 3.5rem; flex-shrink: 0;
-  border-radius: 12px; background: rgba(251,191,36,.12);
-  border: 1px solid rgba(251,191,36,.3);
-}
-.helper-head img { width: 100%; height: 100%; border-radius: 11px; image-rendering: pixelated; display: block; }
-.helper-badge {
-  position: absolute; right: -.45rem; bottom: -.45rem;
-  width: 1.6rem; height: 1.6rem; display: flex; align-items: center; justify-content: center;
-  border-radius: 999px; font-size: .9rem; background: #1a1625; border: 1px solid rgba(251,191,36,.35);
-}
-.helper-body { min-width: 0; }
-.helper-nick { display: inline-block; font-size: 1.05rem; font-weight: 800; color: #fcd34d; text-decoration: none; }
-.helper-nick:hover { text-decoration: underline; }
-.helper-what { margin: .15rem 0 0; font-size: .92rem; font-weight: 700; color: #e8ecf4; }
-.helper-detail { margin: .4rem 0 0; font-size: .85rem; line-height: 1.55; color: #94a0b8; }
-
-/* ════════════════════════════════════
-   FAQ
-════════════════════════════════════ */
-.faq-section { padding: 0 0 5rem; }
-.container-shell--narrow { max-width: 760px; }
-.faq-list { margin-top: 2.2rem; display: flex; flex-direction: column; gap: .6rem; }
-.faq-item {
-  border: 1px solid rgba(255,255,255,.07);
+.h-world__icon {
+  width: 3.3rem;
+  height: 3.3rem;
   border-radius: 14px;
-  background: rgba(255,255,255,.02);
   overflow: hidden;
-  transition: border-color .18s, background-color .18s;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #12141e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--acc-pale);
+  flex-shrink: 0;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
-.faq-item--open { border-color: var(--srv-line, rgba(167,139,250,.3)); background: rgba(255,255,255,.035); }
-.faq-q {
-  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 1.05rem 1.25rem; background: none; border: none; cursor: pointer;
-  font-size: .95rem; font-weight: 700; color: #e8ecf4; text-align: left;
+.h-world__icon img { width: 100%; height: 100%; object-fit: cover; }
+.h-world__id-txt { min-width: 0; flex: 1; }
+.h-world__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.faq-q:hover { color: #fff; }
-.faq-chev { width: 18px; height: 18px; color: #64748b; flex-shrink: 0; transition: transform .22s ease, color .18s; }
-.faq-item--open .faq-chev { transform: rotate(180deg); color: var(--srv-pale, #a78bfa); }
-.faq-a-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; }
-.faq-item--open .faq-a-wrap { grid-template-rows: 1fr; }
-.faq-a { overflow: hidden; margin: 0; padding: 0 1.25rem; font-size: .88rem; line-height: 1.6; color: #94a0b8; }
-.faq-item--open .faq-a { padding-bottom: 1.15rem; }
+.h-world__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.h-chip {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #dce0ec;
+}
 
-/* ════════════════════════════════════
-   PHONES — calm rendering
-   iOS Safari re-rasterizes big blur filters, backdrop blur and animated shadows on every scroll
-   frame, and a tall card sliding in (reveal transform) moves under the finger — together the
-   blocks look like they "float". On touch screens: fade-only reveal, static gradients instead of
-   blurred layers, no backdrop blur and no infinite shadow pulse.
-════════════════════════════════════ */
-@media (max-width: 768px), (hover: none) {
-  [data-reveal] { transform: none; transition: opacity .5s ease; }
-  [data-reveal].is-revealed { transform: none; }
+.h-world__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem 1.35rem;
+  flex: 1;
+}
+.h-world__desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--site-text-muted);
+}
+.h-world__telemetry { display: flex; flex-direction: column; gap: 0.45rem; }
+.h-world__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+.h-world__players {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--site-text-muted);
+}
+.h-world__players.is-live { color: #6ee7b7; }
+.h-world__players-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.h-world__addr { color: var(--site-text-dim); }
+.h-world__bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.h-world__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--acc), #34d399);
+  transition: width 0.5s ease;
+}
+.h-world__btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 0.78rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f0f2f8;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+}
+.h-world__btn:hover { background: rgba(255, 255, 255, 0.1); }
+.h-world__btn.is-active {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, var(--acc-soft), var(--acc) 55%, var(--acc-deep));
+  color: var(--acc-contrast);
+  box-shadow: 0 10px 26px -8px rgba(var(--acc-rgb), 0.65);
+}
 
-  .launcher-card, .cta-card, .bp-card { isolation: isolate; }
-  .launcher-card { padding: 1.6rem 1.25rem; gap: 1.6rem; border-radius: 22px; }
-  .launcher-card__glow, .bp-card__glow, .cta-card__glow { filter: none; }
-  .launcher-card__glow {
-    width: 100%; height: 70%; top: 0; left: 0; border-radius: 0;
-    background: radial-gradient(ellipse at 20% 0%, rgba(var(--srv-deep-rgb),.22), transparent 70%);
-  }
-  .bp-card__glow {
-    width: 100%; height: 70%; top: 0; left: 0; border-radius: 0;
-    background: radial-gradient(ellipse at 20% 0%, rgba(251,191,36,.08), transparent 70%);
-  }
-  .cta-card__glow {
-    width: 100%; height: 60%; top: 0; left: 0; transform: none; border-radius: 0;
-    background: radial-gradient(ellipse at 50% 0%, rgba(var(--srv-deep-rgb),.2), transparent 70%);
-  }
-  .cta-card__orb, .cta-card__beam { display: none; }
+/* ═══════════════════════ 3. GALLERY ═══════════════════════ */
+.h-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 175px;
+  gap: 0.85rem;
+}
+.h-gcell {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  overflow: hidden;
+  padding: 0;
+  background: #0d0e14;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.h-gcell--0 { grid-column: span 2; grid-row: span 2; }
+.h-gcell--3 { grid-column: span 2; }
+.h-gcell:hover {
+  border-color: rgba(var(--acc-rgb), 0.5);
+  transform: translateY(-2px);
+}
+.h-gstack { position: relative; width: 100%; height: 100%; }
+.h-glayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 0.85s ease, transform 0.85s ease;
+}
+.h-glayer.is-active { opacity: 1; transform: scale(1); }
+.h-glayer img { width: 100%; height: 100%; object-fit: cover; }
+.h-gzoom {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 11px;
+  background: rgba(6, 7, 10, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.h-gcell:hover .h-gzoom { opacity: 1; transform: scale(1); }
 
-  .launcher-download-box { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.05); padding: 1.35rem 1.1rem; }
-  .ldb-btn { animation: none; box-shadow: 0 0 32px rgba(var(--srv-deep-rgb),.45); }
+.h-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(4, 5, 8, 0.9);
+  backdrop-filter: blur(16px);
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+}
+.h-lightbox__img {
+  max-width: min(94vw, 1280px);
+  max-height: 88vh;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8);
+}
+.h-lightbox__close {
+  position: fixed;
+  top: 1.4rem;
+  right: 1.4rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 15, 22, 0.86);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.h-lb-enter-active, .h-lb-leave-active { transition: opacity 0.2s ease; }
+.h-lb-enter-from, .h-lb-leave-to { opacity: 0; }
+
+/* ═══════════════════════ 4. STEPS ═══════════════════════ */
+.h-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+.h-step {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 1.65rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.h-step:hover {
+  border-color: rgba(var(--acc-rgb), 0.4);
+  transform: translateY(-3px);
+}
+.h-step--accent {
+  border-color: rgba(var(--acc-rgb), 0.38);
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(var(--acc-rgb), 0.18), transparent 72%),
+    #0d0e15;
+}
+.h-step__wm {
+  position: absolute;
+  right: 1rem;
+  top: 0.4rem;
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.035);
+  pointer-events: none;
+}
+.h-step__badge {
+  display: inline-grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 10px;
+  background: rgba(var(--acc-rgb), 0.16);
+  border: 1px solid rgba(var(--acc-rgb), 0.34);
+  color: var(--acc-pale);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.h-step__title {
+  margin: 1.1rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+}
+.h-step__desc {
+  margin: 0.55rem 0 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--site-text-muted);
+  flex: 1;
+}
+.h-step__link {
+  width: fit-content;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--acc-pale);
+  transition: color 0.15s ease;
+}
+.h-step__link:hover { color: #fff; }
+.h-step__ip {
+  width: fit-content;
+  padding: 0.34rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--site-text-2);
+  cursor: pointer;
+}
+.h-step__ip:hover { border-color: rgba(var(--acc-rgb), 0.45); color: #fff; }
+
+/* ═══════════════════════ 5. STATS BAR ═══════════════════════ */
+.h-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background:
+    radial-gradient(ellipse 60% 100% at 50% 0%, rgba(var(--acc-rgb), 0.14), transparent 75%),
+    #0b0c12;
+  overflow: hidden;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+}
+.h-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.65rem 1rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+.h-stat:last-child { border-right: 0; }
+.h-stat__val {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.6vw, 2.05rem);
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.h-stat--live .h-stat__val { color: #6ee7b7; }
+.h-stat__lbl {
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--site-text-dim);
+}
+
+/* ═══════════════════════ 6. LAUNCHER ═══════════════════════ */
+.h-launcher {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+  gap: 2rem;
+  align-items: center;
+  padding: 2.5rem;
+  border-radius: 26px;
+  border: 1px solid rgba(var(--acc-rgb), 0.3);
+  background:
+    radial-gradient(ellipse 65% 80% at 15% 0%, rgba(var(--acc-rgb), 0.24), transparent 65%),
+    radial-gradient(ellipse 50% 70% at 95% 100%, rgba(var(--site-gold-rgb), 0.12), transparent 65%),
+    #0c0d14;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.55);
+}
+.h-launcher__title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff;
+}
+.h-launcher__desc {
+  margin: 0.85rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.68;
+  color: var(--site-text-2);
+}
+.h-launcher__list {
+  list-style: none;
+  margin: 1.35rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.h-launcher__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  color: #e4e7f2;
+}
+.h-launcher__check {
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 8px;
+  background: rgba(var(--acc-rgb), 0.2);
+  border: 1px solid rgba(var(--acc-rgb), 0.38);
+  color: var(--acc-pale);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.h-launcher__dock {
+  padding: 1.75rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 7, 10, 0.74);
+  backdrop-filter: blur(14px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+.h-launcher__ready {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--site-text-muted);
+}
+.h-launcher__btn { width: 100%; }
+.h-launcher__note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--site-text-muted);
+}
+.h-launcher__note a { color: var(--acc-pale); font-weight: 700; }
+.h-launcher__note a:hover { color: #fff; }
+
+/* ═══════════════════════ 7. TOP NATIONS ═══════════════════════ */
+.h-nations-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+.h-nation {
+  position: relative;
+  overflow: hidden;
+  padding: 1.45rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(ellipse 90% 60% at 15% 0%, color-mix(in srgb, var(--nc, #7c3aed) 18%, transparent), transparent 72%),
+    #0c0d13;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.h-nation::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--nc, var(--acc));
+}
+.h-nation:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--nc, #7c3aed) 48%, rgba(255, 255, 255, 0.12));
+}
+.h-nation--skel { min-height: 150px; justify-content: center; }
+
+.h-nation__top { display: flex; align-items: center; justify-content: space-between; }
+.h-rank {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.22rem 0.62rem;
+  border-radius: 9px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4e7f2;
+}
+.h-rank--1 { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #2b1800; }
+.h-rank--2 { background: linear-gradient(135deg, #f1f5f9, #94a3b8); color: #0f172a; }
+.h-rank--3 { background: linear-gradient(135deg, #fdba74, #c26d2d); color: #261204; }
+
+.h-nation__tag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nc, var(--acc-pale));
+}
+.h-nation__title {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #fff;
+  transition: color 0.15s ease;
+}
+.h-nation__title:hover { color: var(--nc, var(--acc-pale)); }
+.h-nation__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: var(--site-text-muted);
+}
+.h-dot { opacity: 0.4; }
+.h-nation__bar {
+  margin-top: 0.4rem;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.h-nation__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nc, var(--acc));
+}
+
+/* ═══════════════════════ 8. SERVER PULSE / PODIUM ═══════════════════════ */
+.h-pulse {
+  padding: 1.75rem;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+}
+.h-pulse__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.6rem;
+}
+.h-pulse__title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #fff;
+}
+.h-pulse__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+.h-ptab {
+  padding: 0.42rem 0.85rem;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--site-text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.h-ptab:hover { color: #fff; }
+.h-ptab.is-active {
+  background: rgba(var(--acc-rgb), 0.22);
+  color: #fff;
+}
+
+.h-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  max-width: 760px;
+  margin: 0 auto 1.5rem;
+}
+.h-pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.35rem 1rem 1rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  text-align: center;
+}
+.h-pod--1 {
+  padding-top: 1.75rem;
+  border-color: rgba(var(--site-gold-rgb), 0.45);
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.16), transparent 72%), rgba(255, 255, 255, 0.03);
+  box-shadow: 0 18px 46px rgba(245, 185, 66, 0.12);
+}
+.h-pod__crown { font-size: 1.45rem; line-height: 1; }
+.h-pod__ava {
+  width: 52px;
+  height: 52px;
+  margin-top: 0.65rem;
+  border-radius: 12px;
+  image-rendering: pixelated;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #141620;
+}
+.h-pod--1 .h-pod__ava {
+  width: 62px;
+  height: 62px;
+  border-color: rgba(var(--site-gold-rgb), 0.6);
+}
+.h-pod__nick {
+  margin-top: 0.7rem;
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: #fff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.h-pod__val {
+  margin-top: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--acc-pale);
+}
+.h-pod--1 .h-pod__val { color: #fde68a; }
+.h-pod__pedestal {
+  margin-top: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--site-text-dim);
+}
+
+.h-plist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.h-prow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.62rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.h-prow__rank {
+  width: 1.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--site-text-dim);
+  text-align: center;
+}
+.h-prow__ava {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  image-rendering: pixelated;
+  background: #141620;
+}
+.h-prow__nick { font-weight: 700; font-size: 0.9rem; color: #f0f2f8; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.h-prow__val { font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
+
+/* ═══════════════════════ 9. FEATURES ═══════════════════════ */
+.h-feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.h-feat {
+  padding: 1.55rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(12, 13, 19, 0.95));
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.h-feat:hover {
+  transform: translateY(-3px);
+  border-color: rgba(var(--acc-rgb), 0.38);
+}
+.h-feat__ic {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.h-ic--violet { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
+.h-ic--sky    { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+.h-ic--green  { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
+.h-ic--amber  { background: rgba(245, 185, 66, 0.14); color: #fde68a; }
+.h-ic--rose   { background: rgba(244, 63, 94, 0.14);  color: #fda4af; }
+.h-ic--indigo { background: rgba(99, 102, 241, 0.14); color: #a5b4fc; }
+
+.h-feat__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+}
+.h-feat__desc {
+  margin: 0.55rem 0 0;
+  font-size: 0.89rem;
+  line-height: 1.62;
+  color: var(--site-text-muted);
+}
+
+/* ═══════════════════════ 10. GAMEPLAY ═══════════════════════ */
+.h-gp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.h-gp {
+  position: relative;
+  overflow: hidden;
+  padding: 1.6rem 1.4rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.h-gp:hover { transform: translateY(-4px); }
+.h-gp--red    { --gpc: 248, 113, 113; }
+.h-gp--amber  { --gpc: 245, 185, 66; }
+.h-gp--cyan   { --gpc: 56, 189, 248; }
+.h-gp--violet { --gpc: 167, 139, 250; }
+.h-gp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 20% 0%, rgba(var(--gpc), 0.18), transparent 68%);
+  pointer-events: none;
+}
+.h-gp:hover { border-color: rgba(var(--gpc), 0.45); }
+.h-gp__ic {
+  position: relative;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 14px;
+  background: rgba(var(--gpc), 0.15);
+  border: 1px solid rgba(var(--gpc), 0.32);
+  color: rgb(var(--gpc));
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.1rem;
+}
+.h-gp__title {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+}
+.h-gp__desc {
+  position: relative;
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.62;
+  color: var(--site-text-muted);
+}
+
+/* ═══════════════════════ 11. BATTLE PASS ═══════════════════════ */
+.h-bp {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2.4rem 2.6rem;
+  border-radius: 26px;
+  border: 1px solid rgba(var(--site-gold-rgb), 0.34);
+  background:
+    radial-gradient(ellipse 65% 85% at 90% 50%, rgba(var(--site-gold-rgb), 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 75% at 10% 0%, rgba(var(--acc-rgb), 0.16), transparent 65%),
+    #0d0d13;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.52);
+}
+.h-bp__body { max-width: 38rem; position: relative; z-index: 1; }
+.h-bp__title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
+  font-weight: 800;
+  color: #fff;
+}
+.h-bp__desc {
+  margin: 0.75rem 0 1.4rem;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--site-text-2);
+}
+.h-bp__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.45rem;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fde68a, #f5b942 55%, #d98f1a);
+  color: #201400;
+  font-weight: 800;
+  font-size: 0.92rem;
+  box-shadow: 0 12px 30px -6px rgba(245, 185, 66, 0.55);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.h-bp__btn:hover { filter: brightness(1.06); transform: translateY(-2px); }
+
+.h-bp__emblem {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+.h-bp__ring {
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 26px;
+  border: 1px solid rgba(var(--site-gold-rgb), 0.45);
+  background: radial-gradient(circle, rgba(var(--site-gold-rgb), 0.25), rgba(14, 13, 18, 0.9));
+  display: grid;
+  place-items: center;
+  font-size: 2.7rem;
+  color: #fde68a;
+  box-shadow: 0 0 50px rgba(var(--site-gold-rgb), 0.25);
+}
+
+/* ═══════════════════════ 12. SHOP SHOWCASE ═══════════════════════ */
+.h-shop-perks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-bottom: 1.75rem;
+}
+.h-perk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--site-text-2);
+}
+
+.h-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.h-shop-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.h-shop-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(var(--site-gold-rgb), 0.45);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+}
+.h-shop-card__media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: radial-gradient(circle at 50% 45%, rgba(var(--acc-rgb), 0.16), #08090e 75%);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow: hidden;
+}
+.h-shop-card__media img { max-height: 100%; max-width: 100%; object-fit: contain; transition: transform 0.3s ease; }
+.h-shop-card:hover .h-shop-card__media img { transform: scale(1.06); }
+.h-shop-card__ph { font-size: 2.4rem; color: rgba(var(--site-gold-rgb), 0.5); }
+.h-shop-card__disc {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 8px;
+  background: #f5b942;
+  color: #1c1200;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.h-shop-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.1rem 1.15rem 1.2rem;
+  flex: 1;
+}
+.h-shop-card__name { margin: 0; font-weight: 800; font-size: 0.98rem; color: #fff; }
+.h-shop-card__desc { margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--site-text-muted); flex: 1; }
+.h-shop-card__foot {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.h-shop-card__price { display: flex; align-items: baseline; gap: 0.45rem; font-family: var(--font-mono); }
+.h-shop-card__cur { font-size: 1rem; font-weight: 800; color: #fde68a; }
+.h-shop-card__old { font-size: 0.76rem; color: var(--site-text-dim); text-decoration: line-through; }
+.h-shop-card__buy { font-size: 0.8rem; font-weight: 700; color: var(--acc-pale); }
+
+/* ═══════════════════════ 13. TOP DONORS ═══════════════════════ */
+.h-donors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.h-donor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.52rem 0.9rem 0.52rem 0.55rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+}
+.h-donor--1 { border-color: rgba(245, 185, 66, 0.48); background: rgba(245, 185, 66, 0.08); }
+.h-donor--2 { border-color: rgba(203, 213, 225, 0.35); }
+.h-donor--3 { border-color: rgba(234, 155, 92, 0.38); }
+.h-donor__rank {
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--site-text-2);
+}
+.h-donor--1 .h-donor__rank { background: #f5b942; color: #1c1200; }
+.h-donor__ava { width: 24px; height: 24px; border-radius: 6px; image-rendering: pixelated; }
+.h-donor__nick { font-weight: 700; font-size: 0.88rem; color: #fff; }
+.h-donor__sum { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: #fde68a; }
+
+/* ═══════════════════════ 14. THANKS BOARD ═══════════════════════ */
+.h-helpers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.15rem;
+}
+.h-helper {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  max-width: 34rem;
+  width: 100%;
+  padding: 1.35rem 1.5rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0c0d13;
+}
+.h-helper__head {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141620;
+  display: block;
+}
+.h-helper__head img { width: 100%; height: 100%; border-radius: 13px; image-rendering: pixelated; }
+.h-helper__badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  background: #0c0d13;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+}
+.h-helper__nick { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; }
+.h-helper__nick:hover { color: var(--acc-pale); }
+.h-helper__what { margin: 0.25rem 0 0; font-size: 0.86rem; font-weight: 700; color: var(--acc-pale); }
+.h-helper__detail { margin: 0.35rem 0 0; font-size: 0.85rem; line-height: 1.55; color: var(--site-text-muted); }
+
+/* ═══════════════════════ 15. FAQ ═══════════════════════ */
+.h-faq { display: flex; flex-direction: column; gap: 0.65rem; }
+.h-faq__item {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c0d13;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.h-faq__item.is-open {
+  border-color: rgba(var(--acc-rgb), 0.38);
+  background: rgba(var(--acc-rgb), 0.06);
+}
+.h-faq__q {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.3rem;
+  border: 0;
+  background: transparent;
+  color: #f3f4f8;
+  font-weight: 700;
+  font-size: 0.96rem;
+  text-align: left;
+  cursor: pointer;
+}
+.h-faq__chev {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--site-text-muted);
+  transition: transform 0.22s ease, color 0.22s ease;
+}
+.h-faq__item.is-open .h-faq__chev {
+  transform: rotate(180deg);
+  color: var(--acc-pale);
+}
+.h-faq__a-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s ease;
+}
+.h-faq__item.is-open .h-faq__a-wrap { grid-template-rows: 1fr; }
+.h-faq__a {
+  overflow: hidden;
+  margin: 0;
+  padding: 0 1.3rem;
+  font-size: 0.9rem;
+  line-height: 1.68;
+  color: var(--site-text-2);
+  transition: padding-bottom 0.26s ease;
+}
+.h-faq__item.is-open .h-faq__a { padding-bottom: 1.2rem; }
+
+/* ═══════════════════════ 16. FINAL CTA ═══════════════════════ */
+.h-cta {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding: 3.6rem 2rem;
+  border-radius: 28px;
+  border: 1px solid rgba(var(--acc-rgb), 0.32);
+  background:
+    radial-gradient(ellipse 75% 85% at 50% 0%, rgba(var(--acc-rgb), 0.28), transparent 68%),
+    radial-gradient(ellipse 50% 60% at 85% 100%, rgba(var(--site-gold-rgb), 0.14), transparent 65%),
+    #0b0c13;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.58);
+}
+.h-cta__title {
+  margin: 0.4rem auto 0;
+  max-width: 38rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.4vw, 2.55rem);
+  font-weight: 900;
+  line-height: 1.12;
+  color: #fff;
+}
+.h-cta__desc {
+  margin: 0.9rem auto 0;
+  max-width: 34rem;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--site-text-2);
+}
+.h-cta__actions {
+  margin-top: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.h-cta__links {
+  margin-top: 1.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 0.7rem;
+  font-size: 0.84rem;
+  color: var(--site-text-muted);
+}
+.h-cta__links a:hover { color: #fff; }
+
+/* ═══════════════════════ RESPONSIVE ═══════════════════════ */
+@media (max-width: 1024px) {
+  .h-gp-grid,
+  .h-shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h-launcher { grid-template-columns: 1fr; padding: 1.85rem; }
+  .h-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 165px; }
+  .h-gcell--0 { grid-column: span 2; grid-row: span 2; }
+  .h-gcell--3 { grid-column: span 1; }
+}
+
+@media (max-width: 820px) {
+  .h-steps,
+  .h-nations-grid,
+  .h-feat-grid { grid-template-columns: 1fr; }
+  .h-bp { flex-direction: column; text-align: center; padding: 1.9rem 1.4rem; }
+  .h-podium { grid-template-columns: 1fr; }
+  .h-pod--1 { order: -1; }
+}
+
+@media (max-width: 600px) {
+  .h-sec { padding: 3.1rem 0; }
+  .h-hero { padding: 6.4rem 0 3.5rem; min-height: auto; }
+  .h-gp-grid,
+  .h-shop-grid { grid-template-columns: 1fr; }
+  .h-gallery { grid-template-columns: 1fr; grid-auto-rows: 190px; }
+  .h-gcell--0 { grid-column: span 1; grid-row: span 1; }
+  .h-stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h-stat { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .h-cta { padding: 2.4rem 1.3rem; }
+  .h-pulse { padding: 1.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h-in, [data-reveal] { animation: none !important; opacity: 1 !important; transform: none !important; transition: none !important; }
+  .h-live-dot, .h-hero__scroll { animation: none !important; }
 }
 </style>
