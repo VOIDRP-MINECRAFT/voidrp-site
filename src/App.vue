@@ -8,6 +8,8 @@ import CookieConsent from './components/CookieConsent.vue'
 import ConsentGate from './components/ConsentGate.vue'
 import GlobalToastStack from './components/GlobalToastStack.vue'
 import PublicCommandPalette from './components/PublicCommandPalette.vue'
+import VoidIntroLoader from './components/VoidIntroLoader.vue'
+import VoidSideDock from './components/VoidSideDock.vue'
 import ReauthDialog from './components/security/ReauthDialog.vue'
 import SiteNavbar from './components/SiteNavbar.vue'
 import { useAuthStore } from './stores/authStore'
@@ -98,6 +100,8 @@ onUnmounted(() => {
     </main>
 
     <AppFooter v-if="!hidePublicShell" />
+    <VoidSideDock v-if="!hidePublicShell" />
+    <VoidIntroLoader v-if="!hidePublicShell" />
     <PublicCommandPalette v-if="!hidePublicShell" />
     <GlobalToastStack />
     <ReauthDialog />

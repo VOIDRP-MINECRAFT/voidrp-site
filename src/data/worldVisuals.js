@@ -6,24 +6,28 @@ const WORLD_PRESETS = {
   voidrp: {
     accent: '#8b5cf6',
     banner: '/worlds/evolution.webp',
+    hero: '/worlds/hero-evolution.webp',
     tagRu: 'Техно-магия · RPG',
     tagEn: 'Techno-Magic · RPG',
   },
   vexvol: {
     accent: '#14b8a6',
     banner: '/worlds/vexvol.webp',
+    hero: '/worlds/hero-vexvol.webp',
     tagRu: 'Выживание · Мир',
     tagEn: 'Survival · Realm',
   },
   royale: {
     accent: '#ff6b3d',
     banner: '/worlds/royale.webp',
+    hero: '/worlds/hero-royale.webp',
     tagRu: 'Королевская битва',
     tagEn: 'Battle Royale',
   },
   build: {
     accent: '#f5b942',
     banner: '/worlds/build.webp',
+    hero: '/worlds/hero-build.webp',
     icon: '/worlds/build-icon.webp',
     tagRu: 'Архитектурная арена',
     tagEn: 'Build Tournament',
@@ -59,6 +63,11 @@ export function worldIconUrl(server) {
   if (server?.icon_url) return server.icon_url
   const preset = matchPreset(server)
   return preset?.icon || null
+}
+
+export function worldHeroUrl(server) {
+  const preset = matchPreset(server)
+  return preset?.hero || WORLD_PRESETS.voidrp.hero
 }
 
 export function worldTag(server, locale = 'ru') {

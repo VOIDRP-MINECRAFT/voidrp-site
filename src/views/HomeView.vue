@@ -14,7 +14,7 @@ import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
-import { worldBannerUrl, worldIconUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
 
@@ -616,10 +616,27 @@ onUnmounted(() => {
           />
         </TransitionGroup>
         <div class="h-hero__grade" />
+        <div class="h-hero__rays" />
         <div class="h-hero__vignette" />
         <div class="h-hero__grid" />
         <canvas ref="fxCanvas" class="h-hero__canvas" />
       </div>
+
+      <!-- Floating Season / Event Portal Badge (Genshin-style corner bobbing emblem) -->
+      <RouterLink
+        v-if="feat('battlepass')"
+        to="/battlepass"
+        class="h-hero__portal"
+        :title="isEn ? 'Season Battle Pass' : 'Сезонный Battle Pass'"
+      >
+        <span class="h-hero__portal-ring" aria-hidden="true" />
+        <span class="h-hero__portal-core">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
+        </span>
+        <span class="h-hero__portal-lbl">{{ isEn ? 'Season Pass' : 'Боевой пропуск' }}</span>
+      </RouterLink>
 
       <div class="container-shell h-hero__inner">
         <div class="h-hero__content">
@@ -746,94 +763,120 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <!-- Cascading 3-chevron scroll indicator -->
       <a href="#worlds" class="h-hero__scroll" aria-label="Scroll down">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="20" height="20"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        <span class="h-chev h-chev--1" />
+        <span class="h-chev h-chev--2" />
+        <span class="h-chev h-chev--3" />
       </a>
     </section>
 
-    <!-- ═══════════════════════ 2. WORLDS (SERVERS) ═══════════════════════ -->
-    <section id="worlds" class="h-sec">
+    <!-- ═══════════════════════ 2. WORLDS (FULL-WIDTH CINEMA STRIPS) ═══════════════════════ -->
+    <section id="worlds" class="h-sec h-sec--worlds">
       <div class="container-shell">
         <header class="h-head" data-reveal>
           <span class="section-kicker">{{ t('homeWorlds.kicker') }}</span>
-          <h2 class="h-h2">{{ t('homeWorlds.title') }}</h2>
+          <h2 class="h-h2 h-h2--ornate">{{ t('homeWorlds.title') }}</h2>
           <p class="h-sub">{{ t('homeWorlds.sub') }}</p>
         </header>
+      </div>
 
-        <div v-if="serverState.loading && !servers.length" class="h-worlds-grid">
-          <div v-for="i in 2" :key="i" class="h-world h-world--skel">
-            <div class="skeleton h-world__skel-top" />
-            <div class="h-world__body">
-              <div class="skeleton h-skel-line" />
-              <div class="skeleton h-skel-line h-skel-line--short" />
-            </div>
+      <div v-if="serverState.loading && !servers.length" class="container-shell">
+        <div class="skeleton h-strip-skel" />
+      </div>
+
+      <div v-else-if="servers.length" class="h-strips" :class="{ 'is-single': servers.length === 1 }">
+        <article
+          v-for="s in servers"
+          :key="s.slug"
+          class="h-strip"
+          :class="{ 'is-active': activeServer?.slug === s.slug }"
+          :style="{ '--w-acc': resolveServerAccent(s) }"
+          @click="chooseWorld(s)"
+        >
+          <div class="h-strip__media" aria-hidden="true">
+            <div
+              class="h-strip__bg"
+              :style="{ backgroundImage: `url(${worldBannerUrl(s)})` }"
+            />
+            <div class="h-strip__veil" />
+            <div class="h-strip__tint" />
           </div>
-        </div>
 
-        <div v-else-if="servers.length" class="h-worlds-grid">
-          <article
-            v-for="s in servers"
-            :key="s.slug"
-            class="h-world void-glare"
-            :class="{ 'is-active': activeServer?.slug === s.slug }"
-            :style="{ '--w-acc': resolveServerAccent(s) }"
-          >
-            <div class="h-world__crest" aria-hidden="true" />
-            <div class="h-world__cover">
-              <div
-                class="h-world__img"
-                :style="{ backgroundImage: `url(${worldBannerUrl(s)})` }"
-              />
-              <div class="h-world__veil" />
-              <span class="h-status" :class="statusMeta(s).cls">
-                <span class="h-status__dot" />{{ statusMeta(s).label }}
-              </span>
-              <div class="h-world__id">
-                <div class="h-world__icon">
-                  <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
-                  <span v-else>{{ s.name.charAt(0) }}</span>
-                </div>
-                <div class="h-world__id-txt">
-                  <h3 class="h-world__name">{{ s.name }}</h3>
-                  <div class="h-world__chips">
-                    <span class="h-chip h-chip--acc">{{ worldTag(s, locale) }}</span>
-                    <span class="h-chip">MC {{ s.mc_version }}</span>
-                    <span class="h-chip">{{ s.loader }}</span>
-                  </div>
-                </div>
+          <div class="h-strip__frame" aria-hidden="true" />
+
+          <!-- Pop-out Voxel Guardian Hero (slides in cleanly from the right on hover) -->
+          <div class="h-strip__hero-wrap" aria-hidden="true">
+            <img
+              :src="worldHeroUrl(s)"
+              alt=""
+              class="h-strip__hero"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+
+          <div class="container-shell h-strip__inner">
+            <div class="h-strip__left">
+              <div class="h-strip__icon">
+                <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
+                <span v-else>{{ s.name.charAt(0) }}</span>
+              </div>
+              <div class="h-strip__tags">
+                <span class="h-status h-status--inline" :class="statusMeta(s).cls">
+                  <span class="h-status__dot" />
+                  <template v-if="s.status?.online && s.status.players_online > 0">
+                    {{ s.status.players_online }}/{{ s.status.players_max }}
+                  </template>
+                  <template v-else>{{ statusMeta(s).label }}</template>
+                </span>
+                <span class="h-chip h-chip--acc">{{ worldTag(s, locale) }}</span>
+                <span class="h-chip">MC {{ s.mc_version }}</span>
               </div>
             </div>
 
-            <div class="h-world__body">
-              <p class="h-world__desc">{{ s.description || worldTag(s, locale) }}</p>
-              <div class="h-world__telemetry">
-                <div class="h-world__meta-row">
-                  <span class="h-world__players" :class="{ 'is-live': s.status?.online }">
-                    <span class="h-world__players-dot" />
-                    <template v-if="s.status?.online && s.status.players_online > 0">{{ s.status.players_online }} / {{ s.status.players_max }} {{ t('servers.players') }}</template>
-                    <template v-else-if="s.status?.online">{{ t('servers.online') }}</template>
-                    <template v-else>{{ statusMeta(s).label }}</template>
-                  </span>
-                  <button type="button" class="h-world__addr" @click="copyWorldIp(s)">
-                    {{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}
-                  </button>
-                </div>
-                <div class="h-world__bar">
-                  <div class="h-world__bar-fill" :style="{ width: fillPct(s) + '%' }" />
-                </div>
-              </div>
+            <div class="h-strip__center">
+              <span class="h-strip__diamond" aria-hidden="true" />
+              <h3 class="h-strip__name">{{ s.name }}</h3>
+              <span class="h-strip__underline" aria-hidden="true" />
+              <p class="h-strip__desc">{{ s.description || worldTag(s, locale) }}</p>
+            </div>
+
+            <div class="h-strip__actions" @click.stop>
+              <button type="button" class="h-strip__ip" @click="copyWorldIp(s)">
+                {{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}
+              </button>
               <button
                 type="button"
-                class="h-world__btn"
+                class="h-strip__btn"
                 :class="{ 'is-active': activeServer?.slug === s.slug }"
                 @click="chooseWorld(s)"
               >
                 {{ activeServer?.slug === s.slug ? t('homeWorlds.current') : t('homeWorlds.choose') }}
               </button>
             </div>
-          </article>
-        </div>
+          </div>
+        </article>
 
+        <!-- Atmospheric "Coming Soon" strip when upcoming worlds are not public yet -->
+        <div v-if="servers.length < 4" class="h-strip h-strip--soon" aria-label="Upcoming worlds">
+          <div class="h-strip__media" aria-hidden="true">
+            <div class="h-strip__bg h-strip__bg--soon" />
+            <div class="h-strip__veil h-strip__veil--soon" />
+          </div>
+          <div class="container-shell h-strip__inner h-strip__inner--soon">
+            <div class="h-strip__center">
+              <span class="h-strip__diamond h-strip__diamond--soon" aria-hidden="true" />
+              <p class="h-strip__soon-title">{{ isEn ? 'Coming Soon…' : 'Скоро…' }}</p>
+              <p class="h-strip__soon-sub">
+                {{ isEn ? 'New VoidRP realms in development — VexVol, Void Royale & Build Arena' : 'Новые миры VoidRP в разработке — VexVol, Void Royale и Турнир Строителей' }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container-shell">
         <div class="h-sec-foot" data-reveal>
           <!-- homeWorlds.details already ends with → -->
           <RouterLink to="/servers" class="h-link-arrow">
@@ -1613,6 +1656,29 @@ onUnmounted(() => {
   line-height: 1.15;
   color: #f8f9fc;
 }
+.h-h2--ornate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+}
+.h-h2--ornate::before,
+.h-h2--ornate::after {
+  content: '';
+  display: none;
+  width: clamp(3rem, 7vw, 6.5rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--acc-rgb), 0.7));
+}
+.h-h2--ornate::after {
+  background: linear-gradient(270deg, transparent, rgba(var(--acc-rgb), 0.7));
+}
+@media (min-width: 720px) {
+  .h-h2--ornate::before,
+  .h-h2--ornate::after {
+    display: inline-block;
+  }
+}
 .h-sub {
   margin: 0.72rem auto 0;
   max-width: 38rem;
@@ -1717,13 +1783,18 @@ onUnmounted(() => {
 
 .h-hero__banner {
   position: absolute;
-  inset: -24px;
+  inset: -28px;
   background-color: #08090f;
   background-size: cover;
   background-position: center;
-  transform: translate3d(calc(var(--px) * -12px), calc(var(--py) * -9px), 0) scale(1.03);
+  transform: translate3d(calc(var(--px) * -12px), calc(var(--py) * -9px), 0) scale(1.04);
   filter: saturate(1.1) contrast(1.05);
   will-change: transform;
+  animation: h-kenburns 26s ease-in-out infinite alternate;
+}
+@keyframes h-kenburns {
+  0% { background-position: 50% 48%; filter: saturate(1.08) contrast(1.04) brightness(0.98); }
+  100% { background-position: 50% 53%; filter: saturate(1.16) contrast(1.07) brightness(1.04); }
 }
 .h-banner-enter-active, .h-banner-leave-active { transition: opacity 0.9s ease; }
 .h-banner-enter-from, .h-banner-leave-to { opacity: 0; }
@@ -1734,6 +1805,83 @@ onUnmounted(() => {
     radial-gradient(ellipse 75% 55% at 50% 24%, rgba(var(--acc-rgb), 0.24), transparent 68%),
     radial-gradient(ellipse 50% 45% at 85% 80%, rgba(var(--site-gold-rgb), 0.1), transparent 65%);
   mix-blend-mode: screen;
+}
+
+.h-hero__rays {
+  position: absolute;
+  inset: -10% -15%;
+  background:
+    linear-gradient(122deg, transparent 20%, rgba(var(--acc-pale-rgb), 0.08) 32%, transparent 45%),
+    linear-gradient(118deg, transparent 54%, rgba(255, 224, 155, 0.06) 63%, transparent 74%);
+  mix-blend-mode: screen;
+  opacity: 0.75;
+  animation: h-rays-drift 14s ease-in-out infinite alternate;
+}
+@keyframes h-rays-drift {
+  0% { transform: translate3d(-2%, -1%, 0) rotate(-1deg); opacity: 0.55; }
+  100% { transform: translate3d(2.5%, 1.5%, 0) rotate(1.2deg); opacity: 0.92; }
+}
+
+/* Floating corner portal emblem (Battle Pass / Season) */
+.h-hero__portal {
+  display: none;
+}
+@media (min-width: 1180px) {
+  .h-hero__portal {
+    position: absolute;
+    top: 6.2rem;
+    right: max(1.6rem, calc((100vw - 1560px) / 2 + 1rem));
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.55rem 0.65rem 0.45rem;
+    border-radius: 16px;
+    border: 1px solid rgba(var(--site-gold-rgb), 0.36);
+    background: rgba(10, 11, 18, 0.78);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(var(--site-gold-rgb), 0.16);
+    animation: h-portal-bob 4.4s ease-in-out infinite;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .h-hero__portal:hover {
+    border-color: rgba(var(--site-gold-rgb), 0.75);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 32px rgba(var(--site-gold-rgb), 0.32);
+  }
+}
+@keyframes h-portal-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.h-hero__portal-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.3), transparent 55%, rgba(var(--acc-rgb), 0.35));
+  opacity: 0.45;
+  pointer-events: none;
+}
+.h-hero__portal-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 12px;
+  background: radial-gradient(circle at 30% 25%, rgba(253, 224, 71, 0.32), rgba(245, 185, 66, 0.12));
+  border: 1px solid rgba(253, 224, 71, 0.38);
+  color: #fde68a;
+}
+.h-hero__portal-lbl {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f3e4b4;
+  white-space: nowrap;
 }
 
 .h-hero__vignette {
@@ -1952,62 +2100,386 @@ onUnmounted(() => {
 .is-offline { color: #f87171; }
 .is-maint { color: #fde047; }
 
+/* Cascading 3-chevron scroll indicator */
 .h-hero__scroll {
-  position: absolute; bottom: 1.3rem; left: 50%; transform: translateX(-50%); z-index: 2;
-  color: rgba(255, 255, 255, 0.45); animation: h-bounce 2.4s ease-in-out infinite;
+  position: absolute;
+  bottom: 1.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.4rem 0.9rem;
 }
-@keyframes h-bounce {
-  0%, 100% { transform: translate(-50%, 0); opacity: 0.4; }
-  50% { transform: translate(-50%, 6px); opacity: 0.9; }
+.h-chev {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-right: 1.8px solid rgba(255, 255, 255, 0.78);
+  border-bottom: 1.8px solid rgba(255, 255, 255, 0.78);
+  transform: rotate(45deg);
+  opacity: 0.18;
+  animation: h-chev-wave 1.5s ease-in-out infinite;
+}
+.h-chev--1 { animation-delay: 0s; }
+.h-chev--2 { animation-delay: 0.22s; }
+.h-chev--3 { animation-delay: 0.44s; }
+@keyframes h-chev-wave {
+  0%, 100% { opacity: 0.16; transform: rotate(45deg) translate(0, 0); }
+  45% { opacity: 0.95; border-color: var(--acc-pale); transform: rotate(45deg) translate(2px, 2px); }
 }
 
-/* ═══════════════════════ 2. WORLDS ═══════════════════════ */
-.h-worlds-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 1.35rem;
+/* ═══════════════════════ 2. WORLDS (GENSHIN-INSPIRED CINEMA STRIPS) ═══════════════════════ */
+.h-sec--worlds {
+  padding-bottom: 3.5rem;
 }
 
-.h-world {
+.h-strip-skel {
+  height: 220px;
+  border-radius: 20px;
+}
+
+.h-strips {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.h-strip {
   position: relative;
-  display: flex; flex-direction: column;
-  border-radius: 22px; overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  background: #0b0c12;
-  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52);
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  width: 100%;
+  min-height: 245px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  overflow: visible;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: #07080d;
+  transition: z-index 0s;
 }
-.h-world__crest {
-  position: absolute; top: 0; left: 10%; right: 10%; height: 2px; z-index: 3;
-  background: linear-gradient(90deg, transparent, var(--w-acc, var(--acc)), transparent);
-  opacity: 0.75;
-}
-.h-world:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 50%, rgba(255, 255, 255, 0.14));
-}
-.h-world.is-active {
-  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 70%, #fff 10%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--w-acc, var(--acc)) 35%, transparent), 0 26px 66px rgba(0, 0, 0, 0.6);
-}
-.h-world__skel-top { height: 185px; }
-.h-skel-line { height: 16px; border-radius: 8px; }
-.h-skel-line--short { width: 55%; }
+.h-strip:last-child { border-bottom: 0; }
+.h-strip:hover { z-index: 6; }
 
-.h-world__cover {
-  position: relative; min-height: 190px; padding: 1.2rem 1.3rem;
-  display: flex; align-items: flex-end; overflow: hidden;
+.h-strip__media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-.h-world__img {
-  position: absolute; inset: 0;
-  background: linear-gradient(135deg, rgba(var(--acc-rgb), 0.35), #0e1018 70%);
-  background-size: cover; background-position: center;
-  transition: transform 0.55s ease;
+
+.h-strip__bg {
+  position: absolute;
+  inset: -4px;
+  background-size: cover;
+  background-position: center;
+  filter: saturate(0.75) brightness(0.62);
+  transform: scale(1);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
 }
-.h-world:hover .h-world__img { transform: scale(1.06); }
-.h-world__veil {
-  position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(6, 7, 10, 0.14) 0%, rgba(11, 12, 18, 0.62) 56%, #0b0c12 100%);
+.h-strip:hover .h-strip__bg,
+.h-strips.is-single .h-strip.is-active .h-strip__bg {
+  filter: saturate(1.12) brightness(0.92);
+}
+.h-strip:hover .h-strip__bg {
+  transform: scale(1.06);
+  filter: saturate(1.18) brightness(1.02);
+}
+
+.h-strip__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(6, 7, 12, 0.86) 0%, rgba(6, 7, 12, 0.56) 45%, rgba(6, 7, 12, 0.42) 72%, rgba(6, 7, 12, 0.78) 100%);
+  transition: opacity 0.4s ease;
+}
+.h-strip:hover .h-strip__veil {
+  opacity: 0.78;
+}
+
+.h-strip__tint {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 100% at 72% 50%, color-mix(in srgb, var(--w-acc, var(--acc)) 34%, transparent), transparent 72%);
+  opacity: 0.35;
+  transition: opacity 0.45s ease;
+}
+.h-strip:hover .h-strip__tint {
+  opacity: 0.95;
+}
+
+/* Signature Genshin-style illuminated inner border frame on hover */
+.h-strip__frame {
+  position: absolute;
+  inset: 10px 14px;
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--w-acc, var(--acc)) 78%, #ffffff 35%);
+  box-shadow: inset 0 0 28px color-mix(in srgb, var(--w-acc, var(--acc)) 22%, transparent);
+  opacity: 0;
+  transform: scale(0.992);
+  pointer-events: none;
+  z-index: 3;
+  transition: opacity 0.34s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.h-strip:hover .h-strip__frame {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Pop-out Voxel Guardian Hero (slides in from right & pops slightly above top edge!) */
+.h-strip__hero-wrap {
+  position: absolute;
+  right: max(3%, calc((100vw - 1480px) / 2 + 1rem));
+  bottom: 0;
+  height: 295px;
+  width: 270px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  overflow: visible;
+}
+
+.h-strip__hero {
+  max-height: 295px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 24px color-mix(in srgb, var(--w-acc, var(--acc)) 38%, transparent));
+  opacity: 0;
+  transform: translate3d(38px, 10px, 0) scale(0.95);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease;
+}
+
+/* When only 1 world is public, hero gently peeks at rest and surges forward vividly on hover */
+.h-strips.is-single .h-strip__hero {
+  opacity: 0.78;
+  transform: translate3d(14px, 4px, 0) scale(0.98);
+}
+
+.h-strip:hover .h-strip__hero {
+  opacity: 1;
+  transform: translate3d(0, -6px, 0) scale(1.03);
+  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 34px color-mix(in srgb, var(--w-acc, var(--acc)) 58%, transparent));
+}
+
+.h-strip__inner {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 270px) minmax(0, 1fr) minmax(0, 230px);
+  align-items: center;
+  gap: 1.5rem;
+  padding-top: 1.85rem;
+  padding-bottom: 1.85rem;
+  padding-right: clamp(1rem, 16vw, 17rem);
+}
+
+.h-strip__left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.h-strip__icon {
+  width: 3.35rem;
+  height: 3.35rem;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--w-acc, var(--acc)) 45%, rgba(255, 255, 255, 0.16));
+  background: rgba(12, 13, 20, 0.85);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--w-acc, var(--acc-pale));
+  flex-shrink: 0;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+.h-strip__icon img { width: 100%; height: 100%; object-fit: cover; }
+
+.h-strip__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.h-status--inline {
+  position: static;
+  padding: 0.2rem 0.58rem;
+}
+
+.h-strip__center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+/* Subtle architectural diamond crest behind the world title */
+.h-strip__diamond {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5.4rem;
+  height: 5.4rem;
+  border: 1px solid color-mix(in srgb, var(--w-acc, var(--acc)) 45%, rgba(255, 255, 255, 0.2));
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.92);
+  opacity: 0.32;
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+}
+.h-strip:hover .h-strip__diamond {
+  opacity: 0.72;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.06);
+}
+
+.h-strip__name {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
+}
+
+.h-strip__underline {
+  position: relative;
+  display: block;
+  width: 9rem;
+  height: 2px;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--w-acc, var(--acc)), #fde68a, var(--w-acc, var(--acc)), transparent);
+  transform: scaleX(0.32);
+  opacity: 0.55;
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+}
+.h-strip:hover .h-strip__underline {
+  transform: scaleX(1.2);
+  opacity: 1;
+}
+
+.h-strip__desc {
+  position: relative;
+  margin: 0.5rem 0 0;
+  max-width: 30rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(232, 236, 248, 0.78);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.h-strip__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.h-strip__ip {
+  padding: 0.28rem 0.68rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 9, 15, 0.72);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #dce0ec;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.h-strip__ip:hover {
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 65%, transparent);
+  color: #fff;
+}
+
+.h-strip__btn {
+  padding: 0.48rem 1.05rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 13, 22, 0.78);
+  backdrop-filter: blur(8px);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f3f4f8;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+.h-strip__btn:hover,
+.h-strip__btn.is-active {
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 72%, #fff 12%);
+  background: color-mix(in srgb, var(--w-acc, var(--acc)) 28%, rgba(10, 11, 18, 0.9));
+  color: #fff;
+}
+
+/* Coming Soon atmospheric strip */
+.h-strip--soon {
+  min-height: 150px;
+  cursor: default;
+}
+.h-strip__bg--soon {
+  background:
+    radial-gradient(ellipse 65% 80% at 50% 50%, rgba(var(--acc-rgb), 0.12), transparent 70%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 18px, transparent 18px 36px),
+    #06070c;
+  filter: none !important;
+  transform: none !important;
+}
+.h-strip__veil--soon {
+  background: linear-gradient(90deg, rgba(5, 6, 9, 0.85), rgba(5, 6, 9, 0.25), rgba(5, 6, 9, 0.85));
+}
+.h-strip__inner--soon {
+  grid-template-columns: 1fr;
+  padding-right: 1rem;
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+.h-strip__diamond--soon {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.h-strip__soon-title {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.42);
+}
+.h-strip__soon-sub {
+  position: relative;
+  margin: 0.42rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.34);
+}
+
+@media (max-width: 1100px) {
+  .h-strip__hero-wrap { display: none; }
+  .h-strip__inner {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding-right: 1rem;
+    gap: 0.9rem;
+  }
+  .h-strip__left { justify-content: center; }
+  .h-strip__actions { flex-direction: row; justify-content: center; align-items: center; }
 }
 
 .h-status {
@@ -2018,26 +2490,13 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
   font-family: var(--font-mono); font-size: 0.69rem; font-weight: 700;
 }
+.h-status.h-status--inline {
+  position: static;
+  top: auto;
+  right: auto;
+  padding: 0.2rem 0.58rem;
+}
 .h-status__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-
-.h-world__id {
-  position: relative; z-index: 2;
-  display: flex; align-items: center; gap: 0.85rem; width: 100%; min-width: 0;
-}
-.h-world__icon {
-  width: 3.4rem; height: 3.4rem; border-radius: 14px; overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.18); background: #12141e;
-  display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: var(--acc-pale);
-  flex-shrink: 0; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-}
-.h-world__icon img { width: 100%; height: 100%; object-fit: cover; }
-.h-world__id-txt { min-width: 0; flex: 1; }
-.h-world__name {
-  margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; color: #fff;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.h-world__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.38rem; }
 .h-chip {
   padding: 0.16rem 0.56rem; border-radius: 999px;
   background: rgba(255, 255, 255, 0.09);
@@ -2047,26 +2506,6 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--w-acc, var(--acc)) 24%, rgba(0, 0, 0, 0.5));
   border: 1px solid color-mix(in srgb, var(--w-acc, var(--acc)) 45%, transparent);
   color: #fff;
-}
-
-.h-world__body {
-  display: flex; flex-direction: column; gap: 1rem;
-  padding: 0.85rem 1.3rem 1.35rem; flex: 1;
-}
-.h-world__desc { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--site-text-muted); }
-.h-world__telemetry { display: flex; flex-direction: column; gap: 0.48rem; }
-.h-world__meta-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-  font-family: var(--font-mono); font-size: 0.75rem;
-}
-.h-world__players { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--site-text-muted); }
-.h-world__players.is-live { color: #6ee7b7; }
-.h-world__players-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.h-world__addr {
-  padding: 0.18rem 0.52rem; border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);
-  font-family: var(--font-mono); font-size: 0.72rem; color: var(--site-text-2); cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
 }
 .h-world__addr:hover { border-color: var(--w-acc, var(--acc)); color: #fff; }
 .h-world__bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
