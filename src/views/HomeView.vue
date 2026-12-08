@@ -696,11 +696,17 @@ function initAtmosphere() {
   })
 }
 
+const heroStageKey = ref(0)
+function onPortalBreach() {
+  heroStageKey.value += 1
+}
+
 function onKeyDown(e) {
   if (e.key === 'Escape' && activeShot.value) activeShot.value = null
 }
 
 onMounted(async () => {
+  window.addEventListener('voidrp:portal-breach', onPortalBreach)
   refreshEmberAccent()
   if (FX_ENABLED) {
     initAtmosphere()
@@ -755,6 +761,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('voidrp:portal-breach', onPortalBreach)
   window.removeEventListener('keydown', onKeyDown)
   fxCleanups.forEach((fn) => fn())
   fxCleanups = []
@@ -765,9 +772,9 @@ onUnmounted(() => {
 
 <template>
   <div class="h-root">
-    <!-- ═══════════════════════ 1. HERO (WORLD-FIRST CINEMA COVER) ═══════════════════════ -->
+    <!-- ═══════════════════════ 1. HERO (3D MULTI-LAYER DIORAMA COVER) ═══════════════════════ -->
     <section ref="heroEl" class="h-hero">
-      <div class="h-hero__bg" aria-hidden="true">
+      <div :key="`bg-${heroStageKey}`" class="h-hero__bg h-hero__bg--zoom" aria-hidden="true">
         <TransitionGroup name="h-banner">
           <div
             v-for="layer in bannerLayers"
@@ -783,7 +790,27 @@ onUnmounted(() => {
         <canvas ref="fxCanvas" class="h-hero__canvas" />
       </div>
 
-      <div class="container-shell h-hero__inner">
+      <!-- Rotating Mystical Arcane Voxel Seal behind center typography -->
+      <div class="h-hero__seal" aria-hidden="true">
+        <svg viewBox="0 0 520 520" fill="none">
+          <circle cx="260" cy="260" r="236" stroke="currentColor" stroke-width="1" stroke-dasharray="6 10" opacity="0.55" />
+          <rect x="94" y="94" width="332" height="332" rx="18" stroke="currentColor" stroke-width="1" opacity="0.38" />
+          <rect x="94" y="94" width="332" height="332" rx="18" stroke="currentColor" stroke-width="1" opacity="0.38" transform="rotate(45 260 260)" />
+          <circle cx="260" cy="260" r="154" stroke="currentColor" stroke-width="1" stroke-dasharray="2 8" opacity="0.45" />
+        </svg>
+      </div>
+
+      <!-- 3D Foreground Parallax Voxel Flanks (move counter to background for true 3D diorama depth!) -->
+      <div class="h-hero__flank h-hero__flank--left" aria-hidden="true">
+        <img src="/worlds/voxel-explore.webp" alt="" class="h-hero__prop h-hero__prop--1" />
+        <span class="h-hero__shard h-hero__shard--a" />
+      </div>
+      <div class="h-hero__flank h-hero__flank--right" aria-hidden="true">
+        <img src="/worlds/voxel-portal.webp" alt="" class="h-hero__prop h-hero__prop--2" />
+        <span class="h-hero__shard h-hero__shard--b" />
+      </div>
+
+      <div :key="`stage-${heroStageKey}`" class="container-shell h-hero__inner">
         <div class="h-hero__content">
           <!-- Eyebrow + Quiet Secondary News Link -->
           <div class="h-hero__top-strip h-in h-in-0">
@@ -909,12 +936,17 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Cascading 3-chevron scroll indicator -->
+      <!-- Cascading 3-chevron scroll indicator + Carved Voxel Seam -->
       <a href="#worlds" class="h-hero__scroll" aria-label="Scroll down">
         <span class="h-chev h-chev--1" />
         <span class="h-chev h-chev--2" />
         <span class="h-chev h-chev--3" />
       </a>
+      <div class="h-hero__seam" aria-hidden="true">
+        <span class="h-hero__seam-line" />
+        <span class="h-hero__seam-gem" />
+        <span class="h-hero__seam-line" />
+      </div>
     </section>
 
     <!-- ═══════════════════════ 2. WORLDS (FULL-WIDTH CINEMA STRIPS) ═══════════════════════ -->
@@ -1033,12 +1065,12 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 3. GALLERY ═══════════════════════ -->
+    <!-- ═══════════════════════ 3. GALLERY (MINECRAFT HUD VIEWFINDER) ═══════════════════════ -->
     <section v-if="screenshots.length" class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
           <span class="section-kicker">{{ t('gallery.kicker') }}</span>
-          <h2 class="h-h2">{{ t('gallery.title') }}</h2>
+          <h2 class="h-h2 h-h2--ornate">{{ t('gallery.title') }}</h2>
           <p class="h-sub">{{ t('gallery.sub') }}</p>
         </header>
 
@@ -1059,6 +1091,7 @@ onUnmounted(() => {
                 <img :src="cell.back" alt="" loading="lazy" decoding="async" />
               </div>
             </div>
+            <span class="h-ghud-tag" aria-hidden="true">F2 · SHOT_0{{ i + 1 }}</span>
             <span class="h-gzoom" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="19" height="19"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
             </span>
@@ -1077,19 +1110,26 @@ onUnmounted(() => {
       </div>
     </Transition>
 
-    <!-- ═══════════════════════ 4. STEPS ═══════════════════════ -->
+    <!-- ═══════════════════════ 4. STEPS (MINECRAFT ADVANCEMENTS QUEST CHAIN) ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
           <span class="section-kicker">{{ t('steps.kicker') }}</span>
-          <h2 class="h-h2">{{ t('steps.title') }}</h2>
+          <h2 class="h-h2 h-h2--ornate">{{ t('steps.title') }}</h2>
         </header>
 
         <div class="h-steps" data-reveal>
+          <div class="h-steps__rail" aria-hidden="true" />
+
           <div class="h-step void-glare void-corners">
             <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">01</span>
-            <span class="h-step__badge">01</span>
+            <div class="h-step__head">
+              <span class="mc-slot h-step__slot" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><rect x="7" y="3" width="10" height="9" rx="1"/><path d="M4 14h16v7H4z"/></svg>
+              </span>
+              <span class="h-step__xp">+100 XP · QUEST I</span>
+            </div>
             <h3 class="h-step__title">{{ t('steps.s1title') }}</h3>
             <p class="h-step__desc">{{ t('steps.s1desc') }}</p>
             <RouterLink to="/register" class="h-step__link">{{ t('steps.s1link') }}</RouterLink>
@@ -1098,7 +1138,12 @@ onUnmounted(() => {
           <div class="h-step h-step--accent void-glare void-corners">
             <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">02</span>
-            <span class="h-step__badge">02</span>
+            <div class="h-step__head">
+              <span class="mc-slot h-step__slot is-selected" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M11 3h2v10h4l-5 5-5-5h4V3ZM4 19h16v2H4v-2Z"/></svg>
+              </span>
+              <span class="h-step__xp h-step__xp--gold">+250 XP · QUEST II</span>
+            </div>
             <h3 class="h-step__title">{{ t('steps.s2title') }}</h3>
             <p class="h-step__desc">{{ t('steps.s2desc') }}</p>
             <a
@@ -1113,39 +1158,60 @@ onUnmounted(() => {
           <div class="h-step void-glare void-corners">
             <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">03</span>
-            <span class="h-step__badge">03</span>
+            <div class="h-step__head">
+              <span class="mc-slot h-step__slot" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><polygon points="12,2 21,7.5 21,16.5 12,22 3,16.5 3,7.5"/></svg>
+              </span>
+              <span class="h-step__xp h-step__xp--emerald">+500 XP · CHALLENGE!</span>
+            </div>
             <h3 class="h-step__title">{{ t('steps.s3title') }}</h3>
             <p class="h-step__desc">{{ t('steps.s3desc') }}</p>
             <button type="button" class="h-step__ip" @click="copyIp">
-              IP: {{ ipCopied ? t('hero.copied') : serverAddress }}
+              <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+              <span>IP: {{ ipCopied ? t('hero.copied') : serverAddress }}</span>
             </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ═══════════════════════ 5. STATS TELEMETRY ═══════════════════════ -->
+    <!-- ═══════════════════════ 5. STATS TELEMETRY PLAQUES ═══════════════════════ -->
     <section class="h-sec h-sec--tight">
       <div class="container-shell">
         <div class="h-stats-bar void-corners" data-reveal>
           <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div v-if="showLiveOnline" class="h-stat h-stat--live">
+            <span class="h-stat__ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="12,2 20,9 12,22 4,9"/></svg>
+            </span>
             <span class="h-stat__val"><span class="h-live-dot" aria-hidden="true" />{{ totalOnline }}</span>
             <span class="h-stat__lbl">{{ t('stats.online') }}</span>
           </div>
           <div class="h-stat">
+            <span class="h-stat__ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="12,2 21,7.5 21,16.5 12,22 3,16.5 3,7.5"/></svg>
+            </span>
             <span class="h-stat__val">{{ servers.length || '—' }}</span>
             <span class="h-stat__lbl">{{ t('stats.servers') }}</span>
           </div>
           <div class="h-stat">
+            <span class="h-stat__ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><rect x="7" y="3" width="10" height="9" rx="1"/><path d="M4 14h16v7H4z"/></svg>
+            </span>
             <span ref="statPlayersEl" class="h-stat__val">—</span>
             <span class="h-stat__lbl">{{ t('stats.players') }}</span>
           </div>
           <div class="h-stat">
+            <span class="h-stat__ic h-stat__ic--gold" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z"/></svg>
+            </span>
             <span ref="statNationsEl" class="h-stat__val">—</span>
             <span class="h-stat__lbl">{{ t('stats.nations') }}</span>
           </div>
           <div class="h-stat">
+            <span class="h-stat__ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M10 2h4l1 3 3 1 3-1.5 2 2L21.5 9.5l1 3L25 14v2h-3l-1 3 1.5 2.5-2 2-3-1.5-3 1-1 3h-4l-1-3-3-1-3 1.5-2-2L3.5 19l-1-3H0v-2l2.5-1.5 1-3L2 6.5l2-2 3 1.5 3-1 1-3Z"/></svg>
+            </span>
             <span class="h-stat__val">320+</span>
             <span class="h-stat__lbl">{{ t('stats.mods') }}</span>
           </div>
@@ -1227,6 +1293,10 @@ onUnmounted(() => {
               </div>
 
               <div class="h-lwin__body">
+                <div class="h-lwin__console" aria-hidden="true">
+                  <span class="h-lwin__console-dot" />
+                  <span>✓ NeoForge {{ activeServer?.mc_version || '1.21.1' }} · ✓ 320 Mods Verified · ✓ Ready</span>
+                </div>
                 <div class="h-lwin__sync">
                   <div class="h-lwin__sync-row">
                     <span>{{ launcherOs === 'win' ? 'Windows 10/11 · Portable / Setup' : 'Linux AppImage / .deb · CoreHost .NET 8' }}</span>
@@ -1280,10 +1350,14 @@ onUnmounted(() => {
             v-for="(nation, i) in topNations"
             :key="nation.slug"
             class="h-nation void-glare"
+            :class="`h-nation--r${i + 1}`"
             :style="{ '--nc': nationAccent(nation) }"
           >
             <div class="h-nation__top">
-              <span class="h-rank" :class="`h-rank--${i + 1}`">#{{ i + 1 }}</span>
+              <span class="h-rank" :class="`h-rank--${i + 1}`">
+                <svg v-if="i === 0" viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z"/></svg>
+                #{{ i + 1 }}
+              </span>
               <span class="h-nation__tag">[{{ nation.tag }}]</span>
             </div>
             <RouterLink :to="`/nation/${nation.slug}`" class="h-nation__title">
@@ -1836,15 +1910,15 @@ onUnmounted(() => {
 .h-root { position: relative; }
 
 @keyframes h-up {
-  from { opacity: 0; transform: translateY(22px); }
-  to   { opacity: 1; transform: translateY(0); }
+  0%   { opacity: 0; transform: translate3d(0, 30px, 0) scale(0.96); filter: blur(9px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
-.h-in { opacity: 0; animation: h-up 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.h-in-0 { animation-delay: 0.04s; }
-.h-in-1 { animation-delay: 0.14s; }
-.h-in-2 { animation-delay: 0.24s; }
-.h-in-3 { animation-delay: 0.34s; }
-.h-in-4 { animation-delay: 0.46s; }
+.h-in { opacity: 0; animation: h-up 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.h-in-0 { animation-delay: 0.05s; }
+.h-in-1 { animation-delay: 0.16s; }
+.h-in-2 { animation-delay: 0.28s; }
+.h-in-3 { animation-delay: 0.40s; }
+.h-in-4 { animation-delay: 0.54s; }
 
 [data-reveal] {
   opacity: 0;
@@ -1938,8 +2012,10 @@ onUnmounted(() => {
   border: 1px dashed rgba(255, 255, 255, 0.12);
 }
 
-/* ── Hero buttons (Tactile 3D Minecraft Dungeons Bevel) ── */
+/* ── Hero buttons (Tactile 3D Minecraft Dungeons Bevel + Enchantment Glint) ── */
 .h-btn-primary {
+  position: relative;
+  overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
   padding: 0.88rem 1.7rem;
   border-radius: 10px;
@@ -1968,6 +2044,19 @@ onUnmounted(() => {
     0 2px 0 color-mix(in srgb, var(--acc-deep) 78%, #04020a),
     0 8px 22px -4px rgba(var(--acc-rgb), 0.6),
     inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+.h-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(120deg, transparent 42%, rgba(255, 255, 255, 0.38) 50%, transparent 58%);
+  transform: translateX(-110%) rotate(14deg);
+  pointer-events: none;
+  animation: h-cta-glint 4.2s ease-in-out infinite;
+}
+@keyframes h-cta-glint {
+  0%, 58% { transform: translateX(-115%) rotate(14deg); }
+  100% { transform: translateX(115%) rotate(14deg); }
 }
 
 .h-btn-secondary {
@@ -2011,6 +2100,111 @@ onUnmounted(() => {
 }
 
 .h-hero__bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.h-hero__bg--zoom {
+  animation: h-world-breach 1.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes h-world-breach {
+  0%   { transform: scale(1.13); filter: brightness(1.38) saturate(1.25); }
+  100% { transform: scale(1); filter: brightness(1) saturate(1); }
+}
+
+/* Rotating Mystical Arcane Seal behind Hero H1 */
+.h-hero__seal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(560px, 84vw);
+  height: min(560px, 84vw);
+  transform: translate3d(calc(-50% + var(--px) * 7px), calc(-52% + var(--py) * 7px), 0);
+  color: var(--acc-pale);
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: 1;
+}
+.h-hero__seal svg {
+  width: 100%;
+  height: 100%;
+  animation: h-seal-spin 64s linear infinite;
+}
+@keyframes h-seal-spin { to { transform: rotate(360deg); } }
+
+/* 3D Foreground Diorama Flanks (counter-parallax depth!) */
+.h-hero__flank {
+  display: none;
+}
+@media (min-width: 1320px) {
+  .h-hero__flank {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .h-hero__flank--left {
+    left: max(2.2rem, calc((100vw - 1680px) / 2 + 1.5rem));
+    bottom: 15%;
+    transform: translate3d(calc(var(--px) * 26px), calc(var(--py) * 18px), 0);
+  }
+  .h-hero__flank--right {
+    right: max(2.2rem, calc((100vw - 1680px) / 2 + 1.5rem));
+    bottom: 13%;
+    transform: translate3d(calc(var(--px) * 24px), calc(var(--py) * -16px), 0);
+  }
+}
+.h-hero__prop {
+  width: 7.2rem;
+  height: 7.2rem;
+  object-fit: contain;
+  opacity: 0.88;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 28px rgba(var(--acc-rgb), 0.42));
+}
+.h-hero__prop--1 { animation: h-prop-float-a 5.4s ease-in-out infinite; }
+.h-hero__prop--2 { width: 7.8rem; height: 7.8rem; animation: h-prop-float-b 4.8s ease-in-out infinite; }
+@keyframes h-prop-float-a {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-12px) rotate(2deg); }
+}
+@keyframes h-prop-float-b {
+  0%, 100% { transform: translateY(0) rotate(3deg); }
+  50% { transform: translateY(-14px) rotate(-3deg); }
+}
+.h-hero__shard {
+  width: 14px;
+  height: 14px;
+  margin-top: 0.6rem;
+  background: linear-gradient(135deg, var(--acc-pale), var(--acc));
+  box-shadow: 0 0 18px rgba(var(--acc-rgb), 0.85);
+  transform: rotate(45deg);
+  opacity: 0.65;
+}
+
+.h-hero__seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.h-hero__seam-line {
+  flex: 1;
+  max-width: 22rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--acc-rgb), 0.48), transparent);
+}
+.h-hero__seam-gem {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--acc-pale);
+  background: #080910;
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(var(--acc-rgb), 0.8);
+}
 
 .h-hero__banner {
   position: absolute;
@@ -2159,10 +2353,16 @@ onUnmounted(() => {
 .h-hero__title-accent {
   display: block;
   margin-top: 0.16rem;
-  background: linear-gradient(95deg, #ffffff 0%, var(--acc-pale) 48%, #fde68a 100%);
+  background: linear-gradient(95deg, #ffffff 0%, var(--acc-pale) 32%, #fde68a 52%, var(--acc-pale) 72%, #ffffff 100%);
+  background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: h-title-shimmer 7.5s ease-in-out infinite;
+}
+@keyframes h-title-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 .h-hero__desc {
@@ -2707,9 +2907,32 @@ onUnmounted(() => {
   grid-auto-rows: 175px; gap: 0.85rem;
 }
 .h-gcell {
-  position: relative; border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 18px; overflow: hidden; padding: 0; background: #0d0e14; cursor: pointer;
+  position: relative; border: 2px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px; overflow: hidden; padding: 0; background: #0d0e14; cursor: pointer;
+  box-shadow: 0 5px 0 #05060b, 0 16px 38px rgba(0, 0, 0, 0.48);
   transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.h-ghud-tag {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 2;
+  padding: 0.18rem 0.5rem;
+  border-radius: 5px;
+  background: rgba(6, 7, 12, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.78);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.h-gcell:hover .h-ghud-tag {
+  opacity: 1;
+  transform: translateY(0);
 }
 .h-gcell--0 { grid-column: span 2; grid-row: span 2; }
 .h-gcell--3 { grid-column: span 2; }
@@ -2749,67 +2972,142 @@ onUnmounted(() => {
 .h-lb-enter-active, .h-lb-leave-active { transition: opacity 0.2s ease; }
 .h-lb-enter-from, .h-lb-leave-to { opacity: 0; }
 
-/* ═══════════════════════ 4. STEPS ═══════════════════════ */
-.h-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
-.h-step {
-  position: relative; overflow: hidden;
-  display: flex; flex-direction: column;
-  padding: 1.75rem; border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  background: #0b0c12;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-  transition: border-color 0.2s ease, transform 0.2s ease;
+/* ═══════════════════════ 4. STEPS (ADVANCEMENTS QUEST CHAIN) ═══════════════════════ */
+.h-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
 }
-.h-step:hover { border-color: rgba(var(--acc-rgb), 0.42); transform: translateY(-3px); }
+.h-steps__rail {
+  position: absolute;
+  top: 3.1rem;
+  left: 14%;
+  right: 14%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(var(--acc-rgb), 0.25), #fde047, #34d399);
+  box-shadow: 0 0 14px rgba(var(--acc-rgb), 0.55);
+  z-index: 0;
+  pointer-events: none;
+}
+@media (max-width: 820px) {
+  .h-steps__rail { display: none; }
+}
+.h-step {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: 1.7rem; border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0b0c13;
+  box-shadow: 0 5px 0 #05060b, 0 22px 52px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.h-step:hover { border-color: rgba(var(--acc-rgb), 0.5); transform: translateY(-5px); }
 .h-step--accent {
-  border-color: rgba(var(--acc-rgb), 0.42);
-  background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(var(--acc-rgb), 0.2), transparent 72%), #0c0d15;
+  border-color: rgba(var(--acc-rgb), 0.48);
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(var(--acc-rgb), 0.22), transparent 72%), #0c0d16;
 }
 .h-step__wm {
   position: absolute; right: 1.1rem; top: 0.5rem;
   font-family: var(--font-display); font-size: 4.5rem; font-weight: 900; line-height: 1;
   color: rgba(255, 255, 255, 0.035); pointer-events: none;
 }
-.h-step__badge {
-  display: inline-grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: 11px;
-  background: rgba(var(--acc-rgb), 0.16); border: 1px solid rgba(var(--acc-rgb), 0.36);
-  color: var(--acc-pale); font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700;
+.h-step__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
-.h-step__title { margin: 1.1rem 0 0; font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: #fff; }
+.h-step__slot {
+  width: 2.85rem;
+  height: 2.85rem;
+  display: grid;
+  place-items: center;
+  color: var(--acc-pale);
+  flex-shrink: 0;
+}
+.h-step__xp {
+  padding: 0.2rem 0.56rem;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--acc-rgb), 0.35);
+  background: rgba(var(--acc-rgb), 0.14);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--acc-pale);
+}
+.h-step__xp--gold {
+  border-color: rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.15);
+  color: #fde047;
+}
+.h-step__xp--emerald {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+}
+.h-step__title { margin: 1.15rem 0 0; font-family: var(--font-display); font-size: 1.06rem; font-weight: 800; color: #fff; }
 .h-step__desc { margin: 0.55rem 0 1.3rem; font-size: 0.9rem; line-height: 1.65; color: var(--site-text-muted); flex: 1; }
 .h-step__link { width: fit-content; font-size: 0.86rem; font-weight: 700; color: var(--acc-pale); transition: color 0.15s ease; }
 .h-step__link:hover { color: #fff; }
 .h-step__ip {
-  width: fit-content; padding: 0.36rem 0.78rem; border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.11); background: rgba(255, 255, 255, 0.04);
+  display: inline-flex; align-items: center; gap: 0.48rem;
+  width: fit-content; padding: 0.38rem 0.82rem; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.045);
   font-family: var(--font-mono); font-size: 0.76rem; color: var(--site-text-2); cursor: pointer;
 }
-.h-step__ip:hover { border-color: rgba(var(--acc-rgb), 0.5); color: #fff; }
+.h-step__ip:hover { border-color: rgba(var(--acc-rgb), 0.55); color: #fff; }
 
-/* ═══════════════════════ 5. STATS BAR ═══════════════════════ */
+/* ═══════════════════════ 5. STATS PLAQUES ═══════════════════════ */
 .h-stats-bar {
   position: relative;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.11);
   background:
-    radial-gradient(ellipse 60% 100% at 50% 0%, rgba(var(--acc-rgb), 0.16), transparent 75%),
-    #0a0b11;
+    radial-gradient(ellipse 65% 100% at 50% 0%, rgba(var(--acc-rgb), 0.2), transparent 75%),
+    #0a0b12;
   overflow: hidden;
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 0 #04050a, 0 24px 60px rgba(0, 0, 0, 0.56);
 }
 .h-stat {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 1.7rem 1rem; border-right: 1px solid rgba(255, 255, 255, 0.06); text-align: center;
+  padding: 1.55rem 1rem; border-right: 1px solid rgba(255, 255, 255, 0.065); text-align: center;
+  transition: background 0.2s ease;
 }
+.h-stat:hover { background: rgba(var(--acc-rgb), 0.06); }
 .h-stat:last-child { border-right: 0; }
+.h-stat__ic {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.5rem;
+  border-radius: 7px;
+  border: 1px solid rgba(var(--acc-rgb), 0.32);
+  background: rgba(var(--acc-rgb), 0.13);
+  color: var(--acc-pale);
+}
+.h-stat--live .h-stat__ic {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+}
+.h-stat__ic--gold {
+  border-color: rgba(245, 185, 66, 0.42);
+  background: rgba(245, 185, 66, 0.15);
+  color: #fde047;
+}
 .h-stat__val {
   display: inline-flex; align-items: center; gap: 0.5rem;
   font-family: var(--font-display); font-size: clamp(1.45rem, 2.6vw, 2.1rem);
   font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 18px rgba(var(--acc-rgb), 0.35);
 }
 .h-stat--live .h-stat__val { color: #6ee7b7; }
 .h-stat__lbl {
-  margin-top: 0.42rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+  margin-top: 0.38rem; font-family: var(--font-mono); font-size: 0.69rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.12em; color: var(--site-text-dim);
 }
 
@@ -2858,11 +3156,16 @@ onUnmounted(() => {
 
 /* Interactive Desktop Launcher Window */
 .h-lwin {
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(7, 8, 13, 0.9);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(7, 8, 13, 0.94);
+  box-shadow: 0 6px 0 #04050a, 0 26px 64px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+.h-launcher:hover .h-lwin {
+  transform: perspective(1000px) rotateY(-2.5deg) rotateX(1.5deg) translateY(-3px);
+  border-color: rgba(var(--acc-rgb), 0.45);
 }
 .h-lwin__bar {
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
@@ -2915,6 +3218,27 @@ onUnmounted(() => {
 .h-lwin__srv-name { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; margin-top: 2px; }
 
 .h-lwin__body { padding: 0.95rem 1.1rem 1.15rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.h-lwin__console {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.68rem;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  background: rgba(52, 211, 153, 0.07);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: #a7f3d0;
+}
+.h-lwin__console-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+  flex-shrink: 0;
+  animation: h-pulse 1.8s ease-in-out infinite;
+}
 .h-lwin__sync { display: flex; flex-direction: column; gap: 0.42rem; }
 .h-lwin__sync-row {
   display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
@@ -2929,30 +3253,35 @@ onUnmounted(() => {
 .h-launcher__note a { color: var(--acc-pale); font-weight: 700; }
 .h-launcher__note a:hover { color: #fff; }
 
-/* ═══════════════════════ 7. TOP NATIONS ═══════════════════════ */
+/* ═══════════════════════ 7. TOP NATIONS (HERALDIC VOXEL BANNERS) ═══════════════════════ */
 .h-nations-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
 .h-nation {
   position: relative; overflow: hidden;
-  padding: 1.5rem; border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
+  padding: 1.55rem; border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.095);
   background:
-    radial-gradient(ellipse 90% 60% at 15% 0%, color-mix(in srgb, var(--nc, #8b5cf6) 20%, transparent), transparent 72%),
-    #0b0c12;
+    radial-gradient(ellipse 90% 60% at 15% 0%, color-mix(in srgb, var(--nc, #8b5cf6) 24%, transparent), transparent 72%),
+    #0b0c13;
+  box-shadow: 0 5px 0 #05060b, 0 20px 48px rgba(0, 0, 0, 0.48);
   display: flex; flex-direction: column; gap: 0.65rem;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+.h-nation--r1 {
+  border-color: rgba(245, 185, 66, 0.45);
+  box-shadow: 0 5px 0 #261904, 0 22px 54px rgba(245, 185, 66, 0.14);
 }
 .h-nation::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
   background: var(--nc, var(--acc));
 }
 .h-nation:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--nc, #8b5cf6) 52%, rgba(255, 255, 255, 0.14));
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--nc, #8b5cf6) 58%, rgba(255, 255, 255, 0.16));
 }
 .h-nation--skel { min-height: 150px; justify-content: center; }
 .h-nation__top { display: flex; align-items: center; justify-content: space-between; }
 .h-rank {
-  display: inline-grid; place-items: center; padding: 0.22rem 0.62rem; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.62rem; border-radius: 7px;
   font-family: var(--font-mono); font-size: 0.76rem; font-weight: 800;
   background: rgba(255, 255, 255, 0.08); color: #e4e7f2;
 }

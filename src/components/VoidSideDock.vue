@@ -31,6 +31,13 @@ function scrollTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function replayPortal() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+  setTimeout(() => {
+    window.dispatchEvent(new CustomEvent('voidrp:replay-intro'))
+  }, 220)
+}
+
 onMounted(() => {
   try {
     folded.value = sessionStorage.getItem(COLLAPSE_KEY) === '1'
@@ -92,6 +99,13 @@ onUnmounted(() => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
         </span>
         <span>Ctrl+K</span>
+      </button>
+
+      <button type="button" class="vsdock__item" @click="replayPortal">
+        <span class="vsdock__ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><polygon points="12 2 19 8 19 16 12 22 5 16 5 8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
+        </span>
+        <span>{{ isEn ? 'Portal FX' : 'Портал' }}</span>
       </button>
 
       <div class="vsdock__sep" />
