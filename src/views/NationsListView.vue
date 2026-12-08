@@ -304,20 +304,22 @@ onMounted(loadPage)
 }
 
 .nl-eyebrow {
-  font-size: .75rem;
+  font-family: var(--font-mono);
+  font-size: .72rem;
   font-weight: 700;
-  letter-spacing: .18em;
+  letter-spacing: .16em;
   text-transform: uppercase;
-  color: rgb(100 116 139);
-  margin: 0 0 .15rem;
+  color: var(--acc-pale);
+  margin: 0 0 .25rem;
 }
 
 .nl-h1 {
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: #f8fbff;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+  font-weight: 800;
+  color: #fff;
   margin: 0;
-  letter-spacing: -.03em;
+  letter-spacing: -.028em;
 }
 
 .nl-controls {
@@ -344,12 +346,12 @@ onMounted(loadPage)
 }
 
 .nl-search__input {
-  width: 200px;
-  min-height: 2.35rem;
-  padding: 0 2rem 0 2.2rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
+  width: 210px;
+  min-height: 2.45rem;
+  padding: 0 2.1rem 0 2.2rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: #0b0c12;
   color: #f8fbff;
   font: inherit;
   font-size: .875rem;
@@ -357,26 +359,27 @@ onMounted(loadPage)
 
 .nl-search__input:focus {
   outline: none;
-  border-color: rgba(139,92,246,.34);
-  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+  border-color: rgba(var(--acc-rgb), .5);
+  box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .14);
 }
 
-.nl-search__input::placeholder { color: rgb(100 116 139); }
+.nl-search__input::placeholder { color: var(--site-text-dim); }
 
 .nl-search__count {
   position: absolute;
-  right: .55rem;
-  font-size: .75rem;
+  right: .6rem;
+  font-family: var(--font-mono);
+  font-size: .74rem;
   font-weight: 700;
-  color: rgb(139 92 246);
+  color: var(--acc-pale);
 }
 
 .nl-select {
-  min-height: 2.35rem;
-  padding: 0 .7rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
+  min-height: 2.45rem;
+  padding: 0 .75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: #0b0c12;
   color: #f8fbff;
   font: inherit;
   font-size: .875rem;
@@ -386,27 +389,28 @@ onMounted(loadPage)
 .nl-btn-link {
   display: inline-flex;
   align-items: center;
-  min-height: 2.35rem;
-  padding: 0 .85rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
-  color: rgb(148 163 184);
+  min-height: 2.45rem;
+  padding: 0 .9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: #0b0c12;
+  color: var(--site-text-2);
   font-size: .875rem;
   font-weight: 700;
   transition: border-color .15s, color .15s;
 }
 
-.nl-btn-link:hover { border-color: rgba(139,92,246,.3); color: #fff; }
+.nl-btn-link:hover { border-color: rgba(var(--acc-rgb), .45); color: #fff; }
 
 .nl-btn-accent {
   display: inline-flex;
   align-items: center;
-  min-height: 2.35rem;
-  padding: 0 .9rem;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
-  color: #fff;
+  min-height: 2.45rem;
+  padding: 0 .95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.18);
+  background: linear-gradient(180deg, var(--acc-soft), var(--acc) 50%, var(--acc-deep));
+  color: var(--acc-contrast);
   font-size: .875rem;
   font-weight: 800;
   transition: filter .15s;
@@ -422,28 +426,30 @@ onMounted(loadPage)
 }
 
 .nl-stat {
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 14px;
-  background: rgba(5,10,20,.6);
-  padding: .6rem .85rem;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  background: #0b0c12;
+  padding: .7rem .95rem;
   display: flex;
   flex-direction: column;
   gap: .2rem;
 }
 
 .nl-stat span {
-  font-size: .75rem;
+  font-family: var(--font-mono);
+  font-size: .68rem;
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: rgb(100 116 139);
+  color: var(--site-text-dim);
 }
 
 .nl-stat strong {
-  font-size: 1.2rem;
-  font-weight: 900;
-  color: #f8fbff;
-  letter-spacing: -.03em;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -.02em;
 }
 
 /* ─── My nation banner ─── */
@@ -451,11 +457,11 @@ onMounted(loadPage)
   display: flex;
   align-items: center;
   gap: .85rem;
-  border: 1px solid rgba(139,92,246,.22);
+  border: 1px solid rgba(var(--acc-rgb), .28);
   border-left-width: 3px;
-  border-radius: 14px;
-  background: rgba(139,92,246,.06);
-  padding: .75rem .9rem;
+  border-radius: 16px;
+  background: rgba(var(--acc-rgb), .08);
+  padding: .8rem 1rem;
   flex-wrap: wrap;
 }
 
@@ -514,16 +520,17 @@ onMounted(loadPage)
 .nl-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(148,163,184,.1);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255,255,255,.012), rgba(255,255,255,.004)), rgba(13,19,36,.84);
+  border: 1px solid rgba(255,255,255,.085);
+  border-radius: 20px;
+  background: #0b0c12;
+  box-shadow: 0 18px 46px rgba(0,0,0,.42);
   overflow: hidden;
-  transition: border-color .15s, transform .15s;
+  transition: border-color .18s, transform .18s;
 }
 
 .nl-card:hover {
-  border-color: rgba(148,163,184,.18);
-  transform: translateY(-1px);
+  border-color: rgba(var(--acc-rgb), .38);
+  transform: translateY(-3px);
 }
 
 /* banner */

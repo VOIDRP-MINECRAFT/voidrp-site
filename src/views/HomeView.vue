@@ -9,13 +9,19 @@ import { usePageMeta } from '../composables/usePageMeta.js'
 import { getServerStats, getNationRankings } from '../services/nationStatsApi.js'
 import { getPlayersTop } from '../services/playerStatsApi.js'
 import { getDonateProducts, getTopDonors } from '../services/donateApi.js'
+import { getNews } from '../services/newsApi.js'
 import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
+import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
+import { worldBannerUrl, worldIconUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const auth = useAuthStore()
+const isEn = computed(() => String(locale.value || '').startsWith('en'))
+const isAuthenticated = computed(() => auth.isAuthenticated.value)
 
 useReveal()
 usePageMeta({
@@ -44,6 +50,7 @@ const ONLINE_THRESHOLD = 20
 const showLiveOnline = computed(() => totalOnline.value !== null && totalOnline.value >= ONLINE_THRESHOLD)
 
 const activeShot = ref(null)
+const latestNews = ref(null)
 
 const serverAddress = computed(() => {
   const s = activeServer.value
@@ -53,12 +60,12 @@ const serverAddress = computed(() => {
 
 const mapUrl = computed(() => activeServer.value?.map_url || siteConfig.bluemapUrl)
 
-// Hero banner crossfade
+// Hero banner crossfade using bespoke text-free world artwork
 const bannerLayers = ref([])
 let bannerLayerKey = 0
 
 watch(
-  () => activeServer.value?.banner_url,
+  () => worldBannerUrl(activeServer.value),
   (url, old) => {
     if (!bannerLayers.value.length || url !== old) {
       bannerLayers.value = [{ key: ++bannerLayerKey, url: url || null }]
@@ -68,6 +75,16 @@ watch(
 )
 
 let scopedWatcherReady = false
+
+async function loadLatestNews() {
+  if (!feat('news')) { latestNews.value = null; return }
+  try {
+    const res = await getNews({ limit: 1 })
+    latestNews.value = res?.items?.[0] || null
+  } catch {
+    latestNews.value = null
+  }
+}
 
 async function refetchScoped() {
   const [stats, rankings, tp] = await Promise.allSettled([
@@ -86,6 +103,7 @@ async function refetchScoped() {
   applyPulse(tp)
   loadShop()
   loadDonors()
+  loadLatestNews()
   await nextTick()
   refreshEmberAccent()
 }
@@ -110,13 +128,22 @@ function statusMeta(s) {
     : { label: t('servers.offline'), cls: 'is-offline' }
 }
 
+function worldStatusShort(s) {
+  if (s.maintenance) return t('servers.maintenance')
+  if (!s.status?.online) return t('servers.offline')
+  if (s.status.players_online > 0) return `${s.status.players_online} ${t('hero.online')}`
+  return t('servers.online')
+}
+
 function worldAddress(s) {
   return s.port && s.port !== 25565 ? `${s.host}:${s.port}` : s.host
 }
 
 function fillPct(s) {
-  if (!s.status?.online || !s.status.players_max) return 0
-  return Math.min(100, Math.round((s.status.players_online / s.status.players_max) * 100))
+  if (!s.status?.online) return 0
+  if (!s.status.players_online && s.status.online) return 8
+  if (!s.status.players_max) return 12
+  return Math.max(8, Math.min(100, Math.round((s.status.players_online / s.status.players_max) * 100)))
 }
 
 function chooseWorld(s) {
@@ -124,12 +151,55 @@ function chooseWorld(s) {
 }
 
 const ipCopied = ref(false)
+const copiedWorldSlug = ref('')
 function copyIp() {
   navigator.clipboard?.writeText(serverAddress.value).then(() => {
     ipCopied.value = true
     setTimeout(() => { ipCopied.value = false }, 2000)
   })
 }
+function copyWorldIp(s) {
+  navigator.clipboard?.writeText(worldAddress(s)).then(() => {
+    copiedWorldSlug.value = s.slug
+    setTimeout(() => { if (copiedWorldSlug.value === s.slug) copiedWorldSlug.value = '' }, 1800)
+  })
+}
+
+// ── Interactive Launcher Mockup state ──────────────────────────────────────
+const launcherOs = ref('win')
+
+// ── Interactive Battle Pass Preview tiers ──────────────────────────────────
+const activeBpTier = ref(2)
+const bpPreviewTiers = computed(() => [
+  {
+    lvl: '05',
+    tag: 'FREE',
+    icon: '🪙',
+    name: isEn.value ? 'VoidCoin Pouch' : 'Мешочек VoidCoin',
+    sub: isEn.value ? 'In-game currency boost' : 'Стартовый бонус валюты',
+  },
+  {
+    lvl: '15',
+    tag: 'FREE',
+    icon: '⚡',
+    name: isEn.value ? 'Arcane Trail' : 'Аркановый след',
+    sub: isEn.value ? 'Particle aura in hub & world' : 'Эффект частиц при движении',
+  },
+  {
+    lvl: '30',
+    tag: 'PREMIUM',
+    icon: '🦇',
+    name: isEn.value ? 'Abyssal Wings (CPM)' : 'Крылья Бездны (CPM)',
+    sub: isEn.value ? '3D animated back cosmetic' : 'Анимированная 3D-косметика',
+  },
+  {
+    lvl: '50',
+    tag: 'PREMIUM',
+    icon: '👑',
+    name: isEn.value ? 'Title «Archon of Void»' : 'Титул «Архонт Бездны»',
+    sub: isEn.value ? 'Golden emblem & profile crest' : 'Золотой префикс и герб профиля',
+  },
+])
 
 // ── Stats counter ──────────────────────────────────────────────────────────
 const statPlayersEl = ref(null)
@@ -318,10 +388,10 @@ function applyPulse(tpRes) {
 }
 
 function nationAccent(nation) {
-  return nation.accent_color || activeServer.value?.accent_color || '#7c3aed'
+  return nation.accent_color || resolveServerAccent(activeServer.value)
 }
 
-// ── Atmospheric embers / starlight canvas (lightweight, world-first) ───────
+// ── Atmospheric embers + subtle Hero 3D mouse parallax ─────────────────────
 const heroEl = ref(null)
 const fxCanvas = ref(null)
 const FX_ENABLED =
@@ -330,10 +400,46 @@ const FX_ENABLED =
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 let fxCleanups = []
-let emberRgb = '124, 58, 237'
+let emberRgb = '139, 92, 246'
 
 function refreshEmberAccent() {
-  emberRgb = parseHexRgb(activeServer.value?.accent_color || '#7c3aed').join(', ')
+  emberRgb = parseHexRgb(resolveServerAccent(activeServer.value)).join(', ')
+}
+
+function initParallax() {
+  const hero = heroEl.value
+  if (!hero) return
+  let tx = 0
+  let ty = 0
+  let cx = 0
+  let cy = 0
+  let raf = 0
+
+  function tick() {
+    cx += (tx - cx) * 0.08
+    cy += (ty - cy) * 0.08
+    hero.style.setProperty('--px', cx.toFixed(3))
+    hero.style.setProperty('--py', cy.toFixed(3))
+    if (Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001) {
+      raf = requestAnimationFrame(tick)
+    } else {
+      raf = 0
+    }
+  }
+
+  function onMove(e) {
+    const r = hero.getBoundingClientRect()
+    if (r.bottom < 0) return
+    tx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2
+    ty = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2
+    if (!raf) raf = requestAnimationFrame(tick)
+  }
+
+  window.addEventListener('mousemove', onMove, { passive: true })
+  fxCleanups.push(() => {
+    if (raf) cancelAnimationFrame(raf)
+    window.removeEventListener('mousemove', onMove)
+  })
 }
 
 function initAtmosphere() {
@@ -349,14 +455,14 @@ function initAtmosphere() {
   let inView = true
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
-  const particles = Array.from({ length: 42 }, () => ({
+  const particles = Array.from({ length: 46 }, () => ({
     x: Math.random(),
     y: Math.random(),
-    r: 0.9 + Math.random() * 1.9,
-    vy: 0.00018 + Math.random() * 0.00038,
-    vx: (Math.random() - 0.5) * 0.00014,
+    r: 0.9 + Math.random() * 2.0,
+    vy: 0.00018 + Math.random() * 0.0004,
+    vx: (Math.random() - 0.5) * 0.00015,
     phase: Math.random() * Math.PI * 2,
-    gold: Math.random() < 0.34,
+    gold: Math.random() < 0.35,
   }))
 
   function resize() {
@@ -384,20 +490,20 @@ function initAtmosphere() {
       if (p.x < -0.02) p.x = 1.02
       if (p.x > 1.02) p.x = -0.02
 
-      const alpha = 0.22 + 0.36 * (0.5 + 0.5 * Math.sin(ts * 0.0014 + p.phase))
+      const alpha = 0.24 + 0.38 * (0.5 + 0.5 * Math.sin(ts * 0.0014 + p.phase))
       const px = p.x * w
       const py = p.y * h
       const color = p.gold ? `245, 185, 66` : emberRgb
 
-      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.2)
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.4)
       grad.addColorStop(0, `rgba(${color}, ${alpha})`)
       grad.addColorStop(1, `rgba(${color}, 0)`)
       ctx.fillStyle = grad
       ctx.beginPath()
-      ctx.arc(px, py, p.r * 4.2, 0, Math.PI * 2)
+      ctx.arc(px, py, p.r * 4.4, 0, Math.PI * 2)
       ctx.fill()
 
-      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.88})`
       ctx.beginPath()
       ctx.arc(px, py, p.r * 0.55, 0, Math.PI * 2)
       ctx.fill()
@@ -435,7 +541,10 @@ function onKeyDown(e) {
 
 onMounted(async () => {
   refreshEmberAccent()
-  if (FX_ENABLED) initAtmosphere()
+  if (FX_ENABLED) {
+    initAtmosphere()
+    initParallax()
+  }
   window.addEventListener('keydown', onKeyDown)
 
   const slugAtStart = serverState.activeSlug
@@ -455,6 +564,7 @@ onMounted(async () => {
   applyPulse(tp)
   loadShop()
   loadDonors()
+  loadLatestNews()
 
   if (stats.status === 'fulfilled') {
     statsData.value = stats.value
@@ -494,7 +604,7 @@ onUnmounted(() => {
 
 <template>
   <div class="h-root">
-    <!-- ═══════════════════════ 1. HERO (WORLD-FIRST COVER) ═══════════════════════ -->
+    <!-- ═══════════════════════ 1. HERO (WORLD-FIRST CINEMA COVER) ═══════════════════════ -->
     <section ref="heroEl" class="h-hero">
       <div class="h-hero__bg" aria-hidden="true">
         <TransitionGroup name="h-banner">
@@ -513,16 +623,29 @@ onUnmounted(() => {
 
       <div class="container-shell h-hero__inner">
         <div class="h-hero__content">
-          <div class="h-hero__eyebrow h-in h-in-0">
-            <span class="h-live-dot" />
-            <Transition name="h-swap" mode="out-in">
-              <span :key="activeServer?.slug || 'default'" class="h-hero__eyebrow-txt">
-                <template v-if="activeServer">
-                  {{ /^voidrp/i.test(activeServer.name || '') ? '' : 'VoidRP · ' }}{{ activeServer.name }} · MC {{ activeServer.mc_version }}
-                </template>
-                <template v-else>VoidRP · Minecraft Roleplay · {{ siteConfig.serverVersion }}</template>
-              </span>
-            </Transition>
+          <!-- Eyebrow + Optional Live News Flash -->
+          <div class="h-hero__top-strip h-in h-in-0">
+            <div class="h-hero__eyebrow">
+              <span class="h-live-dot" />
+              <Transition name="h-swap" mode="out-in">
+                <span :key="activeServer?.slug || 'default'">
+                  <template v-if="activeServer">
+                    {{ /^voidrp/i.test(activeServer.name || '') ? '' : 'VoidRP · ' }}{{ activeServer.name }} · {{ worldTag(activeServer, locale) }} · MC {{ activeServer.mc_version }}
+                  </template>
+                  <template v-else>VoidRP · Minecraft Roleplay · {{ siteConfig.serverVersion }}</template>
+                </span>
+              </Transition>
+            </div>
+
+            <RouterLink
+              v-if="latestNews"
+              :to="`/news/${latestNews.slug}`"
+              class="h-news-flash"
+            >
+              <span class="h-news-flash__tag">{{ isEn ? 'NEWS' : 'НОВОЕ' }}</span>
+              <span class="h-news-flash__title">{{ latestNews.title }}</span>
+              <span aria-hidden="true">→</span>
+            </RouterLink>
           </div>
 
           <h1 class="h-hero__title h-in h-in-1">
@@ -532,21 +655,41 @@ onUnmounted(() => {
 
           <p class="h-hero__desc h-in h-in-2">{{ t('hero.desc') }}</p>
 
+          <!-- Smart Auth-Aware Hero Actions -->
           <div class="h-hero__cta h-in h-in-3">
-            <RouterLink to="/register" class="h-btn-primary">
-              <span>{{ t('hero.createAccount') }}</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
-            </RouterLink>
-            <a
-              :href="siteConfig.launcherPortableUrl"
-              target="_blank"
-              rel="noreferrer"
-              class="h-btn-secondary"
-              @click="trackLauncherDownload"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-              <span>{{ t('hero.downloadLauncher') }}</span>
-            </a>
+            <template v-if="!isAuthenticated">
+              <RouterLink to="/register" class="h-btn-primary">
+                <span>{{ t('hero.createAccount') }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+              </RouterLink>
+              <a
+                :href="siteConfig.launcherPortableUrl"
+                target="_blank"
+                rel="noreferrer"
+                class="h-btn-secondary"
+                @click="trackLauncherDownload"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                <span>{{ t('hero.downloadLauncher') }}</span>
+              </a>
+            </template>
+            <template v-else>
+              <a
+                :href="siteConfig.launcherPortableUrl"
+                target="_blank"
+                rel="noreferrer"
+                class="h-btn-primary"
+                @click="trackLauncherDownload"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                <span>{{ t('hero.downloadLauncher') }}</span>
+              </a>
+              <RouterLink to="/profile" class="h-btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>{{ t('auth.profile') }}</span>
+              </RouterLink>
+            </template>
+
             <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="h-btn-ghost">
               Discord ↗
             </a>
@@ -568,14 +711,15 @@ onUnmounted(() => {
               <template v-else>{{ t('hero.serverOnline') }}</template>
             </span>
 
+            <!-- Note: hero.chooseWorld and hero.worldMap ALREADY contain ↓ and ↗ in i18n -->
             <a href="#worlds" class="h-meta-link">{{ t('hero.chooseWorld') }}</a>
             <a v-if="feat('map')" :href="mapUrl" target="_blank" rel="noreferrer" class="h-meta-link">
-              {{ t('hero.worldMap') }} ↗
+              {{ t('hero.worldMap') }}
             </a>
           </div>
         </div>
 
-        <!-- World switcher dock -->
+        <!-- World switcher dock (each world has its own icon & signature accent) -->
         <div v-if="servers.length > 1" class="h-dock h-in h-in-4">
           <button
             v-for="s in servers"
@@ -583,18 +727,18 @@ onUnmounted(() => {
             type="button"
             class="h-dock__item"
             :class="{ 'is-active': activeServer?.slug === s.slug }"
+            :style="{ '--w-acc': resolveServerAccent(s) }"
             @click="chooseWorld(s)"
           >
             <span class="h-dock__icon">
-              <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+              <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
               <span v-else>{{ s.name.charAt(0) }}</span>
             </span>
             <span class="h-dock__info">
               <span class="h-dock__name">{{ s.name }}</span>
               <span class="h-dock__status" :class="statusMeta(s).cls">
                 <span class="h-dock__dot" />
-                <template v-if="s.status?.online">{{ s.status.players_online }} {{ t('hero.online') }}</template>
-                <template v-else>{{ statusMeta(s).label }}</template>
+                {{ worldStatusShort(s) }}
               </span>
             </span>
           </button>
@@ -629,13 +773,15 @@ onUnmounted(() => {
           <article
             v-for="s in servers"
             :key="s.slug"
-            class="h-world"
+            class="h-world void-glare"
             :class="{ 'is-active': activeServer?.slug === s.slug }"
+            :style="{ '--w-acc': resolveServerAccent(s) }"
           >
+            <div class="h-world__crest" aria-hidden="true" />
             <div class="h-world__cover">
               <div
                 class="h-world__img"
-                :style="s.banner_url ? { backgroundImage: `url(${s.banner_url})` } : {}"
+                :style="{ backgroundImage: `url(${worldBannerUrl(s)})` }"
               />
               <div class="h-world__veil" />
               <span class="h-status" :class="statusMeta(s).cls">
@@ -643,12 +789,13 @@ onUnmounted(() => {
               </span>
               <div class="h-world__id">
                 <div class="h-world__icon">
-                  <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+                  <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
                   <span v-else>{{ s.name.charAt(0) }}</span>
                 </div>
                 <div class="h-world__id-txt">
                   <h3 class="h-world__name">{{ s.name }}</h3>
                   <div class="h-world__chips">
+                    <span class="h-chip h-chip--acc">{{ worldTag(s, locale) }}</span>
                     <span class="h-chip">MC {{ s.mc_version }}</span>
                     <span class="h-chip">{{ s.loader }}</span>
                   </div>
@@ -657,15 +804,18 @@ onUnmounted(() => {
             </div>
 
             <div class="h-world__body">
-              <p class="h-world__desc">{{ s.description || '' }}</p>
+              <p class="h-world__desc">{{ s.description || worldTag(s, locale) }}</p>
               <div class="h-world__telemetry">
                 <div class="h-world__meta-row">
                   <span class="h-world__players" :class="{ 'is-live': s.status?.online }">
                     <span class="h-world__players-dot" />
-                    <template v-if="s.status?.online">{{ s.status.players_online }} / {{ s.status.players_max }} {{ t('servers.players') }}</template>
-                    <template v-else>—</template>
+                    <template v-if="s.status?.online && s.status.players_online > 0">{{ s.status.players_online }} / {{ s.status.players_max }} {{ t('servers.players') }}</template>
+                    <template v-else-if="s.status?.online">{{ t('servers.online') }}</template>
+                    <template v-else>{{ statusMeta(s).label }}</template>
                   </span>
-                  <span class="h-world__addr">{{ worldAddress(s) }}</span>
+                  <button type="button" class="h-world__addr" @click="copyWorldIp(s)">
+                    {{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}
+                  </button>
                 </div>
                 <div class="h-world__bar">
                   <div class="h-world__bar-fill" :style="{ width: fillPct(s) + '%' }" />
@@ -684,9 +834,9 @@ onUnmounted(() => {
         </div>
 
         <div class="h-sec-foot" data-reveal>
+          <!-- homeWorlds.details already ends with → -->
           <RouterLink to="/servers" class="h-link-arrow">
             {{ t('homeWorlds.details') }}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </RouterLink>
         </div>
       </div>
@@ -745,7 +895,8 @@ onUnmounted(() => {
         </header>
 
         <div class="h-steps" data-reveal>
-          <div class="h-step">
+          <div class="h-step void-glare void-corners">
+            <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">01</span>
             <span class="h-step__badge">01</span>
             <h3 class="h-step__title">{{ t('steps.s1title') }}</h3>
@@ -753,7 +904,8 @@ onUnmounted(() => {
             <RouterLink to="/register" class="h-step__link">{{ t('steps.s1link') }}</RouterLink>
           </div>
 
-          <div class="h-step h-step--accent">
+          <div class="h-step h-step--accent void-glare void-corners">
+            <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">02</span>
             <span class="h-step__badge">02</span>
             <h3 class="h-step__title">{{ t('steps.s2title') }}</h3>
@@ -767,7 +919,8 @@ onUnmounted(() => {
             >{{ t('steps.s2link') }}</a>
           </div>
 
-          <div class="h-step">
+          <div class="h-step void-glare void-corners">
+            <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <span class="h-step__wm" aria-hidden="true">03</span>
             <span class="h-step__badge">03</span>
             <h3 class="h-step__title">{{ t('steps.s3title') }}</h3>
@@ -783,7 +936,8 @@ onUnmounted(() => {
     <!-- ═══════════════════════ 5. STATS TELEMETRY ═══════════════════════ -->
     <section class="h-sec h-sec--tight">
       <div class="container-shell">
-        <div class="h-stats-bar" data-reveal>
+        <div class="h-stats-bar void-corners" data-reveal>
+          <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div v-if="showLiveOnline" class="h-stat h-stat--live">
             <span class="h-stat__val"><span class="h-live-dot" aria-hidden="true" />{{ totalOnline }}</span>
             <span class="h-stat__lbl">{{ t('stats.online') }}</span>
@@ -808,11 +962,13 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 6. LAUNCHER SHOWCASE ═══════════════════════ -->
+    <!-- ═══════════════════════ 6. INTERACTIVE LAUNCHER SHOWCASE ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
-        <div class="h-launcher" data-reveal>
+        <div class="h-launcher void-corners" data-reveal>
+          <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div class="h-launcher__glow" aria-hidden="true" />
+
           <div class="h-launcher__left">
             <span class="section-kicker section-kicker--light">{{ t('launcher.kicker') }}</span>
             <h2 class="h-launcher__title">{{ t('launcher.title') }}</h2>
@@ -827,23 +983,83 @@ onUnmounted(() => {
             </ul>
           </div>
 
+          <!-- Interactive Desktop Launcher Window Mockup -->
           <div class="h-launcher__right">
-            <div class="h-launcher__dock">
-              <p class="h-launcher__ready">{{ t('launcher.ready') }}</p>
-              <a
-                :href="siteConfig.launcherPortableUrl"
-                target="_blank"
-                rel="noreferrer"
-                class="h-btn-primary h-launcher__btn"
-                @click="trackLauncherDownload"
+            <div class="h-lwin">
+              <div class="h-lwin__bar">
+                <div class="h-lwin__dots" aria-hidden="true">
+                  <span /><span /><span />
+                </div>
+                <span class="h-lwin__caption">VoidRP Launcher · CoreHost</span>
+                <div class="h-lwin__os">
+                  <button
+                    type="button"
+                    class="h-lwin__os-btn"
+                    :class="{ 'is-on': launcherOs === 'win' }"
+                    @click="launcherOs = 'win'"
+                  >Win x64</button>
+                  <button
+                    type="button"
+                    class="h-lwin__os-btn"
+                    :class="{ 'is-on': launcherOs === 'linux' }"
+                    @click="launcherOs = 'linux'"
+                  >Linux</button>
+                </div>
+              </div>
+
+              <!-- Interactive world selector inside the launcher mockup -->
+              <div v-if="servers.length > 1" class="h-lwin__tabs">
+                <button
+                  v-for="s in servers"
+                  :key="s.slug"
+                  type="button"
+                  class="h-lwin__tab"
+                  :class="{ 'is-on': activeServer?.slug === s.slug }"
+                  @click="chooseWorld(s)"
+                >
+                  <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" alt="" />
+                  <span>{{ s.name.replace(/^VoidRP:\s*/i, '') }}</span>
+                </button>
+              </div>
+
+              <div
+                class="h-lwin__preview"
+                :style="{ backgroundImage: `url(${worldBannerUrl(activeServer)})` }"
               >
-                <svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                <span>{{ t('launcher.download') }}</span>
-              </a>
-              <p class="h-launcher__note">
-                {{ t('launcher.needAccount') }}
-                <RouterLink to="/register">{{ t('launcher.registerFree') }}</RouterLink>
-              </p>
+                <div class="h-lwin__preview-veil" />
+                <div class="h-lwin__preview-info">
+                  <span class="h-lwin__srv-tag">
+                    MC {{ activeServer?.mc_version || '1.21.1' }} · {{ (activeServer?.loader || 'NeoForge').toUpperCase() }} · Java {{ activeServer?.java_version || 21 }}
+                  </span>
+                  <div class="h-lwin__srv-name">{{ activeServer?.name || 'VoidRP: Evolution' }}</div>
+                </div>
+              </div>
+
+              <div class="h-lwin__body">
+                <div class="h-lwin__sync">
+                  <div class="h-lwin__sync-row">
+                    <span>{{ launcherOs === 'win' ? 'Windows 10/11 · Portable / Setup' : 'Linux AppImage / .deb · CoreHost .NET 8' }}</span>
+                    <span class="h-lwin__ready-pill">{{ t('launcher.ready') }}</span>
+                  </div>
+                  <div class="h-lwin__track"><div class="h-lwin__track-fill" /></div>
+                </div>
+
+                <a
+                  :href="siteConfig.launcherPortableUrl"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="h-btn-primary h-launcher__btn"
+                  @click="trackLauncherDownload"
+                >
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                  <span>{{ t('launcher.download') }}</span>
+                </a>
+
+                <p v-if="!isAuthenticated" class="h-launcher__note">
+                  {{ t('launcher.needAccount') }}
+                  <RouterLink to="/register">{{ t('launcher.registerFree') }}</RouterLink>
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -872,7 +1088,7 @@ onUnmounted(() => {
           <article
             v-for="(nation, i) in topNations"
             :key="nation.slug"
-            class="h-nation"
+            class="h-nation void-glare"
             :style="{ '--nc': nationAccent(nation) }"
           >
             <div class="h-nation__top">
@@ -899,9 +1115,9 @@ onUnmounted(() => {
         <p v-else class="h-empty">{{ t('topNations.noData') }}</p>
 
         <div class="h-sec-foot">
+          <!-- topNations.allRankings already ends with → -->
           <RouterLink to="/nations/rankings" class="h-link-arrow">
             {{ t('topNations.allRankings') }}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </RouterLink>
         </div>
       </div>
@@ -918,7 +1134,8 @@ onUnmounted(() => {
           </p>
         </header>
 
-        <div class="h-pulse" data-reveal>
+        <div class="h-pulse void-corners" data-reveal>
+          <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div class="h-pulse__head">
             <span class="h-pulse__title">{{ t('pulse.topPlayers') }}</span>
             <div class="h-pulse__tabs">
@@ -940,9 +1157,10 @@ onUnmounted(() => {
 
           <template v-if="soloTop && topEntries.length >= 3">
             <div class="h-podium">
-              <div
+              <RouterLink
                 v-for="p in podium"
                 :key="p.rank"
+                :to="`/u/${p.minecraft_nickname}`"
                 class="h-pod"
                 :class="`h-pod--${p.rank}`"
               >
@@ -957,7 +1175,7 @@ onUnmounted(() => {
                 <span class="h-pod__nick">{{ p.minecraft_nickname }}</span>
                 <span class="h-pod__val">{{ fmtStatValue(p, activeCat) }}</span>
                 <span class="h-pod__pedestal">#{{ p.rank }}</span>
-              </div>
+              </RouterLink>
             </div>
 
             <ul v-if="podiumRest.length" class="h-plist">
@@ -970,7 +1188,7 @@ onUnmounted(() => {
                   loading="lazy"
                   @error="onHeadError($event, p.minecraft_nickname)"
                 />
-                <span class="h-prow__nick">{{ p.minecraft_nickname }}</span>
+                <RouterLink :to="`/u/${p.minecraft_nickname}`" class="h-prow__nick">{{ p.minecraft_nickname }}</RouterLink>
                 <span class="h-prow__val">{{ fmtStatValue(p, activeCat) }}</span>
               </li>
             </ul>
@@ -986,7 +1204,7 @@ onUnmounted(() => {
                 loading="lazy"
                 @error="onHeadError($event, p.minecraft_nickname)"
               />
-              <span class="h-prow__nick">{{ p.minecraft_nickname }}</span>
+              <RouterLink :to="`/u/${p.minecraft_nickname}`" class="h-prow__nick">{{ p.minecraft_nickname }}</RouterLink>
               <span class="h-prow__val">{{ fmtStatValue(p, activeCat) }}</span>
             </li>
           </ul>
@@ -994,7 +1212,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 9. FEATURES ═══════════════════════ -->
+    <!-- ═══════════════════════ 9. FEATURES BENTO ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
@@ -1003,49 +1221,67 @@ onUnmounted(() => {
         </header>
 
         <div class="h-feat-grid">
-          <article class="h-feat" data-reveal data-delay="0">
-            <div class="h-feat__ic h-ic--violet">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="0">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--violet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 01</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.nations') }}</h3>
             <p class="h-feat__desc">{{ t('features.nationsDesc') }}</p>
           </article>
 
-          <article class="h-feat" data-reveal data-delay="50">
-            <div class="h-feat__ic h-ic--sky">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="50">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 02</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.alliances') }}</h3>
             <p class="h-feat__desc">{{ t('features.alliancesDesc') }}</p>
           </article>
 
-          <article class="h-feat" data-reveal data-delay="100">
-            <div class="h-feat__ic h-ic--green">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="100">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 03</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.economy') }}</h3>
             <p class="h-feat__desc">{{ t('features.economyDesc') }}</p>
           </article>
 
-          <article class="h-feat" data-reveal data-delay="150">
-            <div class="h-feat__ic h-ic--amber">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="150">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 04</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.map') }}</h3>
             <p class="h-feat__desc">{{ t('features.mapDesc') }}</p>
           </article>
 
-          <article class="h-feat" data-reveal data-delay="200">
-            <div class="h-feat__ic h-ic--rose">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="200">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 05</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.profiles') }}</h3>
             <p class="h-feat__desc">{{ t('features.profilesDesc') }}</p>
           </article>
 
-          <article class="h-feat" data-reveal data-delay="250">
-            <div class="h-feat__ic h-ic--indigo">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <article class="h-feat void-glare" data-reveal data-delay="250">
+            <div class="h-feat__top">
+              <div class="h-feat__ic h-ic--indigo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </div>
+              <span class="h-feat__idx">SYS · 06</span>
             </div>
             <h3 class="h-feat__title">{{ t('features.design') }}</h3>
             <p class="h-feat__desc">{{ t('features.designDesc') }}</p>
@@ -1054,7 +1290,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 10. GAMEPLAY ═══════════════════════ -->
+    <!-- ═══════════════════════ 10. GAMEPLAY PATHS ═══════════════════════ -->
     <section class="h-sec">
       <div class="container-shell">
         <header class="h-head" data-reveal>
@@ -1063,7 +1299,8 @@ onUnmounted(() => {
         </header>
 
         <div class="h-gp-grid">
-          <article class="h-gp h-gp--red" data-reveal data-delay="0">
+          <article class="h-gp h-gp--red void-glare" data-reveal data-delay="0">
+            <span class="h-gp__roman" aria-hidden="true">I</span>
             <div class="h-gp__ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243zm9.9-9.9a3 3 0 1 0-4.243-4.243 3 3 0 0 0 4.243 4.243z"/></svg>
             </div>
@@ -1071,7 +1308,8 @@ onUnmounted(() => {
             <p class="h-gp__desc">{{ t('gameplay.warDesc') }}</p>
           </article>
 
-          <article class="h-gp h-gp--amber" data-reveal data-delay="60">
+          <article class="h-gp h-gp--amber void-glare" data-reveal data-delay="60">
+            <span class="h-gp__roman" aria-hidden="true">II</span>
             <div class="h-gp__ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
             </div>
@@ -1079,7 +1317,8 @@ onUnmounted(() => {
             <p class="h-gp__desc">{{ t('gameplay.buildDesc') }}</p>
           </article>
 
-          <article class="h-gp h-gp--cyan" data-reveal data-delay="120">
+          <article class="h-gp h-gp--cyan void-glare" data-reveal data-delay="120">
+            <span class="h-gp__roman" aria-hidden="true">III</span>
             <div class="h-gp__ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
             </div>
@@ -1087,7 +1326,8 @@ onUnmounted(() => {
             <p class="h-gp__desc">{{ t('gameplay.exploreDesc') }}</p>
           </article>
 
-          <article class="h-gp h-gp--violet" data-reveal data-delay="180">
+          <article class="h-gp h-gp--violet void-glare" data-reveal data-delay="180">
+            <span class="h-gp__roman" aria-hidden="true">IV</span>
             <div class="h-gp__ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
             </div>
@@ -1098,22 +1338,54 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- ═══════════════════════ 11. BATTLE PASS ═══════════════════════ -->
+    <!-- ═══════════════════════ 11. INTERACTIVE BATTLE PASS TRACK ═══════════════════════ -->
     <section v-if="feat('battlepass')" class="h-sec">
       <div class="container-shell">
-        <div class="h-bp" data-reveal>
+        <div class="h-bp void-corners" data-reveal>
+          <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div class="h-bp__glow" aria-hidden="true" />
+
           <div class="h-bp__body">
             <span class="section-kicker section-kicker--gold">{{ t('battlepassTeaser.kicker') }}</span>
             <h2 class="h-bp__title">{{ t('battlepassTeaser.title') }}</h2>
             <p class="h-bp__desc">{{ t('battlepassTeaser.desc') }}</p>
+            <!-- battlepassTeaser.link already contains → -->
             <RouterLink to="/battlepass" class="h-bp__btn">
               {{ t('battlepassTeaser.link') }}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
             </RouterLink>
           </div>
-          <div class="h-bp__emblem" aria-hidden="true">
-            <div class="h-bp__ring">★</div>
+
+          <!-- Interactive Seasonal Tier Track Preview -->
+          <div class="h-bp__track">
+            <div class="h-bp__track-head">
+              <span>SEASON REWARD TRACK</span>
+              <span class="h-bp__track-xp">{{ bpPreviewTiers[activeBpTier].name }}</span>
+            </div>
+
+            <div class="h-bp__tiers">
+              <button
+                v-for="(tier, idx) in bpPreviewTiers"
+                :key="tier.lvl"
+                type="button"
+                class="h-bp__tier"
+                :class="[{ 'is-on': activeBpTier === idx }, tier.tag === 'PREMIUM' ? 'is-prem' : 'is-free']"
+                @mouseenter="activeBpTier = idx"
+                @click="activeBpTier = idx"
+              >
+                <span class="h-bp__tier-tag">{{ tier.tag }}</span>
+                <span class="h-bp__tier-ic">{{ tier.icon }}</span>
+                <span class="h-bp__tier-lvl">LVL {{ tier.lvl }}</span>
+              </button>
+            </div>
+
+            <div class="h-bp__spotlight">
+              <span class="h-bp__spotlight-ic">{{ bpPreviewTiers[activeBpTier].icon }}</span>
+              <div class="h-bp__spotlight-txt">
+                <strong>{{ bpPreviewTiers[activeBpTier].name }}</strong>
+                <span>{{ bpPreviewTiers[activeBpTier].sub }}</span>
+              </div>
+              <span class="h-bp__spotlight-lvl">LVL {{ bpPreviewTiers[activeBpTier].lvl }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1135,7 +1407,7 @@ onUnmounted(() => {
         </div>
 
         <div class="h-shop-grid" data-reveal>
-          <RouterLink v-for="p in shopProducts" :key="p.id" to="/shop" class="h-shop-card">
+          <RouterLink v-for="p in shopProducts" :key="p.id" to="/shop" class="h-shop-card void-glare">
             <div class="h-shop-card__media">
               <img v-if="p.image" :src="p.image" :alt="p.name" loading="lazy" decoding="async" />
               <div v-else class="h-shop-card__ph">★</div>
@@ -1159,8 +1431,7 @@ onUnmounted(() => {
 
         <div class="h-sec-foot">
           <RouterLink to="/shop" class="h-link-arrow">
-            {{ t('shopTeaser.all') }}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            {{ t('shopTeaser.all') }} →
           </RouterLink>
         </div>
       </div>
@@ -1207,7 +1478,8 @@ onUnmounted(() => {
         </header>
 
         <div class="h-helpers" data-reveal>
-          <article v-for="h in HELPERS" :key="h.key" class="h-helper">
+          <article v-for="h in HELPERS" :key="h.key" class="h-helper void-glare void-corners">
+            <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
             <RouterLink :to="`/u/${h.profileSlug}`" class="h-helper__head" :title="t('helpers.openProfile')">
               <img :src="playerHead(h.nickname)" :alt="h.nickname" loading="lazy" @error="onHeadError($event, h.nickname)" />
               <span class="h-helper__badge" aria-hidden="true">{{ h.icon }}</span>
@@ -1252,38 +1524,42 @@ onUnmounted(() => {
     <!-- ═══════════════════════ 16. FINAL CTA ═══════════════════════ -->
     <section class="h-sec h-sec--cta">
       <div class="container-shell">
-        <div class="h-cta" data-reveal>
+        <div class="h-cta void-corners" data-reveal>
+          <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
           <div class="h-cta__glow" aria-hidden="true" />
-          <span class="section-kicker section-kicker--light">{{ t('cta.kicker') }}</span>
-          <h2 class="h-cta__title">{{ t('cta.title') }}</h2>
-          <p class="h-cta__desc">{{ t('cta.desc') }}</p>
-          <div class="h-cta__actions">
-            <RouterLink to="/register" class="h-btn-primary">{{ t('cta.createAccount') }}</RouterLink>
-            <a
-              :href="siteConfig.launcherPortableUrl"
-              target="_blank"
-              rel="noreferrer"
-              class="h-btn-secondary"
-              @click="trackLauncherDownload"
-            >{{ t('cta.downloadLauncher') }}</a>
-            <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="h-btn-ghost">Discord ↗</a>
-          </div>
-          <div class="h-cta__links">
-            <RouterLink to="/servers">{{ t('nav.servers') }}</RouterLink>
-            <template v-if="feat('nations')">
+          <div class="h-cta__inner">
+            <span class="section-kicker section-kicker--light">{{ t('cta.kicker') }}</span>
+            <h2 class="h-cta__title">{{ t('cta.title') }}</h2>
+            <p class="h-cta__desc">{{ t('cta.desc') }}</p>
+            <div class="h-cta__actions">
+              <RouterLink v-if="!isAuthenticated" to="/register" class="h-btn-primary">{{ t('cta.createAccount') }}</RouterLink>
+              <a
+                :href="siteConfig.launcherPortableUrl"
+                target="_blank"
+                rel="noreferrer"
+                :class="isAuthenticated ? 'h-btn-primary' : 'h-btn-secondary'"
+                @click="trackLauncherDownload"
+              >{{ t('cta.downloadLauncher') }}</a>
+              <RouterLink v-if="isAuthenticated" to="/profile" class="h-btn-secondary">{{ t('auth.profile') }}</RouterLink>
+              <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="h-btn-ghost">Discord ↗</a>
+            </div>
+            <div class="h-cta__links">
+              <RouterLink to="/servers">{{ t('nav.servers') }}</RouterLink>
+              <template v-if="feat('nations')">
+                <span>·</span>
+                <RouterLink to="/nations">{{ t('cta.nations') }}</RouterLink>
+              </template>
+              <template v-if="feat('map')">
+                <span>·</span>
+                <a :href="mapUrl" target="_blank" rel="noreferrer">{{ t('cta.worldMap') }}</a>
+              </template>
+              <template v-if="feat('nations')">
+                <span>·</span>
+                <RouterLink to="/nations/rankings">{{ t('cta.ranking') }}</RouterLink>
+              </template>
               <span>·</span>
-              <RouterLink to="/nations">{{ t('cta.nations') }}</RouterLink>
-            </template>
-            <template v-if="feat('map')">
-              <span>·</span>
-              <a :href="mapUrl" target="_blank" rel="noreferrer">{{ t('cta.worldMap') }}</a>
-            </template>
-            <template v-if="feat('nations')">
-              <span>·</span>
-              <RouterLink to="/nations/rankings">{{ t('cta.ranking') }}</RouterLink>
-            </template>
-            <span>·</span>
-            <RouterLink to="/guide">{{ t('cta.guide') }}</RouterLink>
+              <RouterLink to="/guide">{{ t('cta.guide') }}</RouterLink>
+            </div>
           </div>
         </div>
       </div>
@@ -1293,22 +1569,16 @@ onUnmounted(() => {
 
 <style scoped>
 /* ══════════════════════════════════════════════════════════════════════════
-   HomeView — Atmospheric Gaming / World-First
+   HomeView v2 — Signature Atmospheric Gaming / World-First
    ══════════════════════════════════════════════════════════════════════════ */
 
-.h-root {
-  position: relative;
-}
+.h-root { position: relative; }
 
-/* Entrance & Scroll reveal */
 @keyframes h-up {
-  from { opacity: 0; transform: translateY(24px); }
+  from { opacity: 0; transform: translateY(22px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.h-in {
-  opacity: 0;
-  animation: h-up 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
+.h-in { opacity: 0; animation: h-up 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .h-in-0 { animation-delay: 0.04s; }
 .h-in-1 { animation-delay: 0.14s; }
 .h-in-2 { animation-delay: 0.24s; }
@@ -1317,42 +1587,33 @@ onUnmounted(() => {
 
 [data-reveal] {
   opacity: 0;
-  transform: translateY(26px);
+  transform: translateY(24px);
   transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
 }
-[data-reveal].is-revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
+[data-reveal].is-revealed { opacity: 1; transform: translateY(0); }
 
-.h-swap-enter-active, .h-swap-leave-active { transition: opacity 0.24s ease, transform 0.24s ease; }
+.h-swap-enter-active, .h-swap-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; }
 .h-swap-enter-from { opacity: 0; transform: translateY(5px); }
 .h-swap-leave-to   { opacity: 0; transform: translateY(-5px); }
 
 /* ── Shared section anatomy ── */
-.h-sec {
-  position: relative;
-  padding: 4.5rem 0;
-}
-.h-sec--tight { padding: 2.2rem 0; }
+.h-sec { position: relative; padding: 4.5rem 0; }
+.h-sec--tight { padding: 2rem 0; }
 .h-sec--cta { padding: 3.5rem 0 2rem; }
 .h-narrow { max-width: 820px; }
 
-.h-head {
-  text-align: center;
-  margin-bottom: 2.4rem;
-}
+.h-head { text-align: center; margin-bottom: 2.5rem; }
 .h-h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.55rem, 3.1vw, 2.35rem);
+  font-size: clamp(1.55rem, 3.1vw, 2.38rem);
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
   line-height: 1.15;
   color: #f8f9fc;
 }
 .h-sub {
-  margin: 0.7rem auto 0;
+  margin: 0.72rem auto 0;
   max-width: 38rem;
   font-size: 0.96rem;
   line-height: 1.65;
@@ -1365,11 +1626,7 @@ onUnmounted(() => {
   color: var(--acc-pale);
 }
 
-.h-sec-foot {
-  margin-top: 1.85rem;
-  display: flex;
-  justify-content: center;
-}
+.h-sec-foot { margin-top: 1.9rem; display: flex; justify-content: center; }
 .h-link-arrow {
   display: inline-flex;
   align-items: center;
@@ -1377,199 +1634,177 @@ onUnmounted(() => {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--acc-pale);
-  padding: 0.5rem 1rem;
+  padding: 0.52rem 1.08rem;
   border-radius: 999px;
-  border: 1px solid rgba(var(--acc-rgb), 0.28);
-  background: rgba(var(--acc-rgb), 0.08);
+  border: 1px solid rgba(var(--acc-rgb), 0.32);
+  background: rgba(var(--acc-rgb), 0.09);
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 .h-link-arrow:hover {
-  background: rgba(var(--acc-rgb), 0.18);
-  border-color: rgba(var(--acc-rgb), 0.5);
+  background: rgba(var(--acc-rgb), 0.2);
+  border-color: rgba(var(--acc-rgb), 0.55);
   color: #fff;
   transform: translateY(-1px);
 }
-.h-link-arrow--sm {
-  font-size: 0.8rem;
-  padding: 0.36rem 0.78rem;
-}
+.h-link-arrow--sm { font-size: 0.8rem; padding: 0.36rem 0.82rem; }
 
 .h-empty {
-  text-align: center;
-  color: var(--site-text-muted);
-  padding: 2.5rem 1rem;
-  border-radius: 18px;
+  text-align: center; color: var(--site-text-muted);
+  padding: 2.5rem 1rem; border-radius: 18px;
   border: 1px dashed rgba(255, 255, 255, 0.12);
 }
 
 /* ── Hero buttons ── */
 .h-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  padding: 0.88rem 1.65rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+  padding: 0.88rem 1.68rem;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 45%, var(--acc-deep) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 46%, var(--acc-deep) 100%);
   color: var(--acc-contrast);
-  font-weight: 800;
-  font-size: 0.94rem;
-  box-shadow: 0 14px 36px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  font-weight: 800; font-size: 0.94rem;
+  box-shadow: 0 14px 38px -6px rgba(var(--acc-rgb), 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.34);
   transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.2s ease;
 }
 .h-btn-primary:hover {
   filter: brightness(1.08);
   transform: translateY(-2px);
-  box-shadow: 0 20px 44px -6px rgba(var(--acc-rgb), 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 20px 46px -6px rgba(var(--acc-rgb), 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .h-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.88rem 1.5rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.88rem 1.52rem;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(14, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 13, 20, 0.78);
   backdrop-filter: blur(12px);
-  color: #f3f4f8;
-  font-weight: 700;
-  font-size: 0.94rem;
+  color: #f4f5f9;
+  font-weight: 700; font-size: 0.94rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
 }
 .h-btn-secondary:hover {
   border-color: rgba(var(--acc-rgb), 0.55);
-  background: rgba(var(--acc-rgb), 0.16);
+  background: rgba(var(--acc-rgb), 0.18);
   transform: translateY(-2px);
 }
 
 .h-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.88rem 1.15rem;
+  display: inline-flex; align-items: center;
+  padding: 0.88rem 1.12rem;
   border-radius: 14px;
-  color: rgba(255, 255, 255, 0.68);
-  font-weight: 700;
-  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 700; font-size: 0.92rem;
   transition: color 0.16s ease, background 0.16s ease;
 }
-.h-btn-ghost:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
-}
+.h-btn-ghost:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
 
 /* ═══════════════════════ 1. HERO ═══════════════════════ */
 .h-hero {
+  --px: 0;
+  --py: 0;
   position: relative;
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding: 7.5rem 0 4.5rem;
+  padding: 7.4rem 0 4.5rem;
   overflow: hidden;
 }
 
-.h-hero__bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
+.h-hero__bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 
 .h-hero__banner {
   position: absolute;
-  inset: 0;
-  background-color: #0b0c12;
+  inset: -24px;
+  background-color: #08090f;
   background-size: cover;
   background-position: center;
-  transform: scale(1.03);
-  filter: saturate(1.12) contrast(1.04);
+  transform: translate3d(calc(var(--px) * -12px), calc(var(--py) * -9px), 0) scale(1.03);
+  filter: saturate(1.1) contrast(1.05);
+  will-change: transform;
 }
-.h-banner-enter-active, .h-banner-leave-active {
-  transition: opacity 0.85s ease, transform 1.1s ease;
-}
-.h-banner-enter-from { opacity: 0; transform: scale(1.09); }
-.h-banner-leave-to   { opacity: 0; }
+.h-banner-enter-active, .h-banner-leave-active { transition: opacity 0.9s ease; }
+.h-banner-enter-from, .h-banner-leave-to { opacity: 0; }
 
 .h-hero__grade {
-  position: absolute;
-  inset: 0;
+  position: absolute; inset: 0;
   background:
-    radial-gradient(ellipse 80% 60% at 50% 25%, rgba(var(--acc-rgb), 0.28), transparent 68%),
-    radial-gradient(ellipse 50% 45% at 85% 80%, rgba(var(--site-gold-rgb), 0.12), transparent 65%);
+    radial-gradient(ellipse 75% 55% at 50% 24%, rgba(var(--acc-rgb), 0.24), transparent 68%),
+    radial-gradient(ellipse 50% 45% at 85% 80%, rgba(var(--site-gold-rgb), 0.1), transparent 65%);
   mix-blend-mode: screen;
 }
 
 .h-hero__vignette {
-  position: absolute;
-  inset: 0;
+  position: absolute; inset: 0;
   background:
-    linear-gradient(180deg, rgba(6, 7, 10, 0.72) 0%, rgba(6, 7, 10, 0.42) 38%, rgba(6, 7, 10, 0.78) 76%, #06070a 100%),
-    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 30%, rgba(6, 7, 10, 0.74) 100%);
+    linear-gradient(180deg, rgba(5, 6, 9, 0.68) 0%, rgba(5, 6, 9, 0.34) 40%, rgba(5, 6, 9, 0.78) 78%, #050609 100%),
+    radial-gradient(ellipse 92% 80% at 50% 45%, rgba(5, 6, 9, 0.18) 0%, rgba(5, 6, 9, 0.72) 100%);
 }
 
 .h-hero__grid {
-  position: absolute;
-  inset: 0;
-  opacity: 0.09;
+  position: absolute; inset: 0; opacity: 0.08;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.15) 1px, transparent 1px);
   background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 70% 55% at 50% 45%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 52% at 50% 44%, #000 0%, transparent 78%);
 }
 
-.h-hero__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
+.h-hero__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .h-hero__inner {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 2.5rem;
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 2.35rem;
 }
 
-.h-hero__content {
-  max-width: 52rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.h-hero__content { max-width: 54rem; display: flex; flex-direction: column; align-items: center; }
+
+.h-hero__top-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.55rem;
 }
 
 .h-hero__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
+  display: inline-flex; align-items: center; gap: 0.55rem;
   padding: 0.42rem 0.95rem;
   border-radius: 999px;
-  border: 1px solid rgba(var(--acc-rgb), 0.38);
-  background: rgba(10, 11, 16, 0.72);
+  border: 1px solid rgba(var(--acc-rgb), 0.42);
+  background: rgba(9, 10, 15, 0.78);
   backdrop-filter: blur(12px);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--acc-pale);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.h-news-flash {
+  display: inline-flex; align-items: center; gap: 0.48rem;
+  padding: 0.38rem 0.85rem 0.38rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 12, 18, 0.78);
+  backdrop-filter: blur(12px);
+  font-size: 0.76rem; font-weight: 600; color: #e6e9f4;
+  transition: border-color 0.18s ease, transform 0.16s ease;
+}
+.h-news-flash:hover {
+  border-color: rgba(var(--site-gold-rgb), 0.5);
+  transform: translateY(-1px);
+}
+.h-news-flash__tag {
+  padding: 0.12rem 0.46rem; border-radius: 999px;
+  background: #f5b942; color: #1c1200;
+  font-family: var(--font-mono); font-size: 0.64rem; font-weight: 800;
+}
+.h-news-flash__title {
+  max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 .h-live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
-  flex-shrink: 0;
-  display: inline-block;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+  flex-shrink: 0; display: inline-block;
   animation: h-pulse 2.2s ease-in-out infinite;
 }
 @keyframes h-pulse {
@@ -1580,17 +1815,17 @@ onUnmounted(() => {
 .h-hero__title {
   margin: 1.35rem 0 0;
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 5.2vw, 4.1rem);
+  font-size: clamp(2.15rem, 5.1vw, 4.15rem);
   font-weight: 900;
   line-height: 1.07;
   letter-spacing: -0.035em;
   color: #fff;
-  text-shadow: 0 12px 44px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 14px 48px rgba(0, 0, 0, 0.78);
 }
 
 .h-hero__title-accent {
   display: block;
-  margin-top: 0.15rem;
+  margin-top: 0.16rem;
   background: linear-gradient(95deg, #ffffff 0%, var(--acc-pale) 48%, #fde68a 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -1602,127 +1837,84 @@ onUnmounted(() => {
   max-width: 39rem;
   font-size: clamp(0.98rem, 1.3vw, 1.12rem);
   line-height: 1.72;
-  color: rgba(235, 238, 248, 0.82);
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+  color: rgba(238, 240, 248, 0.86);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
 }
 
 .h-hero__cta {
   margin-top: 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem;
 }
 
 .h-hero__meta {
   margin-top: 1.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
   gap: 0.55rem 0.95rem;
-  font-size: 0.82rem;
-  color: var(--site-text-2);
+  font-size: 0.82rem; color: var(--site-text-2);
 }
 
 .h-ip-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.36rem 0.78rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(11, 12, 18, 0.72);
-  color: #f3f4f8;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.38rem 0.82rem; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 11, 17, 0.78);
+  color: #f3f4f8; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease;
 }
-.h-ip-pill:hover {
-  border-color: rgba(var(--acc-rgb), 0.5);
-  background: rgba(var(--acc-rgb), 0.16);
-}
+.h-ip-pill:hover { border-color: rgba(var(--acc-rgb), 0.55); background: rgba(var(--acc-rgb), 0.18); }
 .h-ip-pill .is-ok { color: #34d399; }
 
 .h-meta-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: #e4e7f2;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-family: var(--font-mono); font-size: 0.78rem; color: #e4e7f2;
 }
-.h-meta-link {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--site-text-2);
-  transition: color 0.15s ease;
-}
+.h-meta-link { font-size: 0.82rem; font-weight: 600; color: var(--site-text-2); transition: color 0.15s ease; }
 .h-meta-link:hover { color: var(--acc-pale); }
 
 /* World switcher dock */
 .h-dock {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.65rem;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem;
   padding: 0.5rem;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(9, 10, 15, 0.74);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(8, 9, 14, 0.78);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .h-dock__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.9rem 0.5rem 0.55rem;
-  border-radius: 13px;
-  border: 1px solid transparent;
+  display: inline-flex; align-items: center; gap: 0.68rem;
+  padding: 0.5rem 0.92rem 0.5rem 0.54rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(255, 255, 255, 0.03);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
+  cursor: pointer; text-align: left;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
 }
 .h-dock__item:hover {
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 48%, transparent);
   background: rgba(255, 255, 255, 0.07);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 .h-dock__item.is-active {
-  border-color: rgba(var(--acc-rgb), 0.55);
-  background: rgba(var(--acc-rgb), 0.18);
-  box-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25);
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 70%, #fff 15%);
+  background: color-mix(in srgb, var(--w-acc, var(--acc)) 22%, rgba(12, 13, 20, 0.9));
+  box-shadow: 0 8px 28px -6px color-mix(in srgb, var(--w-acc, var(--acc)) 55%, transparent);
 }
 
 .h-dock__icon {
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  width: 2.35rem; height: 2.35rem; border-radius: 11px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: #12141e;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  color: var(--acc-pale);
-  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: var(--acc-pale); flex-shrink: 0;
 }
 .h-dock__icon img { width: 100%; height: 100%; object-fit: cover; }
 .h-dock__info { display: flex; flex-direction: column; }
-.h-dock__name { font-size: 0.86rem; font-weight: 700; color: #fff; line-height: 1.15; }
+.h-dock__name { font-size: 0.85rem; font-weight: 700; color: #fff; line-height: 1.15; }
 .h-dock__status {
-  margin-top: 0.18rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--site-text-muted);
+  margin-top: 0.18rem; display: inline-flex; align-items: center; gap: 0.35rem;
+  font-family: var(--font-mono); font-size: 0.69rem; color: var(--site-text-muted);
 }
 .h-dock__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .is-online { color: #6ee7b7; }
@@ -1730,13 +1922,8 @@ onUnmounted(() => {
 .is-maint { color: #fde047; }
 
 .h-hero__scroll {
-  position: absolute;
-  bottom: 1.4rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  color: rgba(255, 255, 255, 0.45);
-  animation: h-bounce 2.4s ease-in-out infinite;
+  position: absolute; bottom: 1.3rem; left: 50%; transform: translateX(-50%); z-index: 2;
+  color: rgba(255, 255, 255, 0.45); animation: h-bounce 2.4s ease-in-out infinite;
 }
 @keyframes h-bounce {
   0%, 100% { transform: translate(-50%, 0); opacity: 0.4; }
@@ -1751,177 +1938,122 @@ onUnmounted(() => {
 }
 
 .h-world {
-  display: flex;
-  flex-direction: column;
-  border-radius: 22px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+  position: relative;
+  display: flex; flex-direction: column;
+  border-radius: 22px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0b0c12;
+  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52);
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.h-world__crest {
+  position: absolute; top: 0; left: 10%; right: 10%; height: 2px; z-index: 3;
+  background: linear-gradient(90deg, transparent, var(--w-acc, var(--acc)), transparent);
+  opacity: 0.75;
 }
 .h-world:hover {
   transform: translateY(-4px);
-  border-color: rgba(var(--acc-rgb), 0.36);
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 50%, rgba(255, 255, 255, 0.14));
 }
 .h-world.is-active {
-  border-color: rgba(var(--acc-rgb), 0.6);
-  box-shadow: 0 0 0 1px rgba(var(--acc-rgb), 0.3), 0 24px 60px rgba(0, 0, 0, 0.56);
+  border-color: color-mix(in srgb, var(--w-acc, var(--acc)) 70%, #fff 10%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--w-acc, var(--acc)) 35%, transparent), 0 26px 66px rgba(0, 0, 0, 0.6);
 }
-.h-world__skel-top { height: 170px; }
+.h-world__skel-top { height: 185px; }
 .h-skel-line { height: 16px; border-radius: 8px; }
 .h-skel-line--short { width: 55%; }
 
 .h-world__cover {
-  position: relative;
-  min-height: 175px;
-  padding: 1.15rem 1.25rem;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
+  position: relative; min-height: 190px; padding: 1.2rem 1.3rem;
+  display: flex; align-items: flex-end; overflow: hidden;
 }
 .h-world__img {
-  position: absolute;
-  inset: 0;
+  position: absolute; inset: 0;
   background: linear-gradient(135deg, rgba(var(--acc-rgb), 0.35), #0e1018 70%);
-  background-size: cover;
-  background-position: center;
-  transition: transform 0.5s ease;
+  background-size: cover; background-position: center;
+  transition: transform 0.55s ease;
 }
-.h-world:hover .h-world__img { transform: scale(1.05); }
+.h-world:hover .h-world__img { transform: scale(1.06); }
 .h-world__veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(8, 9, 14, 0.12) 0%, rgba(12, 13, 19, 0.65) 55%, #0c0d13 100%);
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(6, 7, 10, 0.14) 0%, rgba(11, 12, 18, 0.62) 56%, #0b0c12 100%);
 }
 
 .h-status {
-  position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  padding: 0.3rem 0.68rem;
-  border-radius: 999px;
-  background: rgba(6, 7, 10, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: absolute; top: 0.9rem; right: 0.9rem; z-index: 2;
+  display: inline-flex; align-items: center; gap: 0.38rem;
+  padding: 0.3rem 0.7rem; border-radius: 999px;
+  background: rgba(5, 6, 9, 0.8); border: 1px solid rgba(255, 255, 255, 0.11);
   backdrop-filter: blur(8px);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-family: var(--font-mono); font-size: 0.69rem; font-weight: 700;
 }
 .h-status__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 .h-world__id {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  width: 100%;
-  min-width: 0;
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 0.85rem; width: 100%; min-width: 0;
 }
 .h-world__icon {
-  width: 3.3rem;
-  height: 3.3rem;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #12141e;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--acc-pale);
-  flex-shrink: 0;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  width: 3.4rem; height: 3.4rem; border-radius: 14px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: #12141e;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: var(--acc-pale);
+  flex-shrink: 0; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
 }
 .h-world__icon img { width: 100%; height: 100%; object-fit: cover; }
 .h-world__id-txt { min-width: 0; flex: 1; }
 .h-world__name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; color: #fff;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.h-world__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.h-world__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.38rem; }
 .h-chip {
-  padding: 0.16rem 0.55rem;
-  border-radius: 999px;
+  padding: 0.16rem 0.56rem; border-radius: 999px;
   background: rgba(255, 255, 255, 0.09);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: #dce0ec;
+  font-family: var(--font-mono); font-size: 0.67rem; font-weight: 600; color: #dce0ec;
+}
+.h-chip--acc {
+  background: color-mix(in srgb, var(--w-acc, var(--acc)) 24%, rgba(0, 0, 0, 0.5));
+  border: 1px solid color-mix(in srgb, var(--w-acc, var(--acc)) 45%, transparent);
+  color: #fff;
 }
 
 .h-world__body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 0.85rem 1.25rem 1.35rem;
-  flex: 1;
+  display: flex; flex-direction: column; gap: 1rem;
+  padding: 0.85rem 1.3rem 1.35rem; flex: 1;
 }
-.h-world__desc {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  color: var(--site-text-muted);
-}
-.h-world__telemetry { display: flex; flex-direction: column; gap: 0.45rem; }
+.h-world__desc { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--site-text-muted); }
+.h-world__telemetry { display: flex; flex-direction: column; gap: 0.48rem; }
 .h-world__meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  font-family: var(--font-mono); font-size: 0.75rem;
 }
-.h-world__players {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--site-text-muted);
-}
+.h-world__players { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--site-text-muted); }
 .h-world__players.is-live { color: #6ee7b7; }
 .h-world__players-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.h-world__addr { color: var(--site-text-dim); }
-.h-world__bar {
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  overflow: hidden;
+.h-world__addr {
+  padding: 0.18rem 0.52rem; border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--site-text-2); cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
+.h-world__addr:hover { border-color: var(--w-acc, var(--acc)); color: #fff; }
+.h-world__bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
 .h-world__bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--acc), #34d399);
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--w-acc, var(--acc)), #34d399);
   transition: width 0.5s ease;
 }
 .h-world__btn {
-  margin-top: auto;
-  width: 100%;
-  padding: 0.78rem;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: #f0f2f8;
-  font-weight: 700;
-  font-size: 0.9rem;
-  cursor: pointer;
+  margin-top: auto; width: 100%; padding: 0.78rem;
+  border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05); color: #f0f2f8;
+  font-weight: 700; font-size: 0.9rem; cursor: pointer;
   transition: background 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
 }
-.h-world__btn:hover { background: rgba(255, 255, 255, 0.1); }
+.h-world__btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--w-acc, var(--acc)); }
 .h-world__btn.is-active {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
   background: linear-gradient(180deg, var(--acc-soft), var(--acc) 55%, var(--acc-deep));
   color: var(--acc-contrast);
   box-shadow: 0 10px 26px -8px rgba(var(--acc-rgb), 0.65);
@@ -1929,596 +2061,373 @@ onUnmounted(() => {
 
 /* ═══════════════════════ 3. GALLERY ═══════════════════════ */
 .h-gallery {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 175px;
-  gap: 0.85rem;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 175px; gap: 0.85rem;
 }
 .h-gcell {
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 18px;
-  overflow: hidden;
-  padding: 0;
-  background: #0d0e14;
-  cursor: pointer;
+  position: relative; border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px; overflow: hidden; padding: 0; background: #0d0e14; cursor: pointer;
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 .h-gcell--0 { grid-column: span 2; grid-row: span 2; }
 .h-gcell--3 { grid-column: span 2; }
-.h-gcell:hover {
-  border-color: rgba(var(--acc-rgb), 0.5);
-  transform: translateY(-2px);
-}
+.h-gcell:hover { border-color: rgba(var(--acc-rgb), 0.55); transform: translateY(-2px); }
 .h-gstack { position: relative; width: 100%; height: 100%; }
 .h-glayer {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: scale(1.04);
+  position: absolute; inset: 0; opacity: 0; transform: scale(1.04);
   transition: opacity 0.85s ease, transform 0.85s ease;
 }
 .h-glayer.is-active { opacity: 1; transform: scale(1); }
 .h-glayer img { width: 100%; height: 100%; object-fit: cover; }
 .h-gzoom {
-  position: absolute;
-  right: 0.7rem;
-  bottom: 0.7rem;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 11px;
-  background: rgba(6, 7, 10, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  transform: scale(0.9);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  position: absolute; right: 0.7rem; bottom: 0.7rem;
+  width: 2.2rem; height: 2.2rem; border-radius: 11px;
+  background: rgba(6, 7, 10, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff; display: grid; place-items: center;
+  opacity: 0; transform: scale(0.9); transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .h-gcell:hover .h-gzoom { opacity: 1; transform: scale(1); }
 
 .h-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 150;
-  background: rgba(4, 5, 8, 0.9);
-  backdrop-filter: blur(16px);
-  display: grid;
-  place-items: center;
-  padding: 2rem;
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(4, 5, 8, 0.9); backdrop-filter: blur(16px);
+  display: grid; place-items: center; padding: 2rem;
 }
 .h-lightbox__img {
-  max-width: min(94vw, 1280px);
-  max-height: 88vh;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  max-width: min(94vw, 1280px); max-height: 88vh;
+  border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8);
 }
 .h-lightbox__close {
-  position: fixed;
-  top: 1.4rem;
-  right: 1.4rem;
-  width: 2.8rem;
-  height: 2.8rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(14, 15, 22, 0.86);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+  position: fixed; top: 1.4rem; right: 1.4rem;
+  width: 2.8rem; height: 2.8rem; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(14, 15, 22, 0.86);
+  color: #fff; display: grid; place-items: center; cursor: pointer;
 }
 .h-lb-enter-active, .h-lb-leave-active { transition: opacity 0.2s ease; }
 .h-lb-enter-from, .h-lb-leave-to { opacity: 0; }
 
 /* ═══════════════════════ 4. STEPS ═══════════════════════ */
-.h-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.15rem;
-}
+.h-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
 .h-step {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding: 1.65rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: 1.75rem; border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0b0c12;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
-.h-step:hover {
-  border-color: rgba(var(--acc-rgb), 0.4);
-  transform: translateY(-3px);
-}
+.h-step:hover { border-color: rgba(var(--acc-rgb), 0.42); transform: translateY(-3px); }
 .h-step--accent {
-  border-color: rgba(var(--acc-rgb), 0.38);
-  background:
-    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(var(--acc-rgb), 0.18), transparent 72%),
-    #0d0e15;
+  border-color: rgba(var(--acc-rgb), 0.42);
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(var(--acc-rgb), 0.2), transparent 72%), #0c0d15;
 }
 .h-step__wm {
-  position: absolute;
-  right: 1rem;
-  top: 0.4rem;
-  font-family: var(--font-display);
-  font-size: 4.5rem;
-  font-weight: 900;
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.035);
-  pointer-events: none;
+  position: absolute; right: 1.1rem; top: 0.5rem;
+  font-family: var(--font-display); font-size: 4.5rem; font-weight: 900; line-height: 1;
+  color: rgba(255, 255, 255, 0.035); pointer-events: none;
 }
 .h-step__badge {
-  display: inline-grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 10px;
-  background: rgba(var(--acc-rgb), 0.16);
-  border: 1px solid rgba(var(--acc-rgb), 0.34);
-  color: var(--acc-pale);
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 700;
+  display: inline-grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: 11px;
+  background: rgba(var(--acc-rgb), 0.16); border: 1px solid rgba(var(--acc-rgb), 0.36);
+  color: var(--acc-pale); font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700;
 }
-.h-step__title {
-  margin: 1.1rem 0 0;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #fff;
-}
-.h-step__desc {
-  margin: 0.55rem 0 1.25rem;
-  font-size: 0.9rem;
-  line-height: 1.65;
-  color: var(--site-text-muted);
-  flex: 1;
-}
-.h-step__link {
-  width: fit-content;
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--acc-pale);
-  transition: color 0.15s ease;
-}
+.h-step__title { margin: 1.1rem 0 0; font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: #fff; }
+.h-step__desc { margin: 0.55rem 0 1.3rem; font-size: 0.9rem; line-height: 1.65; color: var(--site-text-muted); flex: 1; }
+.h-step__link { width: fit-content; font-size: 0.86rem; font-weight: 700; color: var(--acc-pale); transition: color 0.15s ease; }
 .h-step__link:hover { color: #fff; }
 .h-step__ip {
-  width: fit-content;
-  padding: 0.34rem 0.72rem;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--site-text-2);
-  cursor: pointer;
+  width: fit-content; padding: 0.36rem 0.78rem; border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.11); background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-mono); font-size: 0.76rem; color: var(--site-text-2); cursor: pointer;
 }
-.h-step__ip:hover { border-color: rgba(var(--acc-rgb), 0.45); color: #fff; }
+.h-step__ip:hover { border-color: rgba(var(--acc-rgb), 0.5); color: #fff; }
 
 /* ═══════════════════════ 5. STATS BAR ═══════════════════════ */
 .h-stats-bar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  position: relative;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.09);
   background:
-    radial-gradient(ellipse 60% 100% at 50% 0%, rgba(var(--acc-rgb), 0.14), transparent 75%),
-    #0b0c12;
+    radial-gradient(ellipse 60% 100% at 50% 0%, rgba(var(--acc-rgb), 0.16), transparent 75%),
+    #0a0b11;
   overflow: hidden;
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.5);
 }
 .h-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1.65rem 1rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 1.7rem 1rem; border-right: 1px solid rgba(255, 255, 255, 0.06); text-align: center;
 }
 .h-stat:last-child { border-right: 0; }
 .h-stat__val {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.6vw, 2.05rem);
-  font-weight: 800;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-family: var(--font-display); font-size: clamp(1.45rem, 2.6vw, 2.1rem);
+  font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
 }
 .h-stat--live .h-stat__val { color: #6ee7b7; }
 .h-stat__lbl {
-  margin-top: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--site-text-dim);
+  margin-top: 0.42rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.12em; color: var(--site-text-dim);
 }
 
-/* ═══════════════════════ 6. LAUNCHER ═══════════════════════ */
+/* ═══════════════════════ 6. INTERACTIVE LAUNCHER SHOWCASE ═══════════════════════ */
 .h-launcher {
   position: relative;
   overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 2.2rem;
   align-items: center;
   padding: 2.5rem;
   border-radius: 26px;
-  border: 1px solid rgba(var(--acc-rgb), 0.3);
+  border: 1px solid rgba(var(--acc-rgb), 0.34);
+  background: #0b0c13;
+  box-shadow: 0 30px 76px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+/* CRITICAL: out-of-flow glow so it NEVER consumes a CSS Grid cell */
+.h-launcher__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
   background:
-    radial-gradient(ellipse 65% 80% at 15% 0%, rgba(var(--acc-rgb), 0.24), transparent 65%),
-    radial-gradient(ellipse 50% 70% at 95% 100%, rgba(var(--site-gold-rgb), 0.12), transparent 65%),
-    #0c0d14;
-  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.55);
+    radial-gradient(ellipse 65% 80% at 12% 0%, rgba(var(--acc-rgb), 0.25), transparent 65%),
+    radial-gradient(ellipse 55% 70% at 95% 100%, rgba(var(--site-gold-rgb), 0.12), transparent 65%);
+}
+.h-launcher__left,
+.h-launcher__right {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
 }
 .h-launcher__title {
-  margin: 0.35rem 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
-  font-weight: 800;
-  line-height: 1.15;
+  margin: 0.35rem 0 0; font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.2rem); font-weight: 800; line-height: 1.14; color: #fff;
+}
+.h-launcher__desc { margin: 0.85rem 0 0; font-size: 0.95rem; line-height: 1.68; color: var(--site-text-2); }
+.h-launcher__list { list-style: none; margin: 1.35rem 0 0; padding: 0; display: grid; gap: 0.68rem; }
+.h-launcher__list li { display: flex; align-items: center; gap: 0.68rem; font-size: 0.9rem; color: #e4e7f2; }
+.h-launcher__check {
+  width: 1.5rem; height: 1.5rem; border-radius: 8px;
+  background: rgba(var(--acc-rgb), 0.2); border: 1px solid rgba(var(--acc-rgb), 0.4);
+  color: var(--acc-pale); display: grid; place-items: center; flex-shrink: 0;
+}
+
+/* Interactive Desktop Launcher Window */
+.h-lwin {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(7, 8, 13, 0.9);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.h-lwin__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+.h-lwin__dots { display: flex; gap: 6px; }
+.h-lwin__dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.h-lwin__dots span:first-child { background: #f87171; }
+.h-lwin__dots span:nth-child(2) { background: #fbbf24; }
+.h-lwin__dots span:nth-child(3) { background: #34d399; }
+.h-lwin__caption { font-family: var(--font-mono); font-size: 0.7rem; color: var(--site-text-muted); }
+.h-lwin__os { display: flex; gap: 3px; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.h-lwin__os-btn {
+  padding: 0.18rem 0.48rem; border-radius: 6px; border: 0; background: transparent;
+  font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; color: var(--site-text-muted); cursor: pointer;
+}
+.h-lwin__os-btn.is-on { background: rgba(var(--acc-rgb), 0.3); color: #fff; }
+
+.h-lwin__tabs {
+  display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none;
+  padding: 0.5rem 0.8rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.h-lwin__tabs::-webkit-scrollbar { display: none; }
+.h-lwin__tab {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.3rem 0.62rem; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.03);
+  font-size: 0.74rem; font-weight: 700; color: var(--site-text-muted); white-space: nowrap; cursor: pointer;
+}
+.h-lwin__tab img { width: 15px; height: 15px; border-radius: 4px; object-fit: cover; }
+.h-lwin__tab.is-on {
+  border-color: rgba(var(--acc-rgb), 0.5);
+  background: rgba(var(--acc-rgb), 0.18);
   color: #fff;
 }
-.h-launcher__desc {
-  margin: 0.85rem 0 0;
-  font-size: 0.95rem;
-  line-height: 1.68;
-  color: var(--site-text-2);
+
+.h-lwin__preview {
+  position: relative; height: 118px;
+  background-size: cover; background-position: center;
+  display: flex; align-items: flex-end; padding: 0.85rem 1rem;
 }
-.h-launcher__list {
-  list-style: none;
-  margin: 1.35rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.65rem;
+.h-lwin__preview-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(7, 8, 13, 0.15) 0%, rgba(7, 8, 13, 0.92) 100%);
 }
-.h-launcher__list li {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.9rem;
-  color: #e4e7f2;
+.h-lwin__preview-info { position: relative; z-index: 1; }
+.h-lwin__srv-tag { font-family: var(--font-mono); font-size: 0.66rem; color: var(--acc-pale); }
+.h-lwin__srv-name { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; margin-top: 2px; }
+
+.h-lwin__body { padding: 0.95rem 1.1rem 1.15rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.h-lwin__sync { display: flex; flex-direction: column; gap: 0.42rem; }
+.h-lwin__sync-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  font-family: var(--font-mono); font-size: 0.68rem; color: var(--site-text-muted);
 }
-.h-launcher__check {
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 8px;
-  background: rgba(var(--acc-rgb), 0.2);
-  border: 1px solid rgba(var(--acc-rgb), 0.38);
-  color: var(--acc-pale);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.h-launcher__dock {
-  padding: 1.75rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(6, 7, 10, 0.74);
-  backdrop-filter: blur(14px);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-}
-.h-launcher__ready {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--site-text-muted);
-}
+.h-lwin__ready-pill { color: #6ee7b7; font-weight: 700; text-transform: uppercase; }
+.h-lwin__track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.h-lwin__track-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--acc), #34d399); }
+
 .h-launcher__btn { width: 100%; }
-.h-launcher__note {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--site-text-muted);
-}
+.h-launcher__note { margin: 0; text-align: center; font-size: 0.8rem; color: var(--site-text-muted); }
 .h-launcher__note a { color: var(--acc-pale); font-weight: 700; }
 .h-launcher__note a:hover { color: #fff; }
 
 /* ═══════════════════════ 7. TOP NATIONS ═══════════════════════ */
-.h-nations-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.15rem;
-}
+.h-nations-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
 .h-nation {
-  position: relative;
-  overflow: hidden;
-  padding: 1.45rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative; overflow: hidden;
+  padding: 1.5rem; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
   background:
-    radial-gradient(ellipse 90% 60% at 15% 0%, color-mix(in srgb, var(--nc, #7c3aed) 18%, transparent), transparent 72%),
-    #0c0d13;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+    radial-gradient(ellipse 90% 60% at 15% 0%, color-mix(in srgb, var(--nc, #8b5cf6) 20%, transparent), transparent 72%),
+    #0b0c12;
+  display: flex; flex-direction: column; gap: 0.65rem;
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
 .h-nation::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
   background: var(--nc, var(--acc));
 }
 .h-nation:hover {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--nc, #7c3aed) 48%, rgba(255, 255, 255, 0.12));
+  border-color: color-mix(in srgb, var(--nc, #8b5cf6) 52%, rgba(255, 255, 255, 0.14));
 }
 .h-nation--skel { min-height: 150px; justify-content: center; }
-
 .h-nation__top { display: flex; align-items: center; justify-content: space-between; }
 .h-rank {
-  display: inline-grid;
-  place-items: center;
-  padding: 0.22rem 0.62rem;
-  border-radius: 9px;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 800;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e4e7f2;
+  display: inline-grid; place-items: center; padding: 0.22rem 0.62rem; border-radius: 9px;
+  font-family: var(--font-mono); font-size: 0.76rem; font-weight: 800;
+  background: rgba(255, 255, 255, 0.08); color: #e4e7f2;
 }
 .h-rank--1 { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #2b1800; }
 .h-rank--2 { background: linear-gradient(135deg, #f1f5f9, #94a3b8); color: #0f172a; }
 .h-rank--3 { background: linear-gradient(135deg, #fdba74, #c26d2d); color: #261204; }
-
-.h-nation__tag {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--nc, var(--acc-pale));
-}
-.h-nation__title {
-  font-family: var(--font-display);
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: #fff;
-  transition: color 0.15s ease;
-}
+.h-nation__tag { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: var(--nc, var(--acc-pale)); }
+.h-nation__title { font-family: var(--font-display); font-size: 1.12rem; font-weight: 800; color: #fff; transition: color 0.15s ease; }
 .h-nation__title:hover { color: var(--nc, var(--acc-pale)); }
-.h-nation__meta {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.84rem;
-  color: var(--site-text-muted);
-}
+.h-nation__meta { display: flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: var(--site-text-muted); }
 .h-dot { opacity: 0.4; }
-.h-nation__bar {
-  margin-top: 0.4rem;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-}
-.h-nation__bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--nc, var(--acc));
-}
+.h-nation__bar { margin-top: 0.4rem; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.h-nation__bar-fill { height: 100%; border-radius: 999px; background: var(--nc, var(--acc)); }
 
 /* ═══════════════════════ 8. SERVER PULSE / PODIUM ═══════════════════════ */
 .h-pulse {
-  padding: 1.75rem;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+  position: relative;
+  padding: 1.85rem; border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0b0c12;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 .h-pulse__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.6rem;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 1rem; margin-bottom: 1.6rem;
 }
-.h-pulse__title {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #fff;
-}
+.h-pulse__title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; color: #fff; }
 .h-pulse__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0.25rem;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.25rem;
+  border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);
 }
 .h-ptab {
-  padding: 0.42rem 0.85rem;
-  border-radius: 9px;
-  border: 0;
-  background: transparent;
-  color: var(--site-text-muted);
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 0.42rem 0.85rem; border-radius: 9px; border: 0; background: transparent;
+  color: var(--site-text-muted); font-size: 0.82rem; font-weight: 700; cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 .h-ptab:hover { color: #fff; }
-.h-ptab.is-active {
-  background: rgba(var(--acc-rgb), 0.22);
-  color: #fff;
-}
+.h-ptab.is-active { background: rgba(var(--acc-rgb), 0.24); color: #fff; }
 
 .h-podium {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 1rem;
-  max-width: 760px;
-  margin: 0 auto 1.5rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
+  gap: 1rem; max-width: 760px; margin: 0 auto 1.5rem;
 }
 .h-pod {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 1.35rem 1rem 1rem;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.025);
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 1.35rem 1rem 1rem; border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.025);
+  text-align: center; transition: transform 0.18s ease, border-color 0.18s ease;
 }
+.h-pod:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.4); }
 .h-pod--1 {
   padding-top: 1.75rem;
-  border-color: rgba(var(--site-gold-rgb), 0.45);
-  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.16), transparent 72%), rgba(255, 255, 255, 0.03);
-  box-shadow: 0 18px 46px rgba(245, 185, 66, 0.12);
+  border-color: rgba(var(--site-gold-rgb), 0.48);
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.18), transparent 72%), rgba(255, 255, 255, 0.03);
+  box-shadow: 0 18px 46px rgba(245, 185, 66, 0.14);
 }
 .h-pod__crown { font-size: 1.45rem; line-height: 1; }
 .h-pod__ava {
-  width: 52px;
-  height: 52px;
-  margin-top: 0.65rem;
-  border-radius: 12px;
-  image-rendering: pixelated;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #141620;
+  width: 52px; height: 52px; margin-top: 0.65rem; border-radius: 12px;
+  image-rendering: pixelated; border: 1px solid rgba(255, 255, 255, 0.16); background: #141620;
 }
-.h-pod--1 .h-pod__ava {
-  width: 62px;
-  height: 62px;
-  border-color: rgba(var(--site-gold-rgb), 0.6);
-}
+.h-pod--1 .h-pod__ava { width: 64px; height: 64px; border-color: rgba(var(--site-gold-rgb), 0.65); }
 .h-pod__nick {
-  margin-top: 0.7rem;
-  font-weight: 800;
-  font-size: 0.96rem;
-  color: #fff;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: 0.7rem; font-weight: 800; font-size: 0.96rem; color: #fff;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.h-pod__val {
-  margin-top: 0.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--acc-pale);
-}
+.h-pod__val { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
 .h-pod--1 .h-pod__val { color: #fde68a; }
-.h-pod__pedestal {
-  margin-top: 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--site-text-dim);
-}
+.h-pod__pedestal { margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--site-text-dim); }
 
-.h-plist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.4rem;
-}
+.h-plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .h-prow {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.62rem 0.9rem;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.62rem 0.9rem;
+  border-radius: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background 0.15s ease;
 }
-.h-prow__rank {
-  width: 1.7rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--site-text-dim);
-  text-align: center;
-}
-.h-prow__ava {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  image-rendering: pixelated;
-  background: #141620;
-}
+.h-prow:hover { background: rgba(255, 255, 255, 0.045); }
+.h-prow__rank { width: 1.7rem; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--site-text-dim); text-align: center; }
+.h-prow__ava { width: 28px; height: 28px; border-radius: 7px; image-rendering: pixelated; background: #141620; }
 .h-prow__nick { font-weight: 700; font-size: 0.9rem; color: #f0f2f8; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.h-prow__nick:hover { color: var(--acc-pale); }
 .h-prow__val { font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--acc-pale); }
 
 /* ═══════════════════════ 9. FEATURES ═══════════════════════ */
-.h-feat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.1rem;
-}
+.h-feat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
 .h-feat {
-  padding: 1.55rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(12, 13, 19, 0.95));
+  position: relative; overflow: hidden;
+  padding: 1.6rem; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(11, 12, 18, 0.96));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.4);
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
-.h-feat:hover {
-  transform: translateY(-3px);
-  border-color: rgba(var(--acc-rgb), 0.38);
-}
+.h-feat:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.42); }
+.h-feat__top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.05rem; }
+.h-feat__idx { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.22); }
 .h-feat__ic {
-  width: 2.85rem;
-  height: 2.85rem;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 1.05rem;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  width: 2.85rem; height: 2.85rem; border-radius: 13px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.h-ic--violet { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
-.h-ic--sky    { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
-.h-ic--green  { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
-.h-ic--amber  { background: rgba(245, 185, 66, 0.14); color: #fde68a; }
-.h-ic--rose   { background: rgba(244, 63, 94, 0.14);  color: #fda4af; }
-.h-ic--indigo { background: rgba(99, 102, 241, 0.14); color: #a5b4fc; }
-
-.h-feat__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  color: #fff;
-}
-.h-feat__desc {
-  margin: 0.55rem 0 0;
-  font-size: 0.89rem;
-  line-height: 1.62;
-  color: var(--site-text-muted);
-}
+.h-ic--violet { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+.h-ic--sky    { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+.h-ic--green  { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; }
+.h-ic--amber  { background: rgba(245, 185, 66, 0.15); color: #fde68a; }
+.h-ic--rose   { background: rgba(244, 63, 94, 0.15);  color: #fda4af; }
+.h-ic--indigo { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; }
+.h-feat__title { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: #fff; }
+.h-feat__desc { margin: 0.55rem 0 0; font-size: 0.89rem; line-height: 1.62; color: var(--site-text-muted); }
 
 /* ═══════════════════════ 10. GAMEPLAY ═══════════════════════ */
-.h-gp-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.1rem;
-}
+.h-gp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
 .h-gp {
-  position: relative;
-  overflow: hidden;
-  padding: 1.6rem 1.4rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
+  position: relative; overflow: hidden;
+  padding: 1.65rem 1.45rem; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0b0c12;
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
 .h-gp:hover { transform: translateY(-4px); }
@@ -2527,186 +2436,169 @@ onUnmounted(() => {
 .h-gp--cyan   { --gpc: 56, 189, 248; }
 .h-gp--violet { --gpc: 167, 139, 250; }
 .h-gp::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 90% 60% at 20% 0%, rgba(var(--gpc), 0.18), transparent 68%);
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 20% 0%, rgba(var(--gpc), 0.2), transparent 68%);
   pointer-events: none;
 }
-.h-gp:hover { border-color: rgba(var(--gpc), 0.45); }
+.h-gp:hover { border-color: rgba(var(--gpc), 0.5); }
+.h-gp__roman {
+  position: absolute; top: 1rem; right: 1.15rem;
+  font-family: var(--font-display); font-size: 1.8rem; font-weight: 900;
+  color: rgba(var(--gpc), 0.12); pointer-events: none;
+}
 .h-gp__ic {
-  position: relative;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 14px;
-  background: rgba(var(--gpc), 0.15);
-  border: 1px solid rgba(var(--gpc), 0.32);
-  color: rgb(var(--gpc));
-  display: grid;
-  place-items: center;
-  margin-bottom: 1.1rem;
+  position: relative; width: 3rem; height: 3rem; border-radius: 14px;
+  background: rgba(var(--gpc), 0.15); border: 1px solid rgba(var(--gpc), 0.34);
+  color: rgb(var(--gpc)); display: grid; place-items: center; margin-bottom: 1.1rem;
 }
-.h-gp__title {
-  position: relative;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  color: #fff;
-}
-.h-gp__desc {
-  position: relative;
-  margin: 0.55rem 0 0;
-  font-size: 0.88rem;
-  line-height: 1.62;
-  color: var(--site-text-muted);
-}
+.h-gp__title { position: relative; margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: #fff; }
+.h-gp__desc { position: relative; margin: 0.55rem 0 0; font-size: 0.88rem; line-height: 1.62; color: var(--site-text-muted); }
 
-/* ═══════════════════════ 11. BATTLE PASS ═══════════════════════ */
+/* ═══════════════════════ 11. INTERACTIVE BATTLE PASS ═══════════════════════ */
 .h-bp {
   position: relative;
   overflow: hidden;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 2.4rem 2.6rem;
+  gap: 2.2rem;
+  padding: 2.5rem;
   border-radius: 26px;
-  border: 1px solid rgba(var(--site-gold-rgb), 0.34);
+  border: 1px solid rgba(var(--site-gold-rgb), 0.36);
+  background: #0c0c12;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+/* CRITICAL: out-of-flow glow */
+.h-bp__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
   background:
-    radial-gradient(ellipse 65% 85% at 90% 50%, rgba(var(--site-gold-rgb), 0.22), transparent 65%),
-    radial-gradient(ellipse 55% 75% at 10% 0%, rgba(var(--acc-rgb), 0.16), transparent 65%),
-    #0d0d13;
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.52);
+    radial-gradient(ellipse 65% 85% at 88% 50%, rgba(var(--site-gold-rgb), 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 75% at 10% 0%, rgba(var(--acc-rgb), 0.16), transparent 65%);
 }
-.h-bp__body { max-width: 38rem; position: relative; z-index: 1; }
+.h-bp__body,
+.h-bp__track {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
 .h-bp__title {
-  margin: 0.35rem 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
-  font-weight: 800;
-  color: #fff;
+  margin: 0.35rem 0 0; font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.8vw, 2.15rem); font-weight: 800; color: #fff;
 }
-.h-bp__desc {
-  margin: 0.75rem 0 1.4rem;
-  font-size: 0.95rem;
-  line-height: 1.65;
-  color: var(--site-text-2);
-}
+.h-bp__desc { margin: 0.75rem 0 1.45rem; font-size: 0.95rem; line-height: 1.65; color: var(--site-text-2); }
 .h-bp__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.8rem 1.45rem;
-  border-radius: 13px;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.82rem 1.5rem; border-radius: 13px;
   background: linear-gradient(180deg, #fde68a, #f5b942 55%, #d98f1a);
-  color: #201400;
-  font-weight: 800;
-  font-size: 0.92rem;
+  color: #1e1300; font-weight: 800; font-size: 0.92rem;
   box-shadow: 0 12px 30px -6px rgba(245, 185, 66, 0.55);
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 .h-bp__btn:hover { filter: brightness(1.06); transform: translateY(-2px); }
 
-.h-bp__emblem {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
+/* Interactive Tier Track */
+.h-bp__track {
+  padding: 1.25rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(7, 8, 12, 0.82);
+  backdrop-filter: blur(12px);
+  display: flex; flex-direction: column; gap: 0.9rem;
 }
-.h-bp__ring {
-  width: 6.5rem;
-  height: 6.5rem;
-  border-radius: 26px;
-  border: 1px solid rgba(var(--site-gold-rgb), 0.45);
-  background: radial-gradient(circle, rgba(var(--site-gold-rgb), 0.25), rgba(14, 13, 18, 0.9));
-  display: grid;
-  place-items: center;
-  font-size: 2.7rem;
-  color: #fde68a;
-  box-shadow: 0 0 50px rgba(var(--site-gold-rgb), 0.25);
+.h-bp__track-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em;
+  color: var(--site-text-dim);
+}
+.h-bp__track-xp { color: #fde68a; letter-spacing: 0.02em; }
+
+.h-bp__tiers {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem;
+}
+.h-bp__tier {
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  padding: 0.7rem 0.45rem; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.h-bp__tier:hover { transform: translateY(-2px); }
+.h-bp__tier.is-on.is-free {
+  border-color: rgba(var(--acc-rgb), 0.6);
+  background: rgba(var(--acc-rgb), 0.16);
+}
+.h-bp__tier.is-on.is-prem {
+  border-color: rgba(var(--site-gold-rgb), 0.68);
+  background: rgba(var(--site-gold-rgb), 0.16);
+  box-shadow: 0 10px 26px -10px rgba(var(--site-gold-rgb), 0.55);
+}
+.h-bp__tier-tag {
+  font-family: var(--font-mono); font-size: 0.58rem; font-weight: 800;
+  padding: 0.1rem 0.38rem; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); color: var(--site-text-2);
+}
+.h-bp__tier.is-prem .h-bp__tier-tag { background: rgba(var(--site-gold-rgb), 0.22); color: #fde68a; }
+.h-bp__tier-ic { font-size: 1.55rem; line-height: 1.1; }
+.h-bp__tier-lvl { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: #e4e7f2; }
+
+.h-bp__spotlight {
+  display: flex; align-items: center; gap: 0.8rem;
+  padding: 0.75rem 0.95rem; border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+}
+.h-bp__spotlight-ic { font-size: 1.45rem; }
+.h-bp__spotlight-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.h-bp__spotlight-txt strong { font-size: 0.88rem; color: #fff; }
+.h-bp__spotlight-txt span { font-size: 0.76rem; color: var(--site-text-muted); }
+.h-bp__spotlight-lvl {
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800;
+  color: #fde68a; padding: 0.2rem 0.55rem; border-radius: 8px;
+  background: rgba(var(--site-gold-rgb), 0.15);
 }
 
 /* ═══════════════════════ 12. SHOP SHOWCASE ═══════════════════════ */
-.h-shop-perks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.65rem;
-  margin-bottom: 1.75rem;
-}
+.h-shop-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.65rem; margin-bottom: 1.75rem; }
 .h-perk {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.42rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--site-text-2);
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.42rem 0.85rem; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);
+  font-size: 0.82rem; font-weight: 600; color: var(--site-text-2);
 }
-
-.h-shop-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.1rem;
-}
+.h-shop-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
 .h-shop-card {
-  display: flex;
-  flex-direction: column;
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
+  position: relative; display: flex; flex-direction: column;
+  border-radius: 20px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c12;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .h-shop-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(var(--site-gold-rgb), 0.45);
+  transform: translateY(-4px); border-color: rgba(var(--site-gold-rgb), 0.48);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
 }
 .h-shop-card__media {
-  position: relative;
-  aspect-ratio: 4 / 3;
+  position: relative; aspect-ratio: 4 / 3;
   background: radial-gradient(circle at 50% 45%, rgba(var(--acc-rgb), 0.16), #08090e 75%);
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  overflow: hidden;
+  display: grid; place-items: center; padding: 1rem; overflow: hidden;
 }
 .h-shop-card__media img { max-height: 100%; max-width: 100%; object-fit: contain; transition: transform 0.3s ease; }
 .h-shop-card:hover .h-shop-card__media img { transform: scale(1.06); }
 .h-shop-card__ph { font-size: 2.4rem; color: rgba(var(--site-gold-rgb), 0.5); }
 .h-shop-card__disc {
-  position: absolute;
-  top: 0.7rem;
-  right: 0.7rem;
-  padding: 0.22rem 0.55rem;
-  border-radius: 8px;
-  background: #f5b942;
-  color: #1c1200;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
+  position: absolute; top: 0.7rem; right: 0.7rem;
+  padding: 0.22rem 0.55rem; border-radius: 8px;
+  background: #f5b942; color: #1c1200; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800;
 }
-.h-shop-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 1.1rem 1.15rem 1.2rem;
-  flex: 1;
-}
+.h-shop-card__body { display: flex; flex-direction: column; gap: 0.55rem; padding: 1.1rem 1.15rem 1.2rem; flex: 1; }
 .h-shop-card__name { margin: 0; font-weight: 800; font-size: 0.98rem; color: #fff; }
 .h-shop-card__desc { margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--site-text-muted); flex: 1; }
 .h-shop-card__foot {
-  margin-top: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
 }
 .h-shop-card__price { display: flex; align-items: baseline; gap: 0.45rem; font-family: var(--font-mono); }
 .h-shop-card__cur { font-size: 1rem; font-weight: 800; color: #fde68a; }
@@ -2714,35 +2606,18 @@ onUnmounted(() => {
 .h-shop-card__buy { font-size: 0.8rem; font-weight: 700; color: var(--acc-pale); }
 
 /* ═══════════════════════ 13. TOP DONORS ═══════════════════════ */
-.h-donors {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.7rem;
-}
+.h-donors { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; }
 .h-donor {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.52rem 0.9rem 0.52rem 0.55rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 0.52rem 0.9rem 0.52rem 0.55rem; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c12;
 }
 .h-donor--1 { border-color: rgba(245, 185, 66, 0.48); background: rgba(245, 185, 66, 0.08); }
 .h-donor--2 { border-color: rgba(203, 213, 225, 0.35); }
 .h-donor--3 { border-color: rgba(234, 155, 92, 0.38); }
 .h-donor__rank {
-  width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.07);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: var(--site-text-2);
+  width: 1.55rem; height: 1.55rem; border-radius: 7px; background: rgba(255, 255, 255, 0.07);
+  display: grid; place-items: center; font-family: var(--font-mono); font-size: 0.74rem; font-weight: 800; color: var(--site-text-2);
 }
 .h-donor--1 .h-donor__rank { background: #f5b942; color: #1c1200; }
 .h-donor__ava { width: 24px; height: 24px; border-radius: 6px; image-rendering: pixelated; }
@@ -2750,46 +2625,22 @@ onUnmounted(() => {
 .h-donor__sum { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: #fde68a; }
 
 /* ═══════════════════════ 14. THANKS BOARD ═══════════════════════ */
-.h-helpers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1.15rem;
-}
+.h-helpers { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.15rem; }
 .h-helper {
-  display: flex;
-  align-items: center;
-  gap: 1.15rem;
-  max-width: 34rem;
-  width: 100%;
-  padding: 1.35rem 1.5rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: #0c0d13;
+  position: relative; display: flex; align-items: center; gap: 1.15rem;
+  max-width: 34rem; width: 100%; padding: 1.4rem 1.55rem;
+  border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.09); background: #0b0c12;
 }
 .h-helper__head {
-  position: relative;
-  width: 4rem;
-  height: 4rem;
-  flex-shrink: 0;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #141620;
-  display: block;
+  position: relative; width: 4rem; height: 4rem; flex-shrink: 0;
+  border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14); background: #141620; display: block;
 }
 .h-helper__head img { width: 100%; height: 100%; border-radius: 13px; image-rendering: pixelated; }
 .h-helper__badge {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: 999px;
-  background: #0c0d13;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  display: grid;
-  place-items: center;
-  font-size: 0.85rem;
+  position: absolute; right: -6px; bottom: -6px;
+  width: 1.65rem; height: 1.65rem; border-radius: 999px;
+  background: #0b0c12; border: 1px solid rgba(255, 255, 255, 0.14);
+  display: grid; place-items: center; font-size: 0.85rem;
 }
 .h-helper__nick { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; }
 .h-helper__nick:hover { color: var(--acc-pale); }
@@ -2799,55 +2650,22 @@ onUnmounted(() => {
 /* ═══════════════════════ 15. FAQ ═══════════════════════ */
 .h-faq { display: flex; flex-direction: column; gap: 0.65rem; }
 .h-faq__item {
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0d13;
+  border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c12;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
-.h-faq__item.is-open {
-  border-color: rgba(var(--acc-rgb), 0.38);
-  background: rgba(var(--acc-rgb), 0.06);
-}
+.h-faq__item.is-open { border-color: rgba(var(--acc-rgb), 0.42); background: rgba(var(--acc-rgb), 0.07); }
 .h-faq__q {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.1rem 1.3rem;
-  border: 0;
-  background: transparent;
-  color: #f3f4f8;
-  font-weight: 700;
-  font-size: 0.96rem;
-  text-align: left;
-  cursor: pointer;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1.12rem 1.35rem; border: 0; background: transparent;
+  color: #f3f4f8; font-weight: 700; font-size: 0.96rem; text-align: left; cursor: pointer;
 }
-.h-faq__chev {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  color: var(--site-text-muted);
-  transition: transform 0.22s ease, color 0.22s ease;
-}
-.h-faq__item.is-open .h-faq__chev {
-  transform: rotate(180deg);
-  color: var(--acc-pale);
-}
-.h-faq__a-wrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.26s ease;
-}
+.h-faq__chev { width: 18px; height: 18px; flex-shrink: 0; color: var(--site-text-muted); transition: transform 0.22s ease, color 0.22s ease; }
+.h-faq__item.is-open .h-faq__chev { transform: rotate(180deg); color: var(--acc-pale); }
+.h-faq__a-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.26s ease; }
 .h-faq__item.is-open .h-faq__a-wrap { grid-template-rows: 1fr; }
 .h-faq__a {
-  overflow: hidden;
-  margin: 0;
-  padding: 0 1.3rem;
-  font-size: 0.9rem;
-  line-height: 1.68;
-  color: var(--site-text-2);
-  transition: padding-bottom 0.26s ease;
+  overflow: hidden; margin: 0; padding: 0 1.35rem;
+  font-size: 0.9rem; line-height: 1.68; color: var(--site-text-2); transition: padding-bottom 0.26s ease;
 }
 .h-faq__item.is-open .h-faq__a { padding-bottom: 1.2rem; }
 
@@ -2858,62 +2676,45 @@ onUnmounted(() => {
   text-align: center;
   padding: 3.6rem 2rem;
   border-radius: 28px;
-  border: 1px solid rgba(var(--acc-rgb), 0.32);
+  border: 1px solid rgba(var(--acc-rgb), 0.34);
+  background: #0a0b12;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+/* CRITICAL: out-of-flow glow */
+.h-cta__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
   background:
     radial-gradient(ellipse 75% 85% at 50% 0%, rgba(var(--acc-rgb), 0.28), transparent 68%),
-    radial-gradient(ellipse 50% 60% at 85% 100%, rgba(var(--site-gold-rgb), 0.14), transparent 65%),
-    #0b0c13;
-  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.58);
+    radial-gradient(ellipse 50% 60% at 85% 100%, rgba(var(--site-gold-rgb), 0.14), transparent 65%);
 }
+.h-cta__inner { position: relative; z-index: 1; }
 .h-cta__title {
-  margin: 0.4rem auto 0;
-  max-width: 38rem;
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.4vw, 2.55rem);
-  font-weight: 900;
-  line-height: 1.12;
-  color: #fff;
+  margin: 0.4rem auto 0; max-width: 38rem;
+  font-family: var(--font-display); font-size: clamp(1.6rem, 3.4vw, 2.55rem);
+  font-weight: 900; line-height: 1.12; color: #fff;
 }
-.h-cta__desc {
-  margin: 0.9rem auto 0;
-  max-width: 34rem;
-  font-size: 0.98rem;
-  line-height: 1.65;
-  color: var(--site-text-2);
-}
-.h-cta__actions {
-  margin-top: 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
+.h-cta__desc { margin: 0.9rem auto 0; max-width: 34rem; font-size: 0.98rem; line-height: 1.65; color: var(--site-text-2); }
+.h-cta__actions { margin-top: 2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 .h-cta__links {
-  margin-top: 1.8rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.4rem 0.7rem;
-  font-size: 0.84rem;
-  color: var(--site-text-muted);
+  margin-top: 1.8rem; display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 0.4rem 0.7rem; font-size: 0.84rem; color: var(--site-text-muted);
 }
 .h-cta__links a:hover { color: #fff; }
 
 /* ═══════════════════════ RESPONSIVE ═══════════════════════ */
 @media (max-width: 1024px) {
-  .h-gp-grid,
-  .h-shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .h-launcher { grid-template-columns: 1fr; padding: 1.85rem; }
+  .h-gp-grid, .h-shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h-launcher, .h-bp { grid-template-columns: 1fr; padding: 1.85rem; }
   .h-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 165px; }
   .h-gcell--0 { grid-column: span 2; grid-row: span 2; }
   .h-gcell--3 { grid-column: span 1; }
 }
 
 @media (max-width: 820px) {
-  .h-steps,
-  .h-nations-grid,
-  .h-feat-grid { grid-template-columns: 1fr; }
-  .h-bp { flex-direction: column; text-align: center; padding: 1.9rem 1.4rem; }
+  .h-steps, .h-nations-grid, .h-feat-grid { grid-template-columns: 1fr; }
   .h-podium { grid-template-columns: 1fr; }
   .h-pod--1 { order: -1; }
 }
@@ -2921,8 +2722,8 @@ onUnmounted(() => {
 @media (max-width: 600px) {
   .h-sec { padding: 3.1rem 0; }
   .h-hero { padding: 6.4rem 0 3.5rem; min-height: auto; }
-  .h-gp-grid,
-  .h-shop-grid { grid-template-columns: 1fr; }
+  .h-gp-grid, .h-shop-grid { grid-template-columns: 1fr; }
+  .h-bp__tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .h-gallery { grid-template-columns: 1fr; grid-auto-rows: 190px; }
   .h-gcell--0 { grid-column: span 1; grid-row: span 1; }
   .h-stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

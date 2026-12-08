@@ -451,13 +451,13 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
 <style scoped>
 .na-page { padding-block: 24px 48px; }
 .na {
-  --n-surface: rgba(19, 16, 33, 0.8);
-  --n-line: rgba(255, 255, 255, 0.08);
+  --n-surface: #0b0c12;
+  --n-line: rgba(255, 255, 255, 0.085);
   --n-line-2: rgba(255, 255, 255, 0.14);
-  --n-text: #eeecf7;
-  --n-muted: #9d99b6;
+  --n-text: #f4f5f9;
+  --n-muted: #8b91a6;
   --n-green: #34d399;
-  --n-gold: #f2c14e;
+  --n-gold: #f5b942;
   color: var(--n-text);
   display: flex;
   flex-direction: column;
@@ -470,18 +470,18 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
   backdrop-filter: blur(18px); box-shadow: 0 30px 80px -40px var(--na-accent-glow);
 }
 .na-banner { position: relative; aspect-ratio: 4 / 1; min-height: 170px; max-height: 300px; background-size: cover; background-position: center; }
-.na-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(19, 16, 33, 0) 62%, rgba(19, 16, 33, 0.5) 100%); }
+.na-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 12, 18, 0) 58%, rgba(11, 12, 18, 0.72) 100%); }
 .na-id { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: end; padding: 18px 32px 22px; }
 .na-emblem {
-  width: 144px; height: 144px; margin-top: -96px; border-radius: 30px; overflow: hidden; flex: none;
-  display: grid; place-items: center; background: #15122a; border: 5px solid #15122a;
-  box-shadow: 0 0 0 1px var(--na-accent-line), 0 24px 48px rgba(0, 0, 0, 0.5), 0 0 60px -10px var(--na-accent-glow);
+  width: 144px; height: 144px; margin-top: -96px; border-radius: 26px; overflow: hidden; flex: none;
+  display: grid; place-items: center; background: #131520; border: 5px solid #0b0c12;
+  box-shadow: 0 0 0 1px var(--na-accent-line), 0 24px 48px rgba(0, 0, 0, 0.55), 0 0 60px -10px var(--na-accent-glow);
   font-size: 2.8rem; font-weight: 900; color: var(--na-accent-ui);
 }
 .na-emblem img { width: 100%; height: 100%; object-fit: cover; }
 .na-id__text { min-width: 0; }
 .na-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-.na-title { margin: 0; font-size: clamp(2rem, 1.3rem + 1.8vw, 3.1rem); font-weight: 900; line-height: 1; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.na-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.85rem, 1.3rem + 1.6vw, 2.8rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.028em; overflow-wrap: anywhere; color: #fff; }
 .na-tag { font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; color: var(--n-muted); }
 .na-motto { margin: 10px 0 0; max-width: 64ch; font-size: 1.02rem; line-height: 1.5; color: #d6d2ea; font-style: italic; overflow-wrap: anywhere; }
 .na-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }

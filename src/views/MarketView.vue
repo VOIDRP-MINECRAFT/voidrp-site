@@ -380,8 +380,8 @@ function timeAgo(dateStr) {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(ellipse 60% 40% at 70% 10%, rgba(139,92,246,.06) 0%, transparent 60%),
-    radial-gradient(ellipse 40% 30% at 10% 80%, rgba(16,185,129,.04) 0%, transparent 60%);
+    radial-gradient(ellipse 60% 40% at 70% 10%, rgba(var(--acc-rgb), .08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 10% 80%, rgba(52, 211, 153, .04) 0%, transparent 60%);
 }
 
 .mv__shell {
@@ -389,7 +389,7 @@ function timeAgo(dateStr) {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.05rem;
 }
 
 /* ── Hero ── */
@@ -399,9 +399,10 @@ function timeAgo(dateStr) {
   border-radius: 22px;
   padding: 2rem 2rem 1.85rem;
   background:
-    linear-gradient(135deg, rgba(18,24,48,.99) 0%, rgba(10,15,28,1) 55%, rgba(7,10,20,1) 100%);
-  border: 1px solid rgba(139,92,246,.18);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.03), 0 24px 80px rgba(0,0,0,.5);
+    radial-gradient(ellipse 70% 60% at 90% 0%, rgba(var(--acc-rgb), .2), transparent 62%),
+    #0b0c12;
+  border: 1px solid rgba(var(--acc-rgb), .28);
+  box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
 }
 
 .mv-hero__glow {
@@ -413,12 +414,12 @@ function timeAgo(dateStr) {
 .mv-hero__glow--tl {
   top: -80px; right: -80px;
   width: 380px; height: 380px;
-  background: radial-gradient(circle, rgba(139,92,246,.18) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(var(--acc-rgb), .2) 0%, transparent 65%);
 }
 .mv-hero__glow--br {
   bottom: -60px; left: -20px;
   width: 260px; height: 260px;
-  background: radial-gradient(circle, rgba(16,185,129,.1) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(52, 211, 153, .1) 0%, transparent 65%);
 }
 
 .mv-hero__inner {
@@ -431,15 +432,16 @@ function timeAgo(dateStr) {
 }
 
 .mv-title {
-  font-size: clamp(1.6rem, 4vw, 2.4rem);
-  font-weight: 900;
-  letter-spacing: -.04em;
-  color: #f1f5f9;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.6vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -.03em;
+  color: #fff;
   margin: .3rem 0 .45rem;
-  line-height: 1.05;
+  line-height: 1.08;
 }
 .mv-title__accent {
-  background: linear-gradient(90deg, #c4b5fd, #818cf8);
+  background: linear-gradient(90deg, #fff, var(--acc-pale));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -473,17 +475,17 @@ function timeAgo(dateStr) {
 .mv-badge__icon { width: .75rem; height: .75rem; flex-shrink: 0; }
 .mv-badge--emerald { color: rgb(52 211 153); background: rgba(16,185,129,.08); border-color: rgba(16,185,129,.22); }
 .mv-badge--amber { color: rgb(251 191 36); background: rgba(245,158,11,.08); border-color: rgba(245,158,11,.22); }
-.mv-badge--code { font-family: 'Courier New', monospace; color: rgb(148 163 184); background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); }
+.mv-badge--code { font-family: var(--font-mono); color: var(--site-text-2); background: rgba(255,255,255,.045); border-color: rgba(255,255,255,.1); }
 
 .mv-orders-btn {
   display: flex;
   align-items: center;
   gap: .5rem;
   padding: .65rem 1.2rem;
-  border-radius: 14px;
-  background: rgba(139,92,246,.1);
-  border: 1px solid rgba(139,92,246,.28);
-  color: rgb(196 181 253);
+  border-radius: 13px;
+  background: rgba(var(--acc-rgb), .14);
+  border: 1px solid rgba(var(--acc-rgb), .36);
+  color: var(--acc-pale);
   font-size: .82rem;
   font-weight: 700;
   text-decoration: none;
@@ -492,8 +494,8 @@ function timeAgo(dateStr) {
   white-space: nowrap;
 }
 .mv-orders-btn:hover {
-  background: rgba(139,92,246,.2);
-  border-color: rgba(139,92,246,.5);
+  background: rgba(var(--acc-rgb), .24);
+  border-color: rgba(var(--acc-rgb), .6);
   color: #fff;
   transform: translateY(-1px);
 }
@@ -524,38 +526,39 @@ function timeAgo(dateStr) {
 
 .mv-search__input {
   width: 100%;
-  min-height: 2.35rem;
-  padding: 0 2.2rem 0 2.2rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
+  min-height: 2.55rem;
+  padding: 0 2.4rem 0 2.3rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: #0b0c12;
   color: #f8fbff;
   font: inherit;
   font-size: .875rem;
   outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
-.mv-search__input::placeholder { color: rgb(100 116 139); }
+.mv-search__input::placeholder { color: var(--site-text-dim); }
 .mv-search__input:focus {
-  border-color: rgba(139,92,246,.34);
-  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+  border-color: rgba(var(--acc-rgb), .5);
+  box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .14);
 }
 
 .mv-search__count {
   position: absolute;
-  right: .55rem;
-  font-size: .75rem;
+  right: .65rem;
+  font-family: var(--font-mono);
+  font-size: .74rem;
   font-weight: 700;
-  color: rgb(139 92 246);
+  color: var(--acc-pale);
   pointer-events: none;
 }
 
 .mv-select {
-  min-height: 2.35rem;
-  padding: 0 .7rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
+  min-height: 2.55rem;
+  padding: 0 .8rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: #0b0c12;
   color: #f8fbff;
   font: inherit;
   font-size: .875rem;
@@ -564,10 +567,10 @@ function timeAgo(dateStr) {
   transition: border-color .15s;
 }
 .mv-select:focus {
-  border-color: rgba(139,92,246,.34);
-  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+  border-color: rgba(var(--acc-rgb), .5);
+  box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .14);
 }
-.mv-select option { background: #0d1117; }
+.mv-select option { background: #0b0c12; }
 
 /* ── States ── */
 .mv-loader {
@@ -674,7 +677,7 @@ function timeAgo(dateStr) {
   position: relative;
 }
 .mv-row:last-child { border-bottom: none; }
-.mv-row:hover { background: rgba(139,92,246,.05); }
+.mv-row:hover { background: rgba(var(--acc-rgb), .06); }
 .mv-row:hover .mv-item__name { color: #f1f5f9; }
 
 /* TD */
@@ -697,7 +700,7 @@ function timeAgo(dateStr) {
   border-radius: 10px;
   transition: border-color .12s;
 }
-.mv-row:hover .mv-item__icon { border-color: rgba(139,92,246,.3); }
+.mv-row:hover .mv-item__icon { border-color: rgba(var(--acc-rgb), .4); }
 
 .mv-item__body {
   display: flex;
@@ -719,8 +722,8 @@ function timeAgo(dateStr) {
 }
 .mv-item__key {
   font-size: .67rem;
-  font-family: 'Courier New', monospace;
-  color: rgb(100 116 139);
+  font-family: var(--font-mono);
+  color: var(--site-text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -739,6 +742,7 @@ function timeAgo(dateStr) {
 
 /* Prices */
 .mv-price {
+  font-family: var(--font-mono);
   font-size: .82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

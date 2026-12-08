@@ -497,8 +497,8 @@ function fmtTime(dateStr) {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(ellipse 50% 40% at 80% 5%, rgba(139,92,246,.07) 0%, transparent 60%),
-    radial-gradient(ellipse 40% 30% at 5% 90%, rgba(16,185,129,.04) 0%, transparent 60%);
+    radial-gradient(ellipse 50% 40% at 80% 5%, rgba(var(--acc-rgb), .08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 5% 90%, rgba(52, 211, 153, .04) 0%, transparent 60%);
 }
 
 .mi__shell {
@@ -540,9 +540,10 @@ function fmtTime(dateStr) {
   border-radius: 22px;
   padding: 1.85rem 2rem;
   background:
-    linear-gradient(135deg, rgba(18,24,48,.99) 0%, rgba(10,15,28,1) 55%, rgba(7,10,20,1) 100%);
-  border: 1px solid rgba(139,92,246,.18);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.025), 0 24px 80px rgba(0,0,0,.5);
+    radial-gradient(ellipse 70% 60% at 90% 0%, rgba(var(--acc-rgb), .2), transparent 62%),
+    #0b0c12;
+  border: 1px solid rgba(var(--acc-rgb), .28);
+  box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
 }
 
 .mi-hero__glow {
@@ -554,7 +555,7 @@ function fmtTime(dateStr) {
 .mi-hero__glow--tl {
   top: -80px; right: -80px;
   width: 360px; height: 360px;
-  background: radial-gradient(circle, rgba(139,92,246,.15) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(var(--acc-rgb), .18) 0%, transparent 65%);
 }
 .mi-hero__glow--br {
   bottom: -50px; left: 0;
@@ -602,17 +603,18 @@ function fmtTime(dateStr) {
 }
 
 .mi-hero__title {
-  font-size: clamp(1.3rem, 3vw, 2rem);
-  font-weight: 900;
-  letter-spacing: -.04em;
-  color: #f1f5f9;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 1.95rem);
+  font-weight: 800;
+  letter-spacing: -.028em;
+  color: #fff;
   margin: 0;
   text-transform: capitalize;
-  line-height: 1.1;
+  line-height: 1.12;
 }
 
 .mi-hero__key {
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: .72rem;
   color: rgb(100 116 139);
   margin-top: .2rem;

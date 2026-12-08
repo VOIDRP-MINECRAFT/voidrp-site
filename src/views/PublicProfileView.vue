@@ -366,14 +366,14 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
 .pp-page { padding-block: 24px 48px; }
 
 .pp {
-  --pp-bg: #0c0a16;
-  --pp-surface: rgba(19, 16, 33, 0.8);
+  --pp-bg: #050609;
+  --pp-surface: #0b0c12;
   --pp-surface-2: rgba(255, 255, 255, 0.035);
-  --pp-line: rgba(255, 255, 255, 0.08);
+  --pp-line: rgba(255, 255, 255, 0.085);
   --pp-line-2: rgba(255, 255, 255, 0.14);
-  --pp-text: #eeecf7;
-  --pp-muted: #9d99b6;
-  --pp-gold: #f2c14e;
+  --pp-text: #f4f5f9;
+  --pp-muted: #8b91a6;
+  --pp-gold: #f5b942;
   color: var(--pp-text);
   display: flex;
   flex-direction: column;
@@ -404,7 +404,7 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(19, 16, 33, 0) 62%, rgba(19, 16, 33, 0.5) 100%);
+  background: linear-gradient(180deg, rgba(11, 12, 18, 0) 58%, rgba(11, 12, 18, 0.72) 100%);
 }
 .pp-id {
   position: relative;
@@ -417,15 +417,15 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
 .pp-avatar {
   width: 152px;
   height: 152px;
-  border-radius: 28px;
+  border-radius: 26px;
   overflow: hidden;
-  background: #1a1530;
-  border: 5px solid #15122a;
-  box-shadow: 0 0 0 1px var(--pp-accent-line), 0 24px 48px rgba(0, 0, 0, 0.5), 0 0 60px -10px var(--pp-accent-glow);
+  background: #131520;
+  border: 5px solid #0b0c12;
+  box-shadow: 0 0 0 1px var(--pp-accent-line), 0 24px 48px rgba(0, 0, 0, 0.55), 0 0 60px -10px var(--pp-accent-glow);
   display: grid;
   place-items: center;
   flex: none;
-  margin-top: -96px;   /* only the avatar reaches into the cover */
+  margin-top: -96px;
 }
 .pp-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pp-avatar--pixel img { image-rendering: pixelated; }
@@ -435,11 +435,13 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--route-bg'
 .pp-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .pp-name {
   margin: 0;
-  font-size: clamp(2rem, 1.3rem + 1.7vw, 3rem);
-  line-height: 1;
-  font-weight: 900;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 1.3rem + 1.6vw, 2.75rem);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.028em;
   overflow-wrap: anywhere;
+  color: #fff;
 }
 .pp-relation {
   font-size: 0.8rem; font-weight: 700; color: #a7f3d0;

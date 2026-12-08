@@ -1,62 +1,62 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getPlayersTop } from '../services/playerStatsApi'
-import { formatNumber } from '../utils/formatters'
+import { API_BASE_URL } from '../services/apiBase'
 import { toastError } from '../services/toast'
-import { activeServer } from '../stores/serverStore.js'
+import { formatNumber } from '../utils/formatters'
+import { usePageMeta } from '../composables/usePageMeta.js'
+import { serverFeatureEnabled } from '../stores/serverStore'
 
 const { t } = useI18n()
-const loading = ref(true)
-const data = ref(null)
-const activeKey = ref(null)
+
+usePageMeta({
+  title: t('meta.playersTopTitle'),
+  description: t('meta.playersTopDesc'),
+  url: 'https://void-rp.ru/players/top',
+  breadcrumbs: [
+    { name: t('nav.home'), url: '/' },
+    { name: t('meta.playersTopTitle') },
+  ],
+})
 
 const CATEGORY_ICONS = {
   balance: '💰',
-  pvp_kills: '⚔️',
-  kd: '💀',
-  best_kill_streak: '🔥',
-  mob_kills: '🗡️',
   playtime: '⏱️',
-  blocks_broken: '⛏️',
-  blocks_placed: '🏗️',
+  kills: '⚔️',
+  kd: '🎯',
+  mob_kills: '💀',
   completed_quests: '📜',
-  deaths: '☠️',
+  blocks_mined: '⛏️',
+  blocks_placed: '🧱',
 }
 
-// Categories that only make sense when the server has the matching feature —
-// e.g. "richest" (balance) needs an economy, quests need the quests system.
 const CATEGORY_FEATURE = {
   balance: 'economy',
   completed_quests: 'quests',
 }
 
-function feat(key) {
-  const f = activeServer.value?.features
-  return !f || f[key] !== false
+const loading = ref(true)
+const data = ref(null)
+const activeKey = ref(null)
+
+const visibleCategories = computed(() =>
+  (data.value?.categories || []).filter((c) => {
+    const f = CATEGORY_FEATURE[c.key]
+    return !f || serverFeatureEnabled(f)
+  }),
+)
+
+function headUrl(nick) {
+  return `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
 }
 
-// Hide categories the active server doesn't support (by feature) or that have no
-// real data yet (all zero) — so an anarchy server doesn't show empty "richest" etc.
-const visibleCategories = computed(() => {
-  if (!data.value?.categories) return []
-  return data.value.categories.filter((c) => {
-    const req = CATEGORY_FEATURE[c.key]
-    if (req && !feat(req)) return false
-    if (!c.entries?.length) return false
-    return c.entries.some((e) => Number(e.value) > 0)
-  })
-})
-
-const RANK_MEDALS = ['🥇', '🥈', '🥉']
-
-function headUrl(nickname) {
-  return `/api/v1/public/player-head/${encodeURIComponent(nickname)}`
-}
-
-function onHeadError(e, nickname) {
-  e.currentTarget.onerror = null
-  e.currentTarget.src = `https://mc-heads.net/avatar/${encodeURIComponent(nickname)}/32`
+function onHeadError(event, nick) {
+  const img = event.target
+  if (!img.dataset.fallback) {
+    img.dataset.fallback = '1'
+    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/64`
+  }
 }
 
 function fmtValue(entry, category) {
@@ -83,6 +83,17 @@ const activeCategory = computed(() => {
   return cats.find((c) => c.key === activeKey.value) || cats[0]
 })
 
+const podiumEntries = computed(() => {
+  const e = activeCategory.value?.entries || []
+  if (e.length < 3) return []
+  return [e[1], e[0], e[2]].filter(Boolean)
+})
+
+const restEntries = computed(() => {
+  const e = activeCategory.value?.entries || []
+  return e.length >= 3 ? e.slice(3) : e
+})
+
 async function load() {
   loading.value = true
   try {
@@ -100,35 +111,28 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="py-8 md:py-10 auth-page">
+  <section class="ptop auth-page">
     <div class="container-shell">
+      <header class="ptop__head page-entry">
+        <div class="section-kicker section-kicker--gold">{{ t('playersTop.kicker') }}</div>
+        <h1 class="ptop__title">{{ t('playersTop.title') }}</h1>
+        <p class="ptop__sub">{{ t('playersTop.desc') }}</p>
+      </header>
 
-      <div class="mb-6 page-entry">
-        <div class="section-kicker !mb-2">{{ t('playersTop.kicker') }}</div>
-        <h1 class="text-3xl font-black tracking-tight text-slate-50 md:text-4xl">{{ t('playersTop.title') }}</h1>
-        <p class="mt-2 text-sm text-slate-400">{{ t('playersTop.desc') }}</p>
-      </div>
-
-      <!-- Loading skeleton -->
       <div v-if="loading" class="space-y-4">
-        <div class="skeleton h-12 rounded-2xl"></div>
-        <div class="skeleton h-72 rounded-[28px]"></div>
+        <div class="skeleton h-12 rounded-2xl" />
+        <div class="skeleton h-80 rounded-[24px]" />
       </div>
 
       <template v-else-if="visibleCategories.length">
-
         <!-- Category tabs -->
-        <div class="mb-4 flex flex-wrap gap-2">
+        <div class="ptop__tabs page-entry">
           <button
             v-for="cat in visibleCategories"
             :key="cat.key"
             type="button"
-            class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition"
-            :class="
-              activeKey === cat.key
-                ? 'bg-violet-600 text-white'
-                : 'bg-slate-800/60 text-slate-400 hover:bg-slate-700/60 hover:text-slate-200'
-            "
+            class="ptop__tab"
+            :class="{ 'is-on': activeCategory?.key === cat.key }"
             @click="activeKey = cat.key"
           >
             <span>{{ CATEGORY_ICONS[cat.key] || '🏆' }}</span>
@@ -136,73 +140,179 @@ onMounted(load)
           </button>
         </div>
 
-        <!-- Active category board -->
-        <section v-if="activeCategory" class="surface-card overflow-hidden p-0">
-          <div class="flex items-center gap-3 border-b border-slate-700/50 px-5 py-4">
-            <span class="text-2xl leading-none">{{ CATEGORY_ICONS[activeCategory.key] || '🏆' }}</span>
-            <div>
-              <h2 class="text-base font-black text-slate-50">{{ activeCategory.label }}</h2>
-              <p class="text-xs text-slate-500">{{ t('playersTop.topCount', { n: activeCategory.entries.length, unit: activeCategory.unit }) }}</p>
-            </div>
-          </div>
-
-          <div v-if="activeCategory.entries.length === 0" class="px-5 py-8 text-center text-sm text-slate-500">
-            {{ t('playersTop.noData') }}
-          </div>
-
-          <div v-else class="divide-y divide-slate-700/30">
-            <div
-              v-for="entry in activeCategory.entries"
-              :key="entry.minecraft_nickname"
-              class="flex items-center gap-3 px-5 py-3 transition hover:bg-slate-800/30"
+        <template v-if="activeCategory">
+          <!-- Top-3 Podium -->
+          <div v-if="podiumEntries.length === 3" class="ptop__podium page-entry">
+            <RouterLink
+              v-for="p in podiumEntries"
+              :key="p.minecraft_nickname"
+              :to="`/u/${p.minecraft_nickname}`"
+              class="ptop__pod void-glare"
+              :class="`ptop__pod--${p.rank}`"
             >
-              <!-- Rank -->
-              <span
-                class="w-7 shrink-0 text-center text-sm font-black"
-                :class="
-                  entry.rank === 1 ? 'text-yellow-400'
-                  : entry.rank === 2 ? 'text-slate-300'
-                  : entry.rank === 3 ? 'text-amber-600'
-                  : 'text-slate-600'
-                "
-              >
-                {{ entry.rank <= 3 ? RANK_MEDALS[entry.rank - 1] : entry.rank }}
-              </span>
-
-              <!-- Head avatar -->
+              <span class="ptop__medal">{{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}</span>
               <img
-                :src="headUrl(entry.minecraft_nickname)"
-                :alt="entry.minecraft_nickname"
-                class="h-8 w-8 shrink-0 rounded-sm"
+                :src="headUrl(p.minecraft_nickname)"
+                :alt="p.minecraft_nickname"
+                class="ptop__pod-ava"
                 loading="lazy"
-                @error="e => onHeadError(e, entry.minecraft_nickname)"
+                @error="e => onHeadError(e, p.minecraft_nickname)"
               />
-
-              <!-- Name + date -->
-              <div class="min-w-0 flex-1">
-                <router-link
-                  :to="`/u/${entry.minecraft_nickname}`"
-                  class="truncate text-sm font-semibold text-slate-100 hover:text-violet-300 transition"
-                >{{ entry.minecraft_nickname }}</router-link>
-                <p v-if="fmtDate(entry.last_seen_at)" class="text-xs text-slate-500">
-                  {{ t('playersTop.lastSeen', { date: fmtDate(entry.last_seen_at) }) }}
-                </p>
-              </div>
-
-              <!-- Value -->
-              <span class="shrink-0 text-sm font-bold" :class="entry.rank <= 3 ? 'text-slate-200' : 'text-slate-400'">
-                {{ fmtValue(entry, activeCategory) }}
-              </span>
-            </div>
+              <span class="ptop__pod-nick">{{ p.minecraft_nickname }}</span>
+              <span class="ptop__pod-val">{{ fmtValue(p, activeCategory) }}</span>
+              <span class="ptop__pod-rank">#{{ p.rank }}</span>
+            </RouterLink>
           </div>
-        </section>
 
+          <!-- Leaderboard table -->
+          <section class="surface-card ptop__board page-entry">
+            <div class="ptop__board-head">
+              <span class="ptop__board-ic">{{ CATEGORY_ICONS[activeCategory.key] || '🏆' }}</span>
+              <div>
+                <h2 class="ptop__board-title">{{ activeCategory.label }}</h2>
+                <p class="ptop__board-sub">{{ t('playersTop.topCount', { n: activeCategory.entries.length, unit: activeCategory.unit }) }}</p>
+              </div>
+            </div>
+
+            <div v-if="activeCategory.entries.length === 0" class="ptop__empty">
+              {{ t('playersTop.noData') }}
+            </div>
+
+            <div v-else-if="restEntries.length" class="ptop__rows">
+              <div
+                v-for="entry in restEntries"
+                :key="entry.minecraft_nickname"
+                class="ptop__row"
+              >
+                <span class="ptop__rank" :class="`is-r${entry.rank}`">
+                  {{ entry.rank <= 3 ? (entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉') : entry.rank }}
+                </span>
+
+                <img
+                  :src="headUrl(entry.minecraft_nickname)"
+                  :alt="entry.minecraft_nickname"
+                  class="ptop__ava"
+                  loading="lazy"
+                  @error="e => onHeadError(e, entry.minecraft_nickname)"
+                />
+
+                <div class="ptop__who">
+                  <RouterLink :to="`/u/${entry.minecraft_nickname}`" class="ptop__nick">
+                    {{ entry.minecraft_nickname }}
+                  </RouterLink>
+                  <p v-if="fmtDate(entry.last_seen_at)" class="ptop__seen">
+                    {{ t('playersTop.lastSeen', { date: fmtDate(entry.last_seen_at) }) }}
+                  </p>
+                </div>
+
+                <span class="ptop__val">{{ fmtValue(entry, activeCategory) }}</span>
+              </div>
+            </div>
+          </section>
+        </template>
       </template>
 
-      <div v-else class="surface-card p-8 text-center text-sm text-slate-500">
+      <div v-else class="surface-card p-8 text-center text-sm" style="color: var(--site-text-muted)">
         {{ t('playersTop.noDataEmpty') }}
       </div>
-
     </div>
   </section>
 </template>
+
+<style scoped>
+.ptop { padding: 2.2rem 0 4.5rem; }
+.ptop__head { margin-bottom: 1.75rem; }
+.ptop__title {
+  margin: 0; font-family: var(--font-display);
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 800; color: #fff;
+}
+.ptop__sub { margin: 0.6rem 0 0; font-size: 0.95rem; color: var(--site-text-muted); }
+
+.ptop__tabs {
+  display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1.5rem;
+}
+.ptop__tab {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.5rem 0.95rem; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(12, 13, 19, 0.85);
+  color: var(--site-text-2); font-size: 0.83rem; font-weight: 700; cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.ptop__tab:hover { color: #fff; border-color: rgba(var(--acc-rgb), 0.38); transform: translateY(-1px); }
+.ptop__tab.is-on {
+  border-color: rgba(var(--acc-rgb), 0.6);
+  background: rgba(var(--acc-rgb), 0.22);
+  color: #fff;
+  box-shadow: 0 10px 26px -10px rgba(var(--acc-rgb), 0.65);
+}
+
+.ptop__podium {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
+  gap: 1rem; margin-bottom: 1.35rem;
+}
+.ptop__pod {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: 1.4rem 1rem 1.05rem; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0b0c12; text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.ptop__pod:hover { transform: translateY(-3px); border-color: rgba(var(--acc-rgb), 0.45); }
+.ptop__pod--1 {
+  padding-top: 1.85rem;
+  border-color: rgba(var(--site-gold-rgb), 0.48);
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(var(--site-gold-rgb), 0.18), transparent 72%), #0c0c12;
+  box-shadow: 0 22px 56px rgba(245, 185, 66, 0.14);
+}
+.ptop__medal { font-size: 1.5rem; line-height: 1; }
+.ptop__pod-ava {
+  width: 54px; height: 54px; margin-top: 0.7rem; border-radius: 12px;
+  image-rendering: pixelated; border: 1px solid rgba(255, 255, 255, 0.16); background: #141620;
+}
+.ptop__pod--1 .ptop__pod-ava { width: 66px; height: 66px; border-color: rgba(var(--site-gold-rgb), 0.65); }
+.ptop__pod-nick {
+  margin-top: 0.75rem; font-weight: 800; font-size: 0.98rem; color: #fff;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ptop__pod-val { margin-top: 0.25rem; font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; color: var(--acc-pale); }
+.ptop__pod--1 .ptop__pod-val { color: #fde68a; }
+.ptop__pod-rank { margin-top: 0.7rem; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--site-text-dim); }
+
+.ptop__board { padding: 0; overflow: hidden; }
+.ptop__board-head {
+  display: flex; align-items: center; gap: 0.85rem;
+  padding: 1.1rem 1.35rem; border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ptop__board-ic { font-size: 1.55rem; line-height: 1; }
+.ptop__board-title { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; }
+.ptop__board-sub { margin: 0.15rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; color: var(--site-text-dim); }
+.ptop__empty { padding: 2.5rem 1rem; text-align: center; font-size: 0.9rem; color: var(--site-text-muted); }
+
+.ptop__rows { display: flex; flex-direction: column; }
+.ptop__row {
+  display: flex; align-items: center; gap: 0.85rem;
+  padding: 0.78rem 1.35rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  transition: background 0.14s ease;
+}
+.ptop__row:last-child { border-bottom: 0; }
+.ptop__row:hover { background: rgba(255, 255, 255, 0.03); }
+
+.ptop__rank {
+  width: 2rem; flex-shrink: 0; text-align: center;
+  font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; color: var(--site-text-dim);
+}
+.ptop__ava { width: 32px; height: 32px; border-radius: 8px; image-rendering: pixelated; background: #141620; flex-shrink: 0; }
+.ptop__who { min-width: 0; flex: 1; }
+.ptop__nick { font-size: 0.92rem; font-weight: 700; color: #f3f4f8; transition: color 0.14s ease; }
+.ptop__nick:hover { color: var(--acc-pale); }
+.ptop__seen { margin: 0.1rem 0 0; font-size: 0.74rem; color: var(--site-text-dim); }
+.ptop__val { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; color: var(--acc-pale); flex-shrink: 0; }
+
+@media (max-width: 760px) {
+  .ptop__podium { grid-template-columns: 1fr; }
+  .ptop__pod--1 { order: -1; }
+}
+</style>

@@ -7,6 +7,8 @@ import { logoutCurrentSession, useAuthStore } from '../stores/authStore'
 import { setLocale, getLocale } from '../i18n'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { hasServerGuide } from '../data/serverGuides.js'
+import { openPublicPalette } from '../stores/publicPalette'
+import { worldIconUrl, resolveServerAccent } from '../data/worldVisuals'
 
 const props = defineProps({
   overlay: { type: Boolean, default: false },
@@ -21,9 +23,13 @@ const navRef = ref(null)
 const serverMenuOpen = ref(false)
 const userMenuOpen = ref(false)
 const scrolled = ref(false)
+const scrollPct = ref(0)
 
 function onScroll() {
-  scrolled.value = window.scrollY > 24
+  const y = window.scrollY
+  scrolled.value = y > 24
+  const max = document.documentElement.scrollHeight - window.innerHeight
+  scrollPct.value = max > 120 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0
 }
 
 onMounted(() => {
@@ -46,11 +52,27 @@ const isAuthenticated = computed(() => auth.isAuthenticated.value)
 const isAdmin = computed(() => auth.isAdmin.value)
 const displayName = computed(() => auth.displayName.value || t('auth.profile'))
 const minecraftNick = computed(() => auth.state.playerAccount?.minecraft_nickname || null)
-const avatarUrl = computed(() => auth.avatarUrl.value)
+const avatarUrl = computed(() => {
+  if (auth.avatarUrl.value) return auth.avatarUrl.value
+  if (minecraftNick.value) return `/api/v1/public/player-head/${encodeURIComponent(minecraftNick.value)}`
+  return null
+})
+const avatarFallbackUsed = ref(false)
+watch(minecraftNick, () => { avatarFallbackUsed.value = false })
+
+function onAvatarError(e) {
+  if (!avatarFallbackUsed.value && minecraftNick.value) {
+    avatarFallbackUsed.value = true
+    e.target.src = `https://mc-heads.net/avatar/${encodeURIComponent(minecraftNick.value)}/64`
+  }
+}
+
 const userInitial = computed(() => {
-  const name = auth.displayName.value || ''
+  const name = minecraftNick.value || auth.displayName.value || ''
   return name.charAt(0).toUpperCase() || '?'
 })
+
+const activeServerIcon = computed(() => worldIconUrl(activeServer.value))
 
 const activeMetaLine = computed(() => {
   const s = activeServer.value
@@ -65,7 +87,6 @@ function switchLang(lang) {
   currentLang.value = lang
 }
 
-// A feature is enabled unless the active server explicitly disables it.
 function feat(key) {
   const f = activeServer.value?.features
   return !f || f[key] !== false
@@ -172,11 +193,19 @@ function closeDropdown() {
   openGroup.value = null
 }
 
+function serverStatusLine(s) {
+  if (s.maintenance) return t('servers.maintenance')
+  if (!s.status?.online) return t('servers.offline')
+  if (s.status.players_online > 0) return `${s.status.players_online}/${s.status.players_max} · ${t('servers.online')}`
+  return t('servers.online')
+}
+
 watch(() => route.fullPath, () => {
   mobileOpen.value = false
   openGroup.value = null
   serverMenuOpen.value = false
   userMenuOpen.value = false
+  onScroll()
 })
 
 async function handleLogout() {
@@ -194,6 +223,14 @@ async function handleLogout() {
   >
     <div class="vnav__container">
       <div class="vnav__bar">
+        <div class="vnav__crest" aria-hidden="true" />
+        <div
+          v-show="scrollPct > 0.5"
+          class="vnav__progress"
+          :style="{ width: scrollPct + '%' }"
+          aria-hidden="true"
+        />
+
         <!-- Brand -->
         <RouterLink to="/" class="vnav__brand">
           <span class="vnav__logo">
@@ -276,6 +313,17 @@ async function handleLogout() {
             {{ item.label }}
           </a>
 
+          <!-- Quick Command Terminal button (Ctrl+K) -->
+          <button
+            type="button"
+            class="vnav__cmd-btn"
+            title="Быстрый переход (Ctrl+K)"
+            @click="openPublicPalette"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+            <kbd class="vnav__cmd-kbd">⌘K</kbd>
+          </button>
+
           <!-- Server switcher -->
           <div v-if="serverState.list.length" class="vnav__drop-wrap">
             <button
@@ -284,9 +332,17 @@ async function handleLogout() {
               :class="{ 'is-open': serverMenuOpen }"
               @click="toggleServerMenu"
             >
+              <span v-if="activeServerIcon" class="vnav__srv-mini">
+                <img :src="activeServerIcon" :alt="activeServer?.name" />
+                <span
+                  class="vnav__srv-mini-dot"
+                  :class="activeServer?.maintenance ? 'is-maint' : activeServer?.status?.online ? 'is-online' : 'is-offline'"
+                />
+              </span>
               <span
+                v-else
                 class="vnav__srv-dot"
-                :class="activeServer?.status?.online ? 'is-online' : 'is-offline'"
+                :class="activeServer?.maintenance ? 'is-maint' : activeServer?.status?.online ? 'is-online' : 'is-offline'"
               />
               <span class="vnav__srv-name">{{ activeServer?.name || t('servers.pageTitle') }}</span>
               <svg
@@ -310,8 +366,8 @@ async function handleLogout() {
                   :class="{ 'is-active': activeServer?.slug === s.slug }"
                   @click="chooseServer(s.slug)"
                 >
-                  <span class="vnav__srv-icon">
-                    <img v-if="s.icon_url" :src="s.icon_url" :alt="s.name" />
+                  <span class="vnav__srv-icon" :style="{ borderColor: resolveServerAccent(s) + '55' }">
+                    <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
                     <span v-else>{{ s.name.charAt(0) }}</span>
                   </span>
                   <span class="vnav__menu-text">
@@ -320,8 +376,11 @@ async function handleLogout() {
                       <span v-if="s.staff_only" :title="t('servers.staffOnly')">🔒</span>
                     </span>
                     <span class="vnav__menu-desc vnav__srv-desc">
-                      <span class="vnav__srv-dot-sm" :class="s.status?.online ? 'is-online' : 'is-offline'" />
-                      {{ s.status?.online ? `${s.status.players_online}/${s.status.players_max} · ${t('servers.online')}` : t('servers.offline') }}
+                      <span
+                        class="vnav__srv-dot-sm"
+                        :class="s.maintenance ? 'is-maint' : s.status?.online ? 'is-online' : 'is-offline'"
+                      />
+                      {{ serverStatusLine(s) }}
                     </span>
                   </span>
                 </button>
@@ -346,8 +405,8 @@ async function handleLogout() {
                 :class="{ 'is-open': userMenuOpen }"
                 @click="toggleUserMenu"
               >
-                <span class="vnav__avatar">
-                  <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
+                <span class="vnav__avatar" :class="{ 'is-pixel': !auth.avatarUrl.value && minecraftNick }">
+                  <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" @error="onAvatarError" />
                   <template v-else>{{ userInitial }}</template>
                 </span>
                 <span class="vnav__user-name">{{ minecraftNick || displayName }}</span>
@@ -365,8 +424,8 @@ async function handleLogout() {
               <Transition name="vnav-drop">
                 <div v-if="userMenuOpen" class="vnav__menu vnav__menu--right vnav__user-menu">
                   <div class="vnav__user-head">
-                    <span class="vnav__avatar vnav__avatar--sm">
-                      <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
+                    <span class="vnav__avatar vnav__avatar--sm" :class="{ 'is-pixel': !auth.avatarUrl.value && minecraftNick }">
+                      <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" @error="onAvatarError" />
                       <template v-else>{{ userInitial }}</template>
                     </span>
                     <span class="vnav__user-head-text">
@@ -397,24 +456,34 @@ async function handleLogout() {
           </template>
         </div>
 
-        <!-- Mobile hamburger -->
-        <button
-          type="button"
-          class="vnav__burger"
-          :aria-expanded="mobileOpen ? 'true' : 'false'"
-          aria-label="Menu"
-          @click="mobileOpen = !mobileOpen"
-        >
-          <svg v-if="!mobileOpen" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="7" x2="21" y2="7" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="17" x2="21" y2="17" />
-          </svg>
-          <svg v-else xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+        <!-- Mobile cluster -->
+        <div class="vnav__mobile-cluster">
+          <button
+            type="button"
+            class="vnav__burger"
+            aria-label="Search"
+            @click="openPublicPalette"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="16" height="16"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button
+            type="button"
+            class="vnav__burger"
+            :aria-expanded="mobileOpen ? 'true' : 'false'"
+            aria-label="Menu"
+            @click="mobileOpen = !mobileOpen"
+          >
+            <svg v-if="!mobileOpen" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="7" x2="21" y2="7" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="17" x2="21" y2="17" />
+            </svg>
+            <svg v-else xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <!-- Mobile drawer -->
@@ -431,7 +500,7 @@ async function handleLogout() {
                 :class="{ 'is-active': activeServer?.slug === s.slug }"
                 @click="chooseServer(s.slug)"
               >
-                <span class="vnav__srv-dot-sm" :class="s.status?.online ? 'is-online' : 'is-offline'" />
+                <span class="vnav__srv-dot-sm" :class="s.maintenance ? 'is-maint' : s.status?.online ? 'is-online' : 'is-offline'" />
                 <span class="vnav__m-srv-name">{{ s.staff_only ? `🔒 ${s.name}` : s.name }}</span>
               </button>
             </div>
@@ -507,7 +576,7 @@ async function handleLogout() {
   position: sticky;
   top: 0;
   z-index: 45;
-  padding: 0.75rem 0 0.35rem;
+  padding: 0.7rem 0 0.3rem;
   transition: padding 0.22s ease;
 }
 .vnav--overlay {
@@ -516,70 +585,89 @@ async function handleLogout() {
   right: 0;
 }
 .vnav--scrolled {
-  padding-top: 0.5rem;
+  padding-top: 0.45rem;
 }
 
 .vnav__container {
-  width: min(100% - 1.5rem, 1380px);
+  width: min(100% - 1.5rem, 1440px);
   margin-inline: auto;
 }
 
 .vnav__bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 3.9rem;
-  padding: 0.45rem 0.65rem 0.45rem 0.55rem;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 3.85rem;
+  padding: 0.42rem 0.55rem;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(9, 10, 15, 0.68);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(8, 9, 14, 0.72);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .vnav--scrolled .vnav__bar {
-  background: rgba(8, 9, 14, 0.9);
-  border-color: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(7, 8, 13, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.vnav__crest {
+  position: absolute;
+  top: -1px;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--acc-pale-rgb), 0.55), transparent);
+  pointer-events: none;
+}
+
+.vnav__progress {
+  position: absolute;
+  bottom: -1px;
+  left: 14px;
+  max-width: calc(100% - 28px);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--acc), var(--acc-pale));
+  box-shadow: 0 0 10px rgba(var(--acc-rgb), 0.75);
+  pointer-events: none;
+  transition: width 0.08s linear;
 }
 
 /* ── Brand ── */
 .vnav__brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.62rem;
   min-width: 0;
   flex-shrink: 0;
-  padding: 0.15rem 0.35rem 0.15rem 0.15rem;
+  padding: 0.1rem 0.3rem 0.1rem 0.1rem;
   border-radius: 13px;
-  transition: opacity 0.16s ease;
 }
-.vnav__brand:hover { opacity: 0.94; }
 
 .vnav__logo {
   display: flex;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.42rem;
+  height: 2.42rem;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 11px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   background: #0d0e14;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .vnav__brand:hover .vnav__logo {
-  border-color: rgba(var(--acc-rgb), 0.55);
-  box-shadow: 0 6px 22px rgba(var(--acc-rgb), 0.28);
+  border-color: rgba(var(--acc-rgb), 0.6);
+  box-shadow: 0 6px 22px rgba(var(--acc-rgb), 0.34);
 }
-.vnav__logo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.vnav__logo-img { width: 100%; height: 100%; object-fit: cover; }
 
 .vnav__brand-text {
   display: flex;
@@ -588,7 +676,7 @@ async function handleLogout() {
 }
 .vnav__title {
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #fff;
@@ -596,11 +684,12 @@ async function handleLogout() {
   white-space: nowrap;
 }
 .vnav__meta {
-  margin-top: 0.15rem;
+  margin-top: 0.14rem;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   color: var(--site-text-muted);
   white-space: nowrap;
+  max-width: 11.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -609,19 +698,19 @@ async function handleLogout() {
 .vnav__nav {
   display: none;
   align-items: center;
-  gap: 0.2rem;
-  margin-left: 0.5rem;
+  gap: 0.16rem;
+  margin-left: 0.35rem;
   margin-right: auto;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .vnav__link {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  padding: 0.48rem 0.72rem;
+  gap: 0.34rem;
+  padding: 0.44rem 0.64rem;
   border-radius: 11px;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: #b4bacb;
   white-space: nowrap;
@@ -636,8 +725,9 @@ async function handleLogout() {
 }
 .vnav__link.is-active {
   color: #fff;
-  background: rgba(var(--acc-rgb), 0.15);
-  border-color: rgba(var(--acc-rgb), 0.28);
+  background: rgba(var(--acc-rgb), 0.16);
+  border-color: rgba(var(--acc-rgb), 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .vnav__link-ic {
@@ -665,6 +755,7 @@ async function handleLogout() {
 /* ── Dropdowns ── */
 .vnav__drop-wrap {
   position: relative;
+  min-width: 0;
 }
 
 .vnav__menu {
@@ -675,10 +766,10 @@ async function handleLogout() {
   min-width: 14.5rem;
   padding: 0.45rem;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(11, 12, 18, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(10, 11, 17, 0.96);
   backdrop-filter: blur(22px);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -703,12 +794,8 @@ async function handleLogout() {
   cursor: pointer;
   transition: background 0.14s ease;
 }
-.vnav__menu-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-.vnav__menu-item.is-active {
-  background: rgba(var(--acc-rgb), 0.16);
-}
+.vnav__menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+.vnav__menu-item.is-active { background: rgba(var(--acc-rgb), 0.16); }
 
 .vnav__menu-ic {
   display: flex;
@@ -726,63 +813,35 @@ async function handleLogout() {
   color: var(--acc-pale);
 }
 
-.vnav__menu-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.vnav__menu-label {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #f0f2f8;
-  white-space: nowrap;
-}
-.vnav__menu-item.is-active .vnav__menu-label {
-  color: #fff;
-}
-.vnav__menu-desc {
-  font-size: 0.74rem;
-  color: var(--site-text-muted);
-  white-space: nowrap;
-}
+.vnav__menu-text { display: flex; flex-direction: column; min-width: 0; }
+.vnav__menu-label { font-size: 0.85rem; font-weight: 700; color: #f0f2f8; white-space: nowrap; }
+.vnav__menu-item.is-active .vnav__menu-label { color: #fff; }
+.vnav__menu-desc { font-size: 0.74rem; color: var(--site-text-muted); white-space: nowrap; }
 
 .vnav__menu-item--danger .vnav__menu-label,
-.vnav__menu-item--danger .vnav__menu-ic {
-  color: #fca5a5;
-}
-.vnav__menu-item--danger:hover {
-  background: rgba(239, 68, 68, 0.12);
-}
+.vnav__menu-item--danger .vnav__menu-ic { color: #fca5a5; }
+.vnav__menu-item--danger:hover { background: rgba(239, 68, 68, 0.12); }
 
-/* Transitions */
-.vnav-drop-enter-active,
-.vnav-drop-leave-active {
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-.vnav-drop-enter-from,
-.vnav-drop-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-6px);
-}
-.vnav__menu--right.vnav-drop-enter-from,
-.vnav__menu--right.vnav-drop-leave-to {
-  transform: translateY(-6px);
-}
+.vnav-drop-enter-active, .vnav-drop-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
+.vnav-drop-enter-from, .vnav-drop-leave-to { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+.vnav__menu--right.vnav-drop-enter-from, .vnav__menu--right.vnav-drop-leave-to { transform: translateY(-6px); }
 
-/* ── Right cluster ── */
+/* ── Right cluster (guaranteed never to overflow) ── */
 .vnav__right {
   display: none;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.38rem;
+  min-width: 0;
   flex-shrink: 0;
 }
 
 .vnav__ext {
-  padding: 0.44rem 0.68rem;
+  padding: 0.42rem 0.58rem;
   border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   font-weight: 600;
   color: #949bb2;
+  white-space: nowrap;
   transition: color 0.16s ease, background 0.16s ease;
 }
 .vnav__ext:hover {
@@ -790,32 +849,83 @@ async function handleLogout() {
   background: rgba(255, 255, 255, 0.055);
 }
 
+.vnav__cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.2rem;
+  padding: 0 0.58rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: #aeb5ca;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.vnav__cmd-btn:hover {
+  border-color: rgba(var(--acc-rgb), 0.45);
+  background: rgba(var(--acc-rgb), 0.12);
+  color: #fff;
+}
+.vnav__cmd-kbd {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--site-text-muted);
+}
+
 .vnav__sep {
   width: 1px;
-  height: 1.35rem;
+  height: 1.3rem;
   background: rgba(255, 255, 255, 0.1);
-  margin-inline: 0.15rem;
+  margin-inline: 0.1rem;
+  flex-shrink: 0;
 }
 
 /* Server selector */
 .vnav__srv-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.42rem 0.72rem;
+  gap: 0.42rem;
+  height: 2.25rem;
+  padding: 0 0.65rem 0 0.45rem;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   background: rgba(255, 255, 255, 0.04);
   color: #e5e8f2;
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   font-weight: 700;
   cursor: pointer;
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 .vnav__srv-btn:hover,
 .vnav__srv-btn.is-open {
-  border-color: rgba(var(--acc-rgb), 0.42);
-  background: rgba(var(--acc-rgb), 0.12);
+  border-color: rgba(var(--acc-rgb), 0.48);
+  background: rgba(var(--acc-rgb), 0.14);
+}
+
+.vnav__srv-mini {
+  position: relative;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 6px;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.vnav__srv-mini img {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.vnav__srv-mini-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid #090a10;
 }
 
 .vnav__srv-dot,
@@ -823,24 +933,25 @@ async function handleLogout() {
   border-radius: 50%;
   flex-shrink: 0;
 }
-.vnav__srv-dot { width: 7px; height: 7px; }
+.vnav__srv-dot { width: 7px; height: 7px; margin-left: 0.15rem; }
 .vnav__srv-dot-sm { width: 6px; height: 6px; display: inline-block; }
-.is-online { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+.is-online { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.75); }
 .is-offline { background: #ef4444; }
+.is-maint { background: #f5b942; }
 
 .vnav__srv-name {
-  max-width: 7.5rem;
+  max-width: 7.4rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vnav__srv-menu { min-width: 16rem; }
+.vnav__srv-menu { min-width: 16.5rem; }
 .vnav__srv-icon {
-  width: 2rem;
-  height: 2rem;
+  width: 2.05rem;
+  height: 2.05rem;
   border-radius: 9px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   display: flex;
   align-items: center;
@@ -870,20 +981,18 @@ async function handleLogout() {
   border-radius: 0 0 11px 11px;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.vnav__srv-all:hover {
-  background: rgba(var(--acc-rgb), 0.12);
-  color: #fff;
-}
+.vnav__srv-all:hover { background: rgba(var(--acc-rgb), 0.14); color: #fff; }
 
 /* Auth buttons */
 .vnav__auth-login {
-  padding: 0.48rem 0.82rem;
+  padding: 0.44rem 0.78rem;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: #edf0f7;
+  white-space: nowrap;
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 .vnav__auth-login:hover {
@@ -892,29 +1001,30 @@ async function handleLogout() {
 }
 
 .vnav__auth-reg {
-  padding: 0.48rem 0.95rem;
+  padding: 0.44rem 0.88rem;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   background: linear-gradient(180deg, var(--acc-soft) 0%, var(--acc) 50%, var(--acc-deep) 100%);
   color: var(--acc-contrast);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  box-shadow: 0 8px 22px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  white-space: nowrap;
+  box-shadow: 0 8px 22px -6px rgba(var(--acc-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
 }
 .vnav__auth-reg:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px -6px rgba(var(--acc-rgb), 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 /* User pill */
 .vnav__user-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.26rem 0.7rem 0.26rem 0.28rem;
-  border-radius: 999px;
+  gap: 0.45rem;
+  height: 2.25rem;
+  padding: 0 0.65rem 0 0.25rem;
+  border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.045);
   cursor: pointer;
@@ -922,31 +1032,33 @@ async function handleLogout() {
 }
 .vnav__user-btn:hover,
 .vnav__user-btn.is-open {
-  border-color: rgba(var(--acc-rgb), 0.42);
-  background: rgba(var(--acc-rgb), 0.12);
+  border-color: rgba(var(--acc-rgb), 0.48);
+  background: rgba(var(--acc-rgb), 0.14);
 }
 .vnav__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 999px;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 8px;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(135deg, var(--acc), var(--acc-deep));
   color: var(--acc-contrast);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 800;
   flex-shrink: 0;
 }
-.vnav__avatar--sm { width: 1.65rem; height: 1.65rem; font-size: 0.74rem; }
+.vnav__avatar.is-pixel img { image-rendering: pixelated; }
+.vnav__avatar--sm { width: 1.7rem; height: 1.7rem; font-size: 0.74rem; }
 .vnav__avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .vnav__user-name {
-  font-size: 0.83rem;
+  font-size: 0.81rem;
   font-weight: 700;
   color: #f0f2f8;
-  max-width: 6.8rem;
+  max-width: 6.2rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -965,12 +1077,17 @@ async function handleLogout() {
 .vnav__user-head-sub { font-size: 0.72rem; color: var(--site-text-muted); }
 
 /* ── Mobile burger & drawer ── */
+.vnav__mobile-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
 .vnav__burger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.45rem;
+  height: 2.45rem;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -991,144 +1108,82 @@ async function handleLogout() {
   -webkit-overflow-scrolling: touch;
 }
 
-.vnav__m-servers {
-  padding-bottom: 0.85rem;
-  margin-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
+.vnav__m-servers { padding-bottom: 0.85rem; margin-bottom: 0.85rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .vnav__m-label {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--site-text-dim);
-  padding: 0.45rem 0.55rem 0.25rem;
+  font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--site-text-dim); padding: 0.45rem 0.55rem 0.25rem;
 }
-.vnav__m-srv-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  margin-top: 0.25rem;
-}
+.vnav__m-srv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; margin-top: 0.25rem; }
 .vnav__m-srv {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.72rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(255, 255, 255, 0.03);
-  color: #e4e7f2;
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 0.72rem; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.03);
+  color: #e4e7f2; font-size: 0.84rem; font-weight: 700; cursor: pointer;
 }
-.vnav__m-srv.is-active {
-  border-color: rgba(var(--acc-rgb), 0.5);
-  background: rgba(var(--acc-rgb), 0.16);
-  color: #fff;
-}
+.vnav__m-srv.is-active { border-color: rgba(var(--acc-rgb), 0.5); background: rgba(var(--acc-rgb), 0.16); color: #fff; }
 .vnav__m-srv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .vnav__m-links { display: grid; gap: 0.3rem; }
 .vnav__m-link {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.025);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #e5e8f2;
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.65rem 0.85rem; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.025);
+  font-size: 0.9rem; font-weight: 700; color: #e5e8f2;
 }
-.vnav__m-link.is-active {
-  border-color: rgba(var(--acc-rgb), 0.38);
-  background: rgba(var(--acc-rgb), 0.14);
-  color: #fff;
-}
+.vnav__m-link.is-active { border-color: rgba(var(--acc-rgb), 0.38); background: rgba(var(--acc-rgb), 0.14); color: #fff; }
 .vnav__m-link--child { padding-left: 1.5rem; font-size: 0.86rem; }
 
-.vnav__m-ext-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.5rem;
-}
+.vnav__m-ext-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.5rem; }
 .vnav__m-ext {
-  padding: 0.45rem 0.78rem;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--site-text-2);
+  padding: 0.45rem 0.78rem; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);
+  font-size: 0.8rem; font-weight: 600; color: var(--site-text-2);
 }
 
-.vnav__m-footer {
-  margin-top: 0.95rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-}
+.vnav__m-footer { margin-top: 0.95rem; padding-top: 0.9rem; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 0.7rem; }
 .vnav__m-actions { display: grid; gap: 0.5rem; }
-.vnav__m-lang {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: center;
-}
+.vnav__m-lang { display: flex; gap: 0.35rem; justify-content: center; }
 .vnav__lang-btn {
-  padding: 0.35rem 0.85rem;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--site-text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 0.35rem 0.85rem; border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03);
+  color: var(--site-text-muted); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; cursor: pointer;
 }
-.vnav__lang-btn.is-on {
-  border-color: rgba(var(--acc-rgb), 0.45);
-  background: rgba(var(--acc-rgb), 0.18);
-  color: #fff;
-}
+.vnav__lang-btn.is-on { border-color: rgba(var(--acc-rgb), 0.45); background: rgba(var(--acc-rgb), 0.18); color: #fff; }
 
-.vnav-mobile-enter-active,
-.vnav-mobile-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-.vnav-mobile-enter-from,
-.vnav-mobile-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
+.vnav-mobile-enter-active, .vnav-mobile-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.vnav-mobile-enter-from, .vnav-mobile-leave-to { opacity: 0; transform: translateY(-8px); }
 
-/* ── Responsive desktop breakpoints ── */
+/* ── Responsive desktop breakpoints (100% overflow-free at every width) ── */
 @media (min-width: 1120px) {
   .vnav__nav,
   .vnav__right {
     display: flex;
   }
-  .vnav__burger,
+  .vnav__mobile-cluster,
   .vnav__drawer {
     display: none !important;
   }
 }
 
-@media (min-width: 1120px) and (max-width: 1460px) {
+@media (min-width: 1120px) and (max-width: 1580px) {
   .vnav__meta { display: none; }
 }
 
-@media (min-width: 1120px) and (max-width: 1340px) {
+@media (min-width: 1120px) and (max-width: 1480px) {
   .vnav__ext { display: none; }
-  .vnav__link { padding: 0.44rem 0.54rem; font-size: 0.8rem; }
+  .vnav__cmd-kbd { display: none; }
+  .vnav__cmd-btn { padding: 0 0.5rem; }
+}
+
+@media (min-width: 1120px) and (max-width: 1320px) {
+  .vnav__link { padding: 0.42rem 0.5rem; font-size: 0.79rem; }
   .vnav__link-ic { display: none; }
-  .vnav__srv-name { max-width: 5.5rem; }
-  .vnav__user-name { max-width: 5.2rem; }
+  .vnav__srv-name { max-width: 5.4rem; }
+  .vnav__user-name { max-width: 5rem; }
+}
+
+@media (min-width: 1120px) and (max-width: 1200px) {
+  .vnav__brand-text { display: none; }
 }
 </style>

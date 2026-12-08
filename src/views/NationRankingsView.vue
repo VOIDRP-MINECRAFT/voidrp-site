@@ -232,38 +232,40 @@ onMounted(loadRankings)
 }
 
 .nr-eyebrow {
-  font-size: .75rem;
+  font-family: var(--font-mono);
+  font-size: .72rem;
   font-weight: 700;
-  letter-spacing: .18em;
+  letter-spacing: .16em;
   text-transform: uppercase;
-  color: rgb(100 116 139);
-  margin: 0 0 .15rem;
+  color: var(--acc-pale);
+  margin: 0 0 .25rem;
 }
 
 .nr-h1 {
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: #f8fbff;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+  font-weight: 800;
+  color: #fff;
   margin: 0;
-  letter-spacing: -.03em;
+  letter-spacing: -.028em;
 }
 
 .nr-back-btn {
   display: inline-flex;
   align-items: center;
   gap: .4rem;
-  min-height: 2.35rem;
-  padding: 0 .9rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148,163,184,.14);
-  background: rgba(6,10,19,.7);
-  color: rgb(148 163 184);
+  min-height: 2.45rem;
+  padding: 0 .95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: #0b0c12;
+  color: var(--site-text-2);
   font-size: .875rem;
   font-weight: 700;
   transition: border-color .15s, color .15s;
 }
 
-.nr-back-btn:hover { border-color: rgba(148,163,184,.28); color: #fff; }
+.nr-back-btn:hover { border-color: rgba(var(--acc-rgb), .45); color: #fff; }
 
 .nr-back-btn svg { width: .9rem; height: .9rem; }
 
@@ -295,19 +297,19 @@ onMounted(loadRankings)
   display: flex;
   flex-direction: column;
   gap: .85rem;
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 16px;
-  background: rgba(13,19,36,.85);
-  padding: 1rem;
-  transition: border-color .15s, transform .15s;
+  border: 1px solid rgba(255,255,255,.085);
+  border-radius: 20px;
+  background: #0b0c12;
+  padding: 1.15rem;
+  transition: border-color .18s, transform .18s;
   cursor: pointer;
 }
 
-.nr-podium-card:hover { transform: translateY(-2px); }
+.nr-podium-card:hover { transform: translateY(-3px); }
 
-.podium-gold   { border-color: rgba(234,179,8,.24); background: rgba(234,179,8,.04); }
-.podium-silver { border-color: rgba(148,163,184,.2); background: rgba(148,163,184,.03); }
-.podium-bronze { border-color: rgba(180,83,9,.2); background: rgba(180,83,9,.04); }
+.podium-gold   { border-color: rgba(245,185,66,.38); background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(245,185,66,.14), transparent 72%), #0b0c12; }
+.podium-silver { border-color: rgba(203,213,225,.25); }
+.podium-bronze { border-color: rgba(217,130,68,.28); }
 
 .nr-podium-card__top {
   display: flex;

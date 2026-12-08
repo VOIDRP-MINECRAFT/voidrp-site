@@ -1,15 +1,12 @@
 import { computed } from 'vue'
 import { activeServer } from '../stores/serverStore'
+import { resolveServerAccent } from '../data/worldVisuals'
 
-// Derives a palette of CSS custom properties from the active server's accent
-// colour so the whole site (navbar, buttons, glows, badges, pages) can theme
-// itself to the selected server. Bind the returned object via :style on a
-// wrapper element (App.vue binds it on .site-root globally).
-const DEFAULT = '#7c3aed'
+const DEFAULT = '#8b5cf6'
 
 export function parseHexRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
-  if (!m) return [124, 58, 237]
+  if (!m) return [139, 92, 246]
   const n = parseInt(m[1], 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
@@ -46,12 +43,11 @@ export function buildAccentVars(hex) {
     '--acc-deep': rgbToHex(deep),
     '--acc-deep-rgb': deep.join(', '),
     '--acc-dark': rgbToHex(dark),
-    // Readable text colour to sit on top of the solid accent.
     '--acc-contrast': relLuminance(rgb) > 0.52 ? '#0b0a10' : '#ffffff',
   }
 }
 
 export function usePageAccent() {
-  const accentVars = computed(() => buildAccentVars(activeServer.value?.accent_color || DEFAULT))
+  const accentVars = computed(() => buildAccentVars(resolveServerAccent(activeServer.value)))
   return { accentVars }
 }
