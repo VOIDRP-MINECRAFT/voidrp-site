@@ -316,11 +316,12 @@ async function handleLogout() {
           <button
             type="button"
             class="vnav__cmd-btn"
-            title="Быстрый переход (Ctrl+K)"
+            title="Командная панель (Ctrl+K)"
             @click="openPublicPalette"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-            <kbd class="vnav__cmd-kbd">⌘K</kbd>
+            <span class="vnav__cmd-txt">{{ currentLang === 'en' ? 'Search' : 'Команды' }}</span>
+            <kbd class="vnav__cmd-kbd">Ctrl K</kbd>
           </button>
 
           <!-- Server switcher -->
@@ -372,7 +373,20 @@ async function handleLogout() {
                   <span class="vnav__menu-text">
                     <span class="vnav__menu-label">
                       {{ s.name }}
-                      <span v-if="s.staff_only" :title="t('servers.staffOnly')">🔒</span>
+                      <svg
+                        v-if="s.staff_only"
+                        class="vnav__lock-ic"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        width="11"
+                        height="11"
+                        :aria-label="t('servers.staffOnly')"
+                      >
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                      </svg>
                     </span>
                     <span class="vnav__menu-desc vnav__srv-desc">
                       <span
@@ -588,8 +602,14 @@ async function handleLogout() {
 }
 
 .vnav__container {
-  width: min(100% - 1.5rem, 1480px);
+  width: min(100% - 1.5rem, 1560px);
   margin-inline: auto;
+}
+
+@media (min-width: 1960px) {
+  .vnav__container {
+    width: min(100% - 3rem, 1740px);
+  }
 }
 
 .vnav__bar {
@@ -813,7 +833,8 @@ async function handleLogout() {
 }
 
 .vnav__menu-text { display: flex; flex-direction: column; min-width: 0; }
-.vnav__menu-label { font-size: 0.85rem; font-weight: 700; color: #f0f2f8; white-space: nowrap; }
+.vnav__menu-label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 700; color: #f0f2f8; white-space: nowrap; }
+.vnav__lock-ic { color: #f5b942; opacity: 0.85; flex-shrink: 0; }
 .vnav__menu-item.is-active .vnav__menu-label { color: #fff; }
 .vnav__menu-desc { font-size: 0.74rem; color: var(--site-text-muted); white-space: nowrap; }
 
@@ -851,24 +872,33 @@ async function handleLogout() {
 .vnav__cmd-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  height: 2.2rem;
-  padding: 0 0.58rem;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.035);
-  color: #aeb5ca;
+  gap: 0.42rem;
+  height: 2.25rem;
+  padding: 0 0.65rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.038);
+  color: #b7bed1;
   cursor: pointer;
+  white-space: nowrap;
   transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
 }
 .vnav__cmd-btn:hover {
-  border-color: rgba(var(--acc-rgb), 0.45);
-  background: rgba(var(--acc-rgb), 0.12);
+  border-color: rgba(var(--acc-rgb), 0.48);
+  background: rgba(var(--acc-rgb), 0.13);
   color: #fff;
 }
+.vnav__cmd-txt {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
 .vnav__cmd-kbd {
+  padding: 0.12rem 0.38rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.63rem;
   font-weight: 700;
   color: var(--site-text-muted);
 }
@@ -1165,6 +1195,10 @@ async function handleLogout() {
   }
 }
 
+@media (min-width: 1120px) and (max-width: 1520px) {
+  .vnav__cmd-txt { display: none; }
+}
+
 @media (min-width: 1120px) and (max-width: 1380px) {
   .vnav__ext { display: none; }
 }
@@ -1173,7 +1207,7 @@ async function handleLogout() {
   .vnav__link { padding: 0.4rem 0.46rem; font-size: 0.78rem; }
   .vnav__link-ic { display: none; }
   .vnav__cmd-kbd { display: none; }
-  .vnav__cmd-btn { padding: 0 0.48rem; }
+  .vnav__cmd-btn { padding: 0 0.5rem; }
   .vnav__srv-name { max-width: 6rem; }
   .vnav__user-name { max-width: 5.2rem; }
 }

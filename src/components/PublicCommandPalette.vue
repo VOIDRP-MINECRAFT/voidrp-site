@@ -8,7 +8,7 @@ import { useAuthStore } from '../stores/authStore'
 import { siteConfig } from '../config.site'
 import { setLocale, getLocale } from '../i18n'
 import { toastSuccess } from '../services/toast'
-import { worldIconUrl, resolveServerAccent } from '../data/worldVisuals'
+import { worldIconUrl, resolveServerAccent, worldTag } from '../data/worldVisuals'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -16,6 +16,7 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const query = ref('')
+const activeTab = ref('all')
 const cursor = ref(0)
 const inputEl = ref(null)
 
@@ -34,136 +35,171 @@ const serverAddress = computed(() => {
 
 const mapUrl = computed(() => activeServer.value?.map_url || siteConfig.bluemapUrl)
 
-const allItems = computed(() => {
-  const list = []
-
-  // 1. Quick actions
-  list.push({
-    id: 'act-ip',
-    group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
-    title: isEn.value ? `Copy Server IP (${serverAddress.value})` : `Скопировать IP сервера (${serverAddress.value})`,
-    hint: activeServer.value?.name || 'VoidRP',
-    badge: 'IP',
-    run: () => {
-      navigator.clipboard?.writeText(serverAddress.value)
-      toastSuccess(serverAddress.value, t('hero.copied'))
+const quickActions = computed(() => {
+  const list = [
+    {
+      id: 'act-ip',
+      kind: 'actions',
+      group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
+      title: isEn.value ? 'Copy Server IP' : 'Скопировать IP',
+      shortTitle: isEn.value ? 'Copy IP' : 'IP адрес',
+      hint: serverAddress.value,
+      badge: 'IP',
+      icon: 'copy',
+      run: () => {
+        navigator.clipboard?.writeText(serverAddress.value)
+        toastSuccess(serverAddress.value, t('hero.copied'))
+      },
     },
-  })
-  list.push({
-    id: 'act-launcher',
-    group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
-    title: t('hero.downloadLauncher'),
-    hint: 'Windows / Linux',
-    badge: 'EXE',
-    run: () => router.push('/download-launcher'),
-  })
+    {
+      id: 'act-launcher',
+      kind: 'actions',
+      group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
+      title: t('hero.downloadLauncher'),
+      shortTitle: isEn.value ? 'Launcher' : 'Лаунчер',
+      hint: 'Windows · Linux',
+      badge: 'EXE',
+      icon: 'download',
+      run: () => router.push('/download-launcher'),
+    },
+  ]
+
   if (feat('map')) {
     list.push({
       id: 'act-map',
+      kind: 'actions',
       group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
-      title: isEn.value ? 'Open Live World Map' : 'Открыть онлайн-карту мира',
-      hint: 'BlueMap 3D',
+      title: isEn.value ? 'Live 3D World Map' : 'Онлайн 3D-карта',
+      shortTitle: isEn.value ? '3D Map' : '3D-Карта',
+      hint: 'BlueMap ↗',
       badge: 'MAP',
+      icon: 'map',
       run: () => window.open(mapUrl.value, '_blank', 'noopener,noreferrer'),
     })
   }
+
   list.push({
     id: 'act-lang',
+    kind: 'actions',
     group: isEn.value ? 'Quick Actions' : 'Быстрые действия',
-    title: isEn.value ? 'Переключить язык на Русский' : 'Switch language to English',
-    hint: 'RU / EN',
+    title: isEn.value ? 'Переключить на Русский' : 'Switch to English',
+    shortTitle: isEn.value ? 'Язык: EN → RU' : 'Язык: RU → EN',
+    hint: isEn.value ? 'Current: EN' : 'Текущий: RU',
     badge: getLocale().toUpperCase(),
+    icon: 'globe',
     run: () => setLocale(getLocale() === 'ru' ? 'en' : 'ru'),
   })
 
-  // 2. Worlds switcher
-  for (const s of serverState.list) {
+  return list
+})
+
+const worldItems = computed(() =>
+  serverState.list.map((s) => {
     const online = s.status?.online
-    const count = online && s.status.players_online > 0
-      ? `${s.status.players_online}/${s.status.players_max}`
-      : online ? t('servers.online') : s.maintenance ? t('servers.maintenance') : t('servers.offline')
-    list.push({
+    const count =
+      online && s.status.players_online > 0
+        ? `${s.status.players_online}/${s.status.players_max}`
+        : online
+          ? t('servers.online')
+          : s.maintenance
+            ? t('servers.maintenance')
+            : t('servers.offline')
+    return {
       id: `srv-${s.slug}`,
-      group: isEn.value ? 'Switch Game World' : 'Переключить игровой мир',
+      kind: 'worlds',
+      group: isEn.value ? 'Game Worlds' : 'Игровые миры',
       title: s.name,
-      hint: `MC ${s.mc_version} · ${count}`,
+      hint: `MC ${s.mc_version || siteConfig.serverVersion} · ${count}`,
+      subtag: worldTag(s, isEn.value ? 'en' : 'ru'),
       iconUrl: worldIconUrl(s),
       accent: resolveServerAccent(s),
       active: activeServer.value?.slug === s.slug,
       online,
+      maintenance: s.maintenance,
+      staffOnly: s.staff_only,
       run: () => setActiveServer(s.slug),
-    })
-  }
+    }
+  }),
+)
 
-  // 3. Navigation
+const navPages = computed(() => {
   const pages = [
-    { to: '/', title: t('nav.home'), hint: 'void-rp.ru' },
-    { to: '/servers', title: t('servers.pageTitle'), hint: isEn.value ? 'All worlds & status' : 'Все миры и статус' },
-    feat('news') && { to: '/news', title: t('nav.news'), hint: isEn.value ? 'Updates & media' : 'Обновления и медиа' },
-    { to: '/server-guide', title: t('nav.serverGuide'), hint: isEn.value ? 'Progression & recipes' : 'Эпохи, команды и крафты' },
-    activeServer.value?.is_primary && { to: '/mods', title: t('nav.mods'), hint: '320+ mods' },
-    feat('economy') && { to: '/market', title: t('nav.market'), hint: isEn.value ? 'Live player exchange' : 'Биржа предметов игроков' },
-    feat('shop') && { to: '/shop', title: t('nav.shop'), hint: isEn.value ? 'Privileges & coins' : 'Привилегии и VoidCoin' },
-    feat('nations') && { to: '/nations', title: t('nav.nations'), hint: isEn.value ? 'States & politics' : 'Государства и дипломатия' },
-    feat('nations') && { to: '/nations/rankings', title: t('nav.nationsRanking'), hint: isEn.value ? 'Top states' : 'Топ государств сервера' },
-    feat('alliances') && { to: '/alliances', title: t('nav.alliances'), hint: isEn.value ? 'Coalitions' : 'Военные и торговые блоки' },
+    { to: '/', title: t('nav.home'), hint: isEn.value ? 'Main landing' : 'Главная страница' },
+    { to: '/servers', title: t('servers.pageTitle'), hint: isEn.value ? 'All worlds & status' : 'Все миры и онлайн' },
+    feat('news') && { to: '/news', title: t('nav.news'), hint: isEn.value ? 'Updates & patches' : 'Патчи и анонсы' },
+    { to: '/server-guide', title: t('nav.serverGuide'), hint: isEn.value ? 'Epochs & commands' : 'Эпохи, гайды и крафты' },
+    activeServer.value?.is_primary && { to: '/mods', title: t('nav.mods'), hint: isEn.value ? '320+ modpack list' : 'Сборка 320+ модов' },
+    feat('economy') && { to: '/market', title: t('nav.market'), hint: isEn.value ? 'Live item exchange' : 'Биржа предметов' },
+    feat('shop') && { to: '/shop', title: t('nav.shop'), hint: isEn.value ? 'Privileges & coins' : 'Магазин и VoidCoin' },
+    feat('nations') && { to: '/nations', title: t('nav.nations'), hint: isEn.value ? 'States & politics' : 'Державы и политика' },
+    feat('nations') && { to: '/nations/rankings', title: t('nav.nationsRanking'), hint: isEn.value ? 'State leaderboard' : 'Рейтинг государств' },
+    feat('alliances') && { to: '/alliances', title: t('nav.alliances'), hint: isEn.value ? 'Blocks & coalitions' : 'Военные блоки' },
     feat('leaderboards') && { to: '/players/top', title: t('nav.topPlayers'), hint: isEn.value ? 'Hall of fame' : 'Зал славы игроков' },
-    feat('progression') && { to: '/leaderboard', title: t('nav.ageProgress'), hint: isEn.value ? 'Tech epochs' : 'Рейтинг технологических эпох' },
-    feat('battlepass') && { to: '/battlepass', title: 'Battle Pass', hint: isEn.value ? 'Seasonal rewards' : 'Сезонные уровни и награды' },
-    { to: '/partners', title: t('footer.partners'), hint: isEn.value ? 'Connect external server' : 'Подключение серверов к платформе' },
+    feat('progression') && { to: '/leaderboard', title: t('nav.ageProgress'), hint: isEn.value ? 'Tech epochs' : 'Лидеры техно-эпох' },
+    feat('battlepass') && { to: '/battlepass', title: 'Battle Pass', hint: isEn.value ? 'Seasonal rewards' : 'Сезонные награды' },
+    { to: '/partners', title: t('footer.partners'), hint: isEn.value ? 'Connect server' : 'Партнёрство серверов' },
     auth.isAuthenticated.value
       ? { to: '/profile', title: t('auth.profile'), hint: auth.state.playerAccount?.minecraft_nickname || auth.displayName.value }
       : { to: '/login', title: t('auth.login'), hint: t('auth.register') },
     auth.isAdmin.value && { to: '/admin', title: t('auth.adminPanel'), hint: 'Staff Control' },
   ].filter(Boolean)
 
-  for (const p of pages) {
-    list.push({
-      id: `nav-${p.to}`,
-      group: isEn.value ? 'Platform Navigation' : 'Разделы платформы',
-      title: p.title,
-      hint: p.hint,
-      badge: p.to,
-      run: () => router.push(p.to),
-    })
-  }
-
-  return list
+  return pages.map((p) => ({
+    id: `nav-${p.to}`,
+    kind: 'nav',
+    group: isEn.value ? 'Platform Sections' : 'Разделы платформы',
+    title: p.title,
+    hint: p.hint,
+    badge: p.to,
+    current: route.path === p.to,
+    run: () => router.push(p.to),
+  }))
 })
+
+const tabs = computed(() => [
+  { key: 'all', label: isEn.value ? 'All' : 'Все' },
+  { key: 'actions', label: isEn.value ? 'Actions' : 'Действия' },
+  { key: 'worlds', label: isEn.value ? 'Worlds' : 'Миры', count: worldItems.value.length },
+  { key: 'nav', label: isEn.value ? 'Pages' : 'Разделы', count: navPages.value.length },
+])
+
+const isSearching = computed(() => query.value.trim().length > 0 || activeTab.value !== 'all')
+
+const allFlat = computed(() => [...quickActions.value, ...worldItems.value, ...navPages.value])
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return allItems.value
-  return allItems.value.filter(
-    (item) =>
+  return allFlat.value.filter((item) => {
+    if (activeTab.value !== 'all' && item.kind !== activeTab.value) return false
+    if (!q) return true
+    return (
       item.title.toLowerCase().includes(q) ||
+      (item.shortTitle && item.shortTitle.toLowerCase().includes(q)) ||
       (item.hint && item.hint.toLowerCase().includes(q)) ||
-      (item.badge && item.badge.toLowerCase().includes(q)),
-  )
-})
-
-const grouped = computed(() => {
-  const groups = []
-  const map = new Map()
-  filtered.value.forEach((item, flatIdx) => {
-    let g = map.get(item.group)
-    if (!g) {
-      g = { label: item.group, items: [] }
-      map.set(item.group, g)
-      groups.push(g)
-    }
-    g.items.push({ ...item, flatIdx })
+      (item.badge && item.badge.toLowerCase().includes(q)) ||
+      (item.subtag && item.subtag.toLowerCase().includes(q))
+    )
   })
-  return groups
 })
 
-watch(query, () => {
+const idIndexMap = computed(() => {
+  const m = new Map()
+  filtered.value.forEach((it, idx) => m.set(it.id, idx))
+  return m
+})
+
+function idxOf(item) {
+  return idIndexMap.value.get(item.id) ?? -1
+}
+
+watch([query, activeTab], () => {
   cursor.value = 0
 })
 
 watch(publicPaletteOpen, async (open) => {
   if (open) {
     query.value = ''
+    activeTab.value = 'all'
     cursor.value = 0
     await nextTick()
     inputEl.value?.focus()
@@ -177,7 +213,6 @@ function execute(item) {
 }
 
 function onGlobalKey(e) {
-  // Never hijack Ctrl+K in admin (AdminCommandPalette owns it) or in-game HUD
   if (route.path.startsWith('/admin') || route.path.startsWith('/game-ui')) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
@@ -208,35 +243,163 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
   <Teleport to="body">
     <Transition name="vpal">
       <div v-if="publicPaletteOpen" class="vpal-backdrop" @mousedown.self="closePublicPalette">
-        <div class="vpal" role="dialog" aria-modal="true" aria-label="VoidRP Command Palette">
+        <div class="vpal" role="dialog" aria-modal="true" aria-label="VoidRP Command Terminal">
           <div class="vpal__crest" aria-hidden="true" />
 
-          <div class="vpal__search">
-            <svg class="vpal__search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-            <input
-              ref="inputEl"
-              v-model="query"
-              type="text"
-              class="vpal__input"
-              :placeholder="isEn ? 'Jump to page, switch world, copy IP…' : 'Быстрый переход, смена мира, копирование IP…'"
-            />
-            <kbd class="vpal__kbd" @click="closePublicPalette">ESC</kbd>
-          </div>
-
-          <div class="vpal__body">
-            <div v-if="!grouped.length" class="vpal__empty">
-              {{ isEn ? 'Nothing matched your query' : 'Ничего не найдено' }}
+          <!-- Header: Search + Filter Tabs + ESC -->
+          <div class="vpal__head">
+            <div class="vpal__search-row">
+              <svg class="vpal__search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="19" height="19">
+                <circle cx="11" cy="11" r="7" />
+                <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                ref="inputEl"
+                v-model="query"
+                type="text"
+                class="vpal__input"
+                :placeholder="isEn ? 'Search pages, switch game world, copy IP…' : 'Поиск раздела, переключение мира, копирование IP…'"
+              />
+              <button v-if="query" type="button" class="vpal__clear" @click="query = ''">×</button>
+              <kbd class="vpal__kbd" @click="closePublicPalette">ESC</kbd>
             </div>
 
-            <div v-for="g in grouped" :key="g.label" class="vpal__group">
-              <div class="vpal__group-h">{{ g.label }}</div>
+            <div class="vpal__tabs">
               <button
-                v-for="item in g.items"
+                v-for="tab in tabs"
+                :key="tab.key"
+                type="button"
+                class="vpal__tab"
+                :class="{ 'is-active': activeTab === tab.key }"
+                @click="activeTab = tab.key"
+              >
+                <span>{{ tab.label }}</span>
+                <span v-if="tab.count" class="vpal__tab-cnt">{{ tab.count }}</span>
+              </button>
+
+              <div v-if="activeServer" class="vpal__active-srv">
+                <span class="vpal__active-dot" />
+                <span>{{ activeServer.name }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Body: Default Wide Multi-Zone Deck OR Filtered Search List -->
+          <div class="vpal__body">
+            <div v-if="!filtered.length" class="vpal__empty">
+              {{ isEn ? 'Nothing matched your query' : 'По запросу ничего не найдено' }}
+            </div>
+
+            <!-- Wide Multi-Zone Bento Deck (when no search filter) -->
+            <div v-else-if="!isSearching" class="vpal__deck">
+              <!-- Top Quick Actions Strip -->
+              <section class="vpal__quick-strip">
+                <button
+                  v-for="act in quickActions"
+                  :key="act.id"
+                  type="button"
+                  class="vpal__qcard"
+                  :class="{ 'is-selected': cursor === idxOf(act) }"
+                  @mouseenter="cursor = idxOf(act)"
+                  @click="execute(act)"
+                >
+                  <span class="vpal__qcard-ic">
+                    <svg v-if="act.icon === 'copy'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg v-else-if="act.icon === 'download'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <svg v-else-if="act.icon === 'map'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  </span>
+                  <span class="vpal__qcard-txt">
+                    <span class="vpal__qcard-title">{{ act.shortTitle }}</span>
+                    <span class="vpal__qcard-hint">{{ act.hint }}</span>
+                  </span>
+                  <span class="vpal__badge">{{ act.badge }}</span>
+                </button>
+              </section>
+
+              <!-- Main 2-Column Split: Left = Worlds, Right = 2-Col Sections Grid -->
+              <div class="vpal__columns">
+                <section v-if="worldItems.length" class="vpal__col vpal__col--worlds">
+                  <div class="vpal__group-h">{{ isEn ? 'Game Worlds' : 'Игровые миры' }}</div>
+                  <div class="vpal__worlds-list">
+                    <button
+                      v-for="w in worldItems"
+                      :key="w.id"
+                      type="button"
+                      class="vpal__wcard"
+                      :class="{ 'is-selected': cursor === idxOf(w), 'is-active': w.active }"
+                      :style="{ '--w-acc': w.accent }"
+                      @mouseenter="cursor = idxOf(w)"
+                      @click="execute(w)"
+                    >
+                      <span class="vpal__srv-ic" :style="{ borderColor: w.accent + '66' }">
+                        <img v-if="w.iconUrl" :src="w.iconUrl" alt="" />
+                        <span v-else>{{ w.title.charAt(0) }}</span>
+                      </span>
+                      <span class="vpal__txt">
+                        <span class="vpal__title">
+                          <span class="vpal__truncate">{{ w.title }}</span>
+                          <svg
+                            v-if="w.staffOnly"
+                            class="vpal__lock-ic"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.2"
+                            width="12"
+                            height="12"
+                            aria-label="Staff only"
+                          >
+                            <rect x="4" y="11" width="16" height="10" rx="2" />
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                          </svg>
+                        </span>
+                        <span class="vpal__hint">
+                          <span
+                            class="vpal__status-dot"
+                            :class="w.maintenance ? 'is-maint' : w.online ? 'is-on' : 'is-off'"
+                          />
+                          {{ w.hint }}
+                        </span>
+                      </span>
+                      <span v-if="w.active" class="vpal__active-pill">{{ isEn ? 'ACTIVE' : 'АКТИВЕН' }}</span>
+                    </button>
+                  </div>
+                </section>
+
+                <section class="vpal__col vpal__col--nav">
+                  <div class="vpal__group-h">{{ isEn ? 'Platform Navigation' : 'Разделы платформы' }}</div>
+                  <div class="vpal__nav-grid">
+                    <button
+                      v-for="item in navPages"
+                      :key="item.id"
+                      type="button"
+                      class="vpal__ncard"
+                      :class="{ 'is-selected': cursor === idxOf(item), 'is-current': item.current }"
+                      @mouseenter="cursor = idxOf(item)"
+                      @click="execute(item)"
+                    >
+                      <span class="vpal__dot" />
+                      <span class="vpal__txt">
+                        <span class="vpal__title">{{ item.title }}</span>
+                        <span class="vpal__hint">{{ item.hint }}</span>
+                      </span>
+                      <span class="vpal__badge">{{ item.badge }}</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <!-- Filtered / Tab View -->
+            <div v-else class="vpal__filtered-grid">
+              <button
+                v-for="(item, idx) in filtered"
                 :key="item.id"
                 type="button"
-                class="vpal__item"
-                :class="{ 'is-selected': cursor === item.flatIdx }"
-                @mouseenter="cursor = item.flatIdx"
+                class="vpal__ncard"
+                :class="{ 'is-selected': cursor === idx }"
+                @mouseenter="cursor = idx"
                 @click="execute(item)"
               >
                 <span
@@ -262,10 +425,12 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
             </div>
           </div>
 
+          <!-- Footer -->
           <div class="vpal__foot">
-            <span><kbd>↑</kbd><kbd>↓</kbd> {{ isEn ? 'navigate' : 'выбор' }}</span>
-            <span><kbd>↵</kbd> {{ isEn ? 'open' : 'открыть' }}</span>
-            <span class="vpal__foot-brand">VOIDRP TERMINAL</span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> {{ isEn ? 'navigate' : 'навигация' }}</span>
+            <span><kbd>↵</kbd> {{ isEn ? 'execute' : 'открыть' }}</span>
+            <span><kbd>ESC</kbd> {{ isEn ? 'close' : 'закрыть' }}</span>
+            <span class="vpal__foot-brand">VOIDRP COMMAND DECK</span>
           </div>
         </div>
       </div>
@@ -279,119 +444,363 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
   inset: 0;
   z-index: 200;
   background: rgba(4, 5, 9, 0.78);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 11vh 1rem 2rem;
+  padding: clamp(0.75rem, 3.5vh, 2.5rem) clamp(0.75rem, 2.5vw, 2rem);
 }
 
 .vpal {
   position: relative;
-  width: min(620px, 100%);
-  max-height: 74vh;
+  width: min(1140px, 100%);
+  max-height: min(88dvh, 780px);
   display: flex;
   flex-direction: column;
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   background:
-    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(var(--acc-rgb, 139, 92, 246), 0.18), transparent 70%),
-    #0b0c12;
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(var(--acc-rgb, 139, 92, 246), 0.17), transparent 70%),
+    #0a0b11;
+  box-shadow:
+    0 36px 100px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
   overflow: hidden;
   font-family: var(--font-sans);
   color: #f3f4f8;
 }
 
+@media (min-width: 1960px) {
+  .vpal {
+    width: min(1240px, 100%);
+    max-height: min(84dvh, 840px);
+  }
+}
+
 .vpal__crest {
   position: absolute;
   top: 0;
-  left: 12%;
-  right: 12%;
+  left: 10%;
+  right: 10%;
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--acc, #8b5cf6), transparent);
+  pointer-events: none;
 }
 
-.vpal__search {
+/* ── Header ── */
+.vpal__head {
+  padding: 0.9rem 1.2rem 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.015);
+  flex-shrink: 0;
+}
+
+.vpal__search-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.95rem 1.15rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
-.vpal__search-ic { color: var(--acc-pale, #c4b5fd); flex-shrink: 0; }
+
+.vpal__search-ic {
+  color: var(--acc-pale, #c4b5fd);
+  flex-shrink: 0;
+}
+
 .vpal__input {
   flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: #fff;
-  font-size: 0.96rem;
+  font-size: 1.02rem;
   font-weight: 500;
   outline: none;
 }
-.vpal__input::placeholder { color: #687086; }
-.vpal__kbd {
-  padding: 0.22rem 0.5rem;
+.vpal__input::placeholder {
+  color: #6b738a;
+}
+
+.vpal__clear {
+  width: 1.55rem;
+  height: 1.55rem;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd0e0;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vpal__kbd {
+  padding: 0.24rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
   background: rgba(255, 255, 255, 0.05);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 700;
-  color: #9ba2b8;
+  color: #a6adbf;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
+.vpal__tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.vpal__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #969eb5;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.vpal__tab:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.vpal__tab.is-active {
+  color: #fff;
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.2);
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.48);
+}
+.vpal__tab-cnt {
+  padding: 0.05rem 0.36rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+}
+
+.vpal__active-srv {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #b7bed1;
+}
+.vpal__active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acc, #8b5cf6);
+  box-shadow: 0 0 8px var(--acc, #8b5cf6);
+}
+
+/* ── Body ── */
 .vpal__body {
   overflow-y: auto;
-  padding: 0.55rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
+  padding: 0.95rem 1.15rem;
+  flex: 1;
+  min-height: 0;
 }
 
 .vpal__empty {
-  padding: 2.4rem 1rem;
+  padding: 2.8rem 1rem;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: #7c839a;
 }
 
+.vpal__deck {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+/* Quick Actions Horizontal 4-Card Strip */
+.vpal__quick-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.vpal__qcard {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.62rem 0.75rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.028);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+.vpal__qcard:hover,
+.vpal__qcard.is-selected {
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.16);
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.42);
+}
+
+.vpal__qcard-ic {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9px;
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.15);
+  border: 1px solid rgba(var(--acc-rgb, 139, 92, 246), 0.3);
+  color: var(--acc-pale, #c4b5fd);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.vpal__qcard-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.vpal__qcard-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f3f4f8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vpal__qcard-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #8890a6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main 2-Column Workspace */
+.vpal__columns {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+@media (min-width: 1600px) {
+  .vpal__columns {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 1.1rem;
+  }
+}
+
 .vpal__group-h {
-  padding: 0.35rem 0.65rem 0.25rem;
+  padding: 0 0.25rem 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.66rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #687086;
+  color: #707890;
 }
 
-.vpal__item {
+.vpal__worlds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.vpal__wcard {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.58rem 0.75rem;
+  gap: 0.68rem;
+  padding: 0.58rem 0.7rem;
   border-radius: 13px;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.022);
   color: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+.vpal__wcard.is-active {
+  border-color: color-mix(in srgb, var(--w-acc, #8b5cf6) 45%, transparent);
+  background: color-mix(in srgb, var(--w-acc, #8b5cf6) 11%, transparent);
+}
+.vpal__wcard:hover,
+.vpal__wcard.is-selected {
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.18);
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.44);
+}
+
+/* Right Navigation 2-Column Grid (3-col from 1120px+ so all sections fit without scroll) */
+.vpal__nav-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+
+@media (min-width: 1120px) {
+  .vpal__nav-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.vpal__filtered-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+@media (min-width: 1120px) {
+  .vpal__filtered-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.vpal__ncard {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  padding: 0.48rem 0.62rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.018);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
-.vpal__item.is-selected {
-  background: rgba(var(--acc-rgb, 139, 92, 246), 0.16);
-  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.34);
+.vpal__ncard.is-current {
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.3);
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.08);
+}
+.vpal__ncard:hover,
+.vpal__ncard.is-selected {
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.18);
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.42);
 }
 
 .vpal__srv-ic {
-  width: 2rem;
-  height: 2rem;
+  width: 2.1rem;
+  height: 2.1rem;
   border-radius: 9px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: #141620;
   display: grid;
   place-items: center;
@@ -399,20 +808,36 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
   font-size: 0.82rem;
   flex-shrink: 0;
 }
-.vpal__srv-ic img { width: 100%; height: 100%; object-fit: cover; }
+.vpal__srv-ic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .vpal__dot {
-  width: 7px;
-  height: 7px;
-  margin-inline: 0.45rem;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.24);
   flex-shrink: 0;
 }
-.vpal__item.is-selected .vpal__dot {
+.vpal__ncard.is-selected .vpal__dot,
+.vpal__ncard.is-current .vpal__dot {
   background: var(--acc-pale, #c4b5fd);
   box-shadow: 0 0 8px var(--acc, #8b5cf6);
 }
+
+.vpal__status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 0.25rem;
+  vertical-align: middle;
+}
+.vpal__status-dot.is-on { background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.75); }
+.vpal__status-dot.is-off { background: #ef4444; }
+.vpal__status-dot.is-maint { background: #f5b942; }
 
 .vpal__txt {
   display: flex;
@@ -423,22 +848,34 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
 .vpal__title {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.88rem;
+  gap: 0.35rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: #f3f4f8;
+  min-width: 0;
+}
+.vpal__truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vpal__lock-ic {
+  color: #f5b942;
+  opacity: 0.85;
+  flex-shrink: 0;
 }
 .vpal__active-pill {
-  padding: 0.1rem 0.42rem;
+  padding: 0.12rem 0.42rem;
   border-radius: 999px;
   background: rgba(52, 211, 153, 0.16);
   color: #6ee7b7;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 800;
+  flex-shrink: 0;
 }
 .vpal__hint {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: #838aa0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -446,43 +883,86 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
 }
 
 .vpal__badge {
-  padding: 0.18rem 0.5rem;
-  border-radius: 7px;
+  padding: 0.15rem 0.44rem;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.63rem;
   color: #9ba2b8;
   flex-shrink: 0;
 }
 
+/* ── Footer ── */
 .vpal__foot {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.6rem 1.1rem;
+  padding: 0.58rem 1.2rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(255, 255, 255, 0.02);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: #6f768c;
+  font-size: 0.67rem;
+  color: #727990;
+  flex-shrink: 0;
 }
 .vpal__foot kbd {
   padding: 0.1rem 0.35rem;
   margin-right: 0.2rem;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.07);
-  color: #c6cad8;
+  color: #cbd0df;
 }
 .vpal__foot-brand {
   margin-left: auto;
   letter-spacing: 0.14em;
   color: var(--acc-pale, #c4b5fd);
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
-.vpal-enter-active, .vpal-leave-active { transition: opacity 0.16s ease; }
-.vpal-enter-active .vpal, .vpal-leave-active .vpal { transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
-.vpal-enter-from, .vpal-leave-to { opacity: 0; }
-.vpal-enter-from .vpal, .vpal-leave-to .vpal { transform: translateY(-10px) scale(0.98); }
+/* ── Tablet / Mobile adjustments ── */
+@media (max-width: 860px) {
+  .vpal__quick-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vpal__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .vpal-backdrop {
+    align-items: flex-end;
+    padding: 0.5rem;
+  }
+  .vpal {
+    max-height: 88dvh;
+    border-radius: 18px;
+  }
+  .vpal__quick-strip,
+  .vpal__nav-grid,
+  .vpal__filtered-grid {
+    grid-template-columns: 1fr;
+  }
+  .vpal__active-srv {
+    display: none;
+  }
+}
+
+.vpal-enter-active,
+.vpal-leave-active {
+  transition: opacity 0.16s ease;
+}
+.vpal-enter-active .vpal,
+.vpal-leave-active .vpal {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.vpal-enter-from,
+.vpal-leave-to {
+  opacity: 0;
+}
+.vpal-enter-from .vpal,
+.vpal-leave-to .vpal {
+  transform: translateY(-8px) scale(0.985);
+}
 </style>
