@@ -18,6 +18,7 @@ import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAcce
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
 import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
+import HeroWorldShader from '../components/HeroWorldShader.vue'
 import { handlePlayerHeadError } from '../services/playerSkin3d'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
@@ -787,6 +788,10 @@ onUnmounted(() => {
             :style="layer.url ? { backgroundImage: `url(${layer.url})` } : {}"
           />
         </TransitionGroup>
+        <HeroWorldShader
+          :image-url="worldBannerUrl(activeServer) || ''"
+          :world-slug="activeServer?.slug || 'evolution'"
+        />
         <div class="h-hero__grade" />
         <div class="h-hero__rays" />
         <div class="h-hero__vignette" />
