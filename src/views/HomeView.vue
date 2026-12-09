@@ -1315,7 +1315,7 @@ onUnmounted(() => {
               <div class="h-lwin__body">
                 <div class="h-lwin__console" aria-hidden="true">
                   <span class="h-lwin__console-dot" />
-                  <span>✓ NeoForge {{ activeServer?.mc_version || '1.21.1' }} · ✓ 320 Mods Verified · ✓ Ready</span>
+                  <span class="h-lwin__console-txt">NeoForge {{ activeServer?.mc_version || '1.21.1' }} · 320 Mods · Ready</span>
                 </div>
                 <div class="h-lwin__sync">
                   <div class="h-lwin__sync-row">
@@ -3188,36 +3188,42 @@ onUnmounted(() => {
   border-color: rgba(var(--acc-rgb), 0.45);
 }
 .h-lwin__bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-  padding: 0.65rem 0.9rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.62rem 0.85rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.03);
 }
-.h-lwin__dots { display: flex; gap: 6px; }
+.h-lwin__dots { display: flex; gap: 6px; flex-shrink: 0; }
 .h-lwin__dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
 .h-lwin__dots span:first-child { background: #f87171; }
 .h-lwin__dots span:nth-child(2) { background: #fbbf24; }
 .h-lwin__dots span:nth-child(3) { background: #34d399; }
-.h-lwin__caption { font-family: var(--font-mono); font-size: 0.7rem; color: var(--site-text-muted); }
-.h-lwin__os { display: flex; gap: 3px; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.h-lwin__caption {
+  font-family: var(--font-mono); font-size: 0.7rem; color: var(--site-text-muted);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.h-lwin__os { display: flex; gap: 3px; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); flex-shrink: 0; }
 .h-lwin__os-btn {
-  padding: 0.18rem 0.48rem; border-radius: 6px; border: 0; background: transparent;
-  font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; color: var(--site-text-muted); cursor: pointer;
+  padding: 0.2rem 0.5rem; border-radius: 6px; border: 0; background: transparent;
+  font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; color: var(--site-text-muted);
+  white-space: nowrap; flex-shrink: 0; cursor: pointer;
 }
 .h-lwin__os-btn.is-on { background: rgba(var(--acc-rgb), 0.3); color: #fff; }
 
 .h-lwin__tabs {
-  display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none;
-  padding: 0.5rem 0.8rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex; gap: 0.38rem; overflow-x: auto; scrollbar-width: none;
+  padding: 0.52rem 0.75rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .h-lwin__tabs::-webkit-scrollbar { display: none; }
 .h-lwin__tab {
   display: inline-flex; align-items: center; gap: 0.4rem;
-  padding: 0.3rem 0.62rem; border-radius: 8px;
+  flex-shrink: 0; min-width: 0;
+  padding: 0.34rem 0.65rem; border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.03);
   font-size: 0.74rem; font-weight: 700; color: var(--site-text-muted); white-space: nowrap; cursor: pointer;
 }
-.h-lwin__tab img { width: 15px; height: 15px; border-radius: 4px; object-fit: cover; }
+.h-lwin__tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-lwin__tab img { width: 15px; height: 15px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
 .h-lwin__tab.is-on {
   border-color: rgba(var(--acc-rgb), 0.5);
   background: rgba(var(--acc-rgb), 0.18);
@@ -3242,13 +3248,19 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.42rem 0.68rem;
+  padding: 0.44rem 0.68rem;
   border-radius: 8px;
   border: 1px solid rgba(52, 211, 153, 0.22);
   background: rgba(52, 211, 153, 0.07);
   font-family: var(--font-mono);
   font-size: 0.66rem;
   color: #a7f3d0;
+  min-width: 0;
+}
+.h-lwin__console-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .h-lwin__console-dot {
   width: 6px;
@@ -3262,9 +3274,13 @@ onUnmounted(() => {
 .h-lwin__sync { display: flex; flex-direction: column; gap: 0.42rem; }
 .h-lwin__sync-row {
   display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-  font-family: var(--font-mono); font-size: 0.68rem; color: var(--site-text-muted);
+  font-family: var(--font-mono); font-size: 0.66rem; color: var(--site-text-muted);
+  min-width: 0;
 }
-.h-lwin__ready-pill { color: #6ee7b7; font-weight: 700; text-transform: uppercase; }
+.h-lwin__sync-row > span:first-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.h-lwin__ready-pill { color: #6ee7b7; font-weight: 700; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
 .h-lwin__track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .h-lwin__track-fill { width: 100%; height: 100%; background: linear-gradient(90deg, var(--acc), #34d399); }
 
@@ -3922,6 +3938,17 @@ onUnmounted(() => {
   .h-hotbar-tip { min-height: 12.2rem; }
   .h-bp__hero-row { flex-direction: column; text-align: center; }
   .h-bp__mc-head { flex-wrap: wrap; }
+  .h-launcher { padding: 1.35rem 1.05rem; gap: 1.4rem; }
+  .h-lwin__dots { display: none; }
+  .h-lwin__tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+    gap: 0.35rem;
+    padding: 0.55rem 0.65rem;
+  }
+  .h-lwin__tab { width: 100%; justify-content: flex-start; padding: 0.38rem 0.55rem; }
+  .h-lwin__body { padding: 0.85rem 0.85rem 1rem; }
   .h-gp-grid, .h-shop-grid { grid-template-columns: 1fr; }
   .h-bp__tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .h-gallery { grid-template-columns: 1fr; grid-auto-rows: 190px; }
