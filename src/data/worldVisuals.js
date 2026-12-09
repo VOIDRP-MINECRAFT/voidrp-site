@@ -32,6 +32,14 @@ const WORLD_PRESETS = {
     tagRu: 'Архитектурная арена',
     tagEn: 'Build Tournament',
   },
+  skyblock: {
+    accent: '#10b981',
+    banner: '/worlds/skyblock.webp',
+    hero: '/worlds/hero-skyblock.webp',
+    icon: '/worlds/skyblock-icon.webp',
+    tagRu: 'OneBlock · SkyBlock',
+    tagEn: 'OneBlock · SkyBlock',
+  },
 }
 
 function matchPreset(server) {
@@ -41,6 +49,7 @@ function matchPreset(server) {
   const name = String(server.name || '').toLowerCase()
   if (name.includes('royale') || name.includes('роял')) return WORLD_PRESETS.royale
   if (name.includes('build') || name.includes('стройк') || name.includes('турнир')) return WORLD_PRESETS.build
+  if (name.includes('skyblock') || name.includes('oneblock') || name.includes('скайблок')) return WORLD_PRESETS.skyblock
   if (name.includes('vexvol')) return WORLD_PRESETS.vexvol
   return null
 }
