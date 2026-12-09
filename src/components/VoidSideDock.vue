@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { siteConfig } from '../config.site'
 import { activeServer } from '../stores/serverStore'
 import { openPublicPalette } from '../stores/publicPalette'
+import { sfxEnabled, toggleSfx } from '../services/voidSfx'
 
 const COLLAPSE_KEY = 'voidrp_sidedock_folded'
 const { locale } = useI18n()
@@ -106,6 +107,14 @@ onUnmounted(() => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><polygon points="12 2 19 8 19 16 12 22 5 16 5 8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
         </span>
         <span>{{ isEn ? 'Portal FX' : 'Портал' }}</span>
+      </button>
+
+      <button type="button" class="vsdock__item" :class="{ 'is-sfx-on': sfxEnabled }" @click="toggleSfx">
+        <span class="vsdock__ic">
+          <svg v-if="sfxEnabled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </span>
+        <span>{{ sfxEnabled ? (isEn ? 'SFX On' : 'Звук: вкл') : (isEn ? 'SFX Off' : 'Звук') }}</span>
       </button>
 
       <div class="vsdock__sep" />
@@ -231,6 +240,12 @@ onUnmounted(() => {
 .vsdock__item:hover {
   background: rgba(var(--acc-rgb), 0.18);
   color: #fff;
+}
+.vsdock__item.is-sfx-on {
+  color: #6ee7b7;
+}
+.vsdock__item.is-sfx-on .vsdock__ic {
+  color: #34d399;
 }
 
 .vsdock__ic {

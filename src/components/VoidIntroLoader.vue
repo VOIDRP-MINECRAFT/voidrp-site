@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import { playPortalWhoosh } from '../services/voidSfx'
 
 const SESSION_KEY = 'voidrp_intro_seen_v2'
 
@@ -25,6 +26,7 @@ function triggerBreach() {
     // ignore
   }
   window.dispatchEvent(new CustomEvent('voidrp:portal-breach'))
+  playPortalWhoosh()
   timers.push(
     setTimeout(() => {
       visible.value = false

@@ -148,7 +148,7 @@ onMounted(loadPage)
       <!-- header + controls -->
       <header class="nl-header">
         <div class="nl-header__title">
-          <p class="nl-eyebrow">{{ t('nationsList.eyebrow') }}</p>
+          <div class="section-kicker !mb-2">{{ t('nationsList.eyebrow') }}</div>
           <h1 class="nl-h1">{{ t('nationsList.title') }}</h1>
         </div>
         <div class="nl-controls">
@@ -426,10 +426,11 @@ onMounted(loadPage)
 }
 
 .nl-stat {
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 16px;
-  background: #0b0c12;
-  padding: .7rem .95rem;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px;
+  background: radial-gradient(ellipse 80% 90% at 10% 0%, rgba(var(--acc-rgb), .12), transparent 68%), #0b0c13;
+  box-shadow: 0 4px 0 #05060b, inset 0 1px 0 rgba(255,255,255,.06);
+  padding: .75rem 1rem;
   display: flex;
   flex-direction: column;
   gap: .2rem;

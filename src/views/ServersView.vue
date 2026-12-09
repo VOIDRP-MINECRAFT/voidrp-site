@@ -3,7 +3,8 @@ import { onMounted, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
-import { worldBannerUrl, worldIconUrl, worldTag, resolveServerAccent } from '../data/worldVisuals'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals'
+import { playXpChime } from '../services/voidSfx'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -40,6 +41,7 @@ function fillPct(s) {
 }
 
 function choose(s) {
+  playXpChime()
   setActiveServer(s.slug)
   router.push('/')
 }
@@ -47,6 +49,7 @@ function choose(s) {
 async function copyAddress(s) {
   try {
     await navigator.clipboard?.writeText(address(s))
+    playXpChime()
     copiedSlug.value = s.slug
     setTimeout(() => { if (copiedSlug.value === s.slug) copiedSlug.value = '' }, 1800)
   } catch {
@@ -87,6 +90,7 @@ async function copyAddress(s) {
               :style="{ backgroundImage: `url(${worldBannerUrl(s)})` }"
             />
             <div class="scard__banner-overlay" />
+            <img :src="worldHeroUrl(s)" alt="" class="scard__hero" loading="lazy" decoding="async" />
             <span class="scard__status" :class="statusMeta(s).cls">
               <span class="scard__status-dot" />{{ statusMeta(s).label }}
             </span>
@@ -102,8 +106,14 @@ async function copyAddress(s) {
                   <span class="scard__chip">MC {{ s.mc_version }}</span>
                   <span class="scard__chip">{{ s.loader }}</span>
                   <span class="scard__chip scard__chip--muted">{{ whitelistLabel(s.whitelist_mode) }}</span>
-                  <span v-if="s.staff_only" class="scard__chip scard__chip--staff">🔒 {{ t('servers.staffOnly') }}</span>
-                  <span v-if="s.is_external" class="scard__chip scard__chip--ext">🌐 {{ t('servers.external') }}</span>
+                  <span v-if="s.staff_only" class="scard__chip scard__chip--staff">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="10" height="10"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    {{ t('servers.staffOnly') }}
+                  </span>
+                  <span v-if="s.is_external" class="scard__chip scard__chip--ext">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="10" height="10"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                    {{ t('servers.external') }}
+                  </span>
                 </div>
               </div>
               <span v-if="activeServer?.slug === s.slug" class="scard__selected">{{ t('servers.selected') }}</span>
@@ -128,8 +138,9 @@ async function copyAddress(s) {
             </div>
 
             <button type="button" class="scard__address" :title="t('servers.connect')" @click="copyAddress(s)">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
               <span class="scard__address-value">{{ copiedSlug === s.slug ? t('hero.copied') : address(s) }}</span>
+              <svg class="ml-auto shrink-0 opacity-60" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
 
             <button
@@ -165,20 +176,23 @@ async function copyAddress(s) {
 
 .servers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-  gap: 1.4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
   align-items: start;
+}
+@media (max-width: 900px) {
+  .servers-grid { grid-template-columns: 1fr; }
 }
 
 .scard {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 22px;
+  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  background: #0b0c12;
-  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  background: #0b0c13;
+  box-shadow: 0 6px 0 #05060b, 0 24px 58px rgba(0, 0, 0, 0.54);
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
 }
 .scard__crest {
@@ -192,7 +206,28 @@ async function copyAddress(s) {
 @keyframes pulse { 50% { opacity: 0.2; } }
 
 /* Banner */
-.scard__banner { position: relative; padding: 1.25rem 1.35rem; min-height: 185px; display: flex; align-items: flex-end; overflow: hidden; }
+.scard__banner { position: relative; padding: 1.35rem 1.4rem; min-height: 210px; display: flex; align-items: flex-end; overflow: hidden; }
+.scard__hero {
+  position: absolute;
+  right: 0.9rem;
+  bottom: -6px;
+  height: 182px;
+  width: auto;
+  object-fit: contain;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.72;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 22px color-mix(in srgb, var(--w-acc, var(--acc)) 40%, transparent));
+  transform: translate3d(10px, 6px, 0) scale(0.96);
+  transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.scard:hover .scard__hero {
+  opacity: 1;
+  transform: translate3d(0, -4px, 0) scale(1.03);
+}
+@media (max-width: 520px) {
+  .scard__hero { height: 130px; opacity: 0.45; }
+}
 .scard__banner-img {
   position: absolute; inset: 0;
   background: linear-gradient(135deg, rgba(var(--acc-rgb), 0.32) 0%, #10121b 65%, #0a0b10 100%);
@@ -235,6 +270,7 @@ async function copyAddress(s) {
 }
 .scard__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.38rem; }
 .scard__chip {
+  display: inline-flex; align-items: center; gap: 0.28rem;
   font-family: var(--font-mono); font-size: 0.67rem; font-weight: 600;
   padding: 0.16rem 0.54rem; border-radius: 999px;
   color: #dce0ec; background: rgba(255, 255, 255, 0.09); backdrop-filter: blur(4px);
@@ -283,18 +319,19 @@ async function copyAddress(s) {
 .scard__address-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .scard__cta {
-  margin-top: auto; width: 100%; padding: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 13px;
+  margin-top: auto; width: 100%; padding: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
   font-size: 0.9rem; font-weight: 700; cursor: pointer;
   color: #f0f2f8; background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 0 #04050a, inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transition: background 0.16s ease, transform 0.12s ease, filter 0.16s ease, border-color 0.16s ease;
 }
-.scard__cta:hover { background: rgba(255, 255, 255, 0.11); border-color: var(--w-acc, var(--acc)); }
-.scard__cta:active { transform: scale(0.99); }
+.scard__cta:hover { background: rgba(255, 255, 255, 0.11); border-color: var(--w-acc, var(--acc)); transform: translateY(-1px); }
+.scard__cta:active { transform: translateY(2px); }
 .scard__cta--active {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.28);
   color: var(--acc-contrast);
-  background: linear-gradient(180deg, var(--acc-soft), var(--acc) 55%, var(--acc-deep));
-  box-shadow: 0 10px 26px -8px rgba(var(--acc-rgb), 0.65);
+  background: linear-gradient(180deg, var(--acc-soft), var(--acc) 52%, var(--acc-deep));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--acc-deep) 78%, #04020a), 0 12px 28px -6px rgba(var(--acc-rgb), 0.68), inset 0 2px 0 rgba(255, 255, 255, 0.34);
 }
 .scard__cta--active:hover { filter: brightness(1.07); }
 

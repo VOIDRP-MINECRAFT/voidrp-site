@@ -15,6 +15,8 @@ import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
 import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
+import { publicPaletteOpen } from '../stores/publicPalette'
+import { playSlotClick, playXpChime } from '../services/voidSfx'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
 
@@ -147,6 +149,7 @@ function fillPct(s) {
 }
 
 function chooseWorld(s) {
+  playXpChime()
   if (s.slug !== serverState.activeSlug) setActiveServer(s.slug)
 }
 
@@ -154,15 +157,23 @@ const ipCopied = ref(false)
 const copiedWorldSlug = ref('')
 function copyIp() {
   navigator.clipboard?.writeText(serverAddress.value).then(() => {
+    playXpChime()
     ipCopied.value = true
     setTimeout(() => { ipCopied.value = false }, 2000)
   })
 }
 function copyWorldIp(s) {
   navigator.clipboard?.writeText(worldAddress(s)).then(() => {
+    playXpChime()
     copiedWorldSlug.value = s.slug
     setTimeout(() => { if (copiedWorldSlug.value === s.slug) copiedWorldSlug.value = '' }, 1800)
   })
+}
+
+function selectHotbarSlot(idx, withSound = false) {
+  if (activeHotbarSlot.value === idx) return
+  activeHotbarSlot.value = idx
+  if (withSound) playSlotClick()
 }
 
 // ── Interactive Launcher Mockup state ──────────────────────────────────────
@@ -702,7 +713,16 @@ function onPortalBreach() {
 }
 
 function onKeyDown(e) {
-  if (e.key === 'Escape' && activeShot.value) activeShot.value = null
+  if (e.key === 'Escape' && activeShot.value) {
+    activeShot.value = null
+    return
+  }
+  if (publicPaletteOpen.value || e.ctrlKey || e.metaKey || e.altKey) return
+  const tag = (e.target?.tagName || '').toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return
+  if (e.key >= '1' && e.key <= '6') {
+    selectHotbarSlot(Number(e.key) - 1, true)
+  }
 }
 
 onMounted(async () => {
@@ -1532,8 +1552,8 @@ onUnmounted(() => {
               :aria-selected="activeHotbarSlot === idx"
               class="mc-slot h-hotbar__slot"
               :class="{ 'is-selected': activeHotbarSlot === idx }"
-              @mouseenter="activeHotbarSlot = idx"
-              @click="activeHotbarSlot = idx"
+              @mouseenter="selectHotbarSlot(idx, false)"
+              @click="selectHotbarSlot(idx, true)"
             >
               <span class="h-hotbar__key">{{ slot.key }}</span>
               <!-- eslint-disable-next-line vue/no-v-html -->
@@ -1697,7 +1717,7 @@ onUnmounted(() => {
                 class="mc-slot h-bp__tier"
                 :class="[{ 'is-selected is-on': activeBpTier === idx }, tier.tag === 'PREMIUM' ? 'is-prem' : 'is-free']"
                 @mouseenter="activeBpTier = idx"
-                @click="activeBpTier = idx"
+                @click="activeBpTier = idx; playSlotClick()"
               >
                 <span class="h-bp__tier-tag">{{ tier.tag }}</span>
                 <!-- eslint-disable-next-line vue/no-v-html -->
@@ -3437,7 +3457,7 @@ onUnmounted(() => {
 }
 .h-hotbar-tip {
   width: min(640px, 100%);
-  min-height: 9.2rem;
+  min-height: 11.2rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -3881,13 +3901,27 @@ onUnmounted(() => {
 
 @media (max-width: 820px) {
   .h-steps, .h-nations-grid, .h-feat-grid { grid-template-columns: 1fr; }
-  .h-podium { grid-template-columns: 1fr; }
+  .h-podium { grid-template-columns: 1fr; gap: 1.4rem; }
   .h-pod--1 { order: -1; }
+  .h-pod__figure { height: 122px; }
+  .h-pod--1 .h-pod__figure { height: 142px; }
 }
 
 @media (max-width: 600px) {
   .h-sec { padding: 3.1rem 0; }
   .h-hero { padding: 6.4rem 0 3.5rem; min-height: auto; }
+  .h-hero__meta {
+    border-radius: 16px;
+    padding: 0.65rem 0.85rem;
+    gap: 0.5rem 0.75rem;
+  }
+  .h-meta-sep { display: none; }
+  .h-news-flash__title { max-width: min(19rem, 56vw); }
+  .h-hotbar { gap: 0.3rem; padding: 0.38rem; }
+  .h-hotbar__slot { width: 3.02rem; height: 3.02rem; }
+  .h-hotbar-tip { min-height: 12.2rem; }
+  .h-bp__hero-row { flex-direction: column; text-align: center; }
+  .h-bp__mc-head { flex-wrap: wrap; }
   .h-gp-grid, .h-shop-grid { grid-template-columns: 1fr; }
   .h-bp__tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .h-gallery { grid-template-columns: 1fr; grid-auto-rows: 190px; }

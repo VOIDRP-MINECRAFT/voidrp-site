@@ -25,8 +25,32 @@ const XP_PER_LEVEL = 10000
 
 const isAuthenticated = computed(() => !!auth.accessToken)
 
-const podium = computed(() => leaderboard.value?.entries?.slice(0, 3) ?? [])
+const podiumOrdered = computed(() => {
+  const top = leaderboard.value?.entries?.slice(0, 3) ?? []
+  if (top.length < 3) return top.map((e, i) => ({ ...e, place: i + 1 }))
+  return [
+    { ...top[1], place: 2 },
+    { ...top[0], place: 1 },
+    { ...top[2], place: 3 },
+  ]
+})
 const rest = computed(() => leaderboard.value?.entries?.slice(3) ?? [])
+
+function body3dUrl(nickname, place) {
+  return `https://mc-heads.net/body/${encodeURIComponent(nickname)}/${place === 3 ? 'left' : 'right'}`
+}
+
+function onBodyError(e, nickname) {
+  const img = e.currentTarget
+  if (!img.dataset.fb) {
+    img.dataset.fb = '1'
+    img.classList.add('is-head-fb')
+    img.src = headUrl(nickname)
+  } else if (img.dataset.fb === '1') {
+    img.dataset.fb = '2'
+    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nickname)}/96`
+  }
+}
 
 // Progress bar = XP within the current level (0–10000), not overall season progress
 function xpPercent(xp) {
@@ -80,12 +104,15 @@ onMounted(load)
     <section class="bp-hero">
       <div class="bp-hero__glow" aria-hidden="true"></div>
       <div class="container-shell bp-hero__inner page-entry">
-        <div class="bp-hero__badge">
-          <span class="bp-star">✦</span>
-          {{ leaderboard?.season ? t('battlepass.seasonLabel', { s: leaderboard.season }) : t('battlepass.seasonFallback') }}
+        <img src="/worlds/voxel-chest.webp" alt="" class="bp-hero__chest" loading="eager" decoding="async" />
+        <div>
+          <div class="bp-hero__badge">
+            <span class="bp-star">✦</span>
+            {{ leaderboard?.season ? t('battlepass.seasonLabel', { s: leaderboard.season }) : t('battlepass.seasonFallback') }}
+          </div>
+          <h1 class="bp-hero__title">{{ t('battlepass.title') }}</h1>
+          <p class="bp-hero__desc">{{ t('battlepass.desc') }}</p>
         </div>
-        <h1 class="bp-hero__title">{{ t('battlepass.title') }}</h1>
-        <p class="bp-hero__desc">{{ t('battlepass.desc') }}</p>
       </div>
     </section>
 
@@ -150,38 +177,50 @@ onMounted(load)
         </div>
 
         <template v-else-if="leaderboard?.entries?.length">
-          <!-- Podium top-3 -->
+          <!-- Podium top-3 (Full-Body 3D Minecraft Skins on Sculpted Voxel Pedestals) -->
           <div class="bp-podium">
-            <div
-              v-for="(entry, i) in podium"
+            <RouterLink
+              v-for="entry in podiumOrdered"
               :key="entry.minecraft_uuid"
+              :to="`/u/${entry.minecraft_nickname}`"
               class="bp-podium__card"
-              :class="PODIUM_CLASSES[i]"
+              :class="`bp-place--${entry.place}`"
             >
-              <div class="bp-podium__medal">{{ PODIUM_MEDALS[i] }}</div>
-              <img
-                :src="headUrl(entry.minecraft_nickname)"
-                :alt="entry.minecraft_nickname"
-                class="bp-podium__avatar"
-                @error="(e) => onHeadError(e, entry.minecraft_nickname)"
-              />
-              <RouterLink :to="`/u/${entry.minecraft_nickname}`" class="bp-podium__nick">
-                {{ entry.minecraft_nickname }}
-              </RouterLink>
-              <div class="bp-podium__lvl">{{ t('battlepass.lvl') }} {{ entry.level }}</div>
-              <div v-if="entry.has_premium" class="bp-badge bp-badge--premium bp-badge--sm">✦</div>
-              <div class="bp-podium__bar-wrap">
-                <div
-                  class="bp-podium__bar-fill"
-                  :style="{
-                    width: xpPercent(entry.xp) + '%',
-                    background: entry.has_premium
-                      ? 'linear-gradient(90deg,#f59e0b,#f97316)'
-                      : 'linear-gradient(90deg,#6366f1,#8b5cf6)',
-                  }"
-                ></div>
+              <span class="bp-podium__crown" :class="`is-p${entry.place}`" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+                  <path v-if="entry.place === 1" d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm2.5 13h13v2h-13v-2Z" />
+                  <polygon v-else points="12,3 19,12 12,21 5,12" />
+                </svg>
+              </span>
+              <div class="bp-podium__figure">
+                <img
+                  :src="body3dUrl(entry.minecraft_nickname, entry.place)"
+                  :alt="entry.minecraft_nickname"
+                  class="bp-podium__body3d"
+                  loading="lazy"
+                  @error="(e) => onBodyError(e, entry.minecraft_nickname)"
+                />
               </div>
-            </div>
+              <div class="bp-podium__block" :class="PODIUM_CLASSES[entry.place - 1]">
+                <span class="bp-podium__rank-chip">#{{ entry.place }}</span>
+                <span class="bp-podium__nick">{{ entry.minecraft_nickname }}</span>
+                <div class="bp-podium__lvl-row">
+                  <span class="bp-podium__lvl">{{ t('battlepass.lvl') }} {{ entry.level }}</span>
+                  <span v-if="entry.has_premium" class="bp-badge bp-badge--premium bp-badge--sm">✦</span>
+                </div>
+                <div class="bp-podium__bar-wrap">
+                  <div
+                    class="bp-podium__bar-fill"
+                    :style="{
+                      width: xpPercent(entry.xp) + '%',
+                      background: entry.has_premium
+                        ? 'linear-gradient(90deg,#f59e0b,#f97316)'
+                        : 'linear-gradient(90deg,#6366f1,#8b5cf6)',
+                    }"
+                  ></div>
+                </div>
+              </div>
+            </RouterLink>
           </div>
 
           <!-- Rest of list -->
@@ -255,7 +294,29 @@ onMounted(load)
   background: radial-gradient(ellipse 65% 65% at 50% 0%, rgba(245, 185, 66, 0.16), transparent);
   pointer-events: none;
 }
-.bp-hero__inner { position: relative; z-index: 1; }
+.bp-hero__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+}
+.bp-hero__chest {
+  width: 7.4rem;
+  height: 7.4rem;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 26px rgba(245, 185, 66, 0.35));
+  animation: bp-chest-bob 4s ease-in-out infinite;
+}
+@keyframes bp-chest-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+@media (max-width: 640px) {
+  .bp-hero__inner { flex-direction: column; text-align: center; gap: 1rem; }
+  .bp-hero__chest { width: 5.8rem; height: 5.8rem; }
+}
 .bp-hero__badge {
   display: inline-flex; align-items: center; gap: 0.45rem;
   background: rgba(245, 185, 66, 0.14);
@@ -348,23 +409,62 @@ onMounted(load)
 }
 .bp-guest-cta__btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-/* ── Podium ────────────────────────────────────────────────────── */
-.bp-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; }
-@media (max-width: 640px) { .bp-podium { grid-template-columns: 1fr; } }
-.bp-podium__card {
-  display: flex; flex-direction: column; align-items: center;
-  gap: 0.45rem; padding: 1.35rem 1rem 1.05rem;
-  border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c12; text-align: center;
+/* ── Podium (3D Full-Body Skins on Sculpted Voxel Pedestals) ───── */
+.bp-podium {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
+  gap: 1.15rem; max-width: 880px; margin: 1.2rem auto 1.65rem;
 }
-.bp-gold   { background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(245, 185, 66, 0.16), transparent 72%), #0b0c12; border-color: rgba(245, 185, 66, 0.38); }
-.bp-silver { border-color: rgba(203, 213, 225, 0.25); }
-.bp-bronze { border-color: rgba(217, 130, 68, 0.28); }
-.bp-podium__medal { font-size: 1.5rem; }
-.bp-podium__avatar { width: 52px; height: 52px; border-radius: 10px; image-rendering: pixelated; border: 1px solid rgba(255, 255, 255, 0.14); }
-.bp-podium__nick { font-weight: 800; font-size: 0.9rem; color: #fff; text-decoration: none; }
-.bp-podium__nick:hover { color: var(--acc-pale); }
+@media (max-width: 720px) {
+  .bp-podium { grid-template-columns: 1fr; gap: 1.3rem; }
+  .bp-place--1 { order: -1; }
+}
+.bp-podium__card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bp-podium__card:hover { transform: translateY(-6px); }
+.bp-podium__crown {
+  display: inline-grid; place-items: center; margin-bottom: 0.35rem;
+  color: #fde047; filter: drop-shadow(0 4px 12px rgba(245, 185, 66, 0.55));
+}
+.bp-podium__crown.is-p2 { color: #cbd5e1; }
+.bp-podium__crown.is-p3 { color: #fdba74; }
+.bp-podium__figure {
+  height: 155px; display: flex; align-items: flex-end; justify-content: center; z-index: 2; margin-bottom: -10px;
+}
+.bp-place--1 .bp-podium__figure { height: 184px; }
+.bp-podium__body3d {
+  max-height: 100%; width: auto; object-fit: contain;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.78));
+  transition: transform 0.24s ease;
+}
+.bp-podium__card:hover .bp-podium__body3d { transform: scale(1.06) translateY(-3px); }
+.bp-podium__body3d.is-head-fb { width: 68px; height: 68px; margin-bottom: 16px; border-radius: 12px; image-rendering: pixelated; }
+
+.bp-podium__block {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.45rem;
+  padding: 1.15rem 1rem 1rem; border-radius: 10px;
+  border: 2px solid rgba(203, 213, 225, 0.26); background: #0c0d14;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 6px 0 #05060b, 0 18px 40px rgba(0, 0, 0, 0.52);
+}
+.bp-gold {
+  padding-top: 1.45rem; padding-bottom: 1.2rem;
+  background: radial-gradient(ellipse 90% 80% at 50% 0%, rgba(245, 185, 66, 0.26), transparent 72%), #12100d;
+  border-color: rgba(250, 204, 21, 0.62);
+  box-shadow: inset 0 3px 0 rgba(254, 240, 138, 0.4), 0 6px 0 #261904, 0 22px 50px rgba(245, 185, 66, 0.2);
+}
+.bp-silver { border-color: rgba(203, 213, 225, 0.34); }
+.bp-bronze { border-color: rgba(234, 155, 92, 0.42); }
+.bp-podium__rank-chip {
+  padding: 0.12rem 0.52rem; border-radius: 6px; background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono); font-size: 0.7rem; font-weight: 800; color: #cbd5e1;
+}
+.bp-gold .bp-podium__rank-chip { background: #f5b942; color: #1c1100; }
+.bp-bronze .bp-podium__rank-chip { background: rgba(234, 155, 92, 0.22); color: #fdba74; }
+.bp-podium__nick { font-family: var(--font-display); font-weight: 800; font-size: 0.94rem; color: #fff; }
+.bp-podium__lvl-row { display: inline-flex; align-items: center; gap: 0.35rem; }
 .bp-podium__lvl { font-family: var(--font-mono); font-size: 0.78rem; color: var(--site-text-muted); }
-.bp-podium__bar-wrap { width: 100%; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.07); overflow: hidden; }
+.bp-podium__bar-wrap { width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 0.2rem; }
 .bp-podium__bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
 
 /* ── Table rows ────────────────────────────────────────────────── */
