@@ -68,17 +68,6 @@ export function worldBannerUrl(server) {
   return server?.banner_url || WORLD_PRESETS.voidrp.banner
 }
 
-const WORLD_VIDEOS = {
-  skyblock: '/worlds/skyblock.mp4',
-}
-
-export function worldVideoUrl(server) {
-  const slug = String(server?.slug || '').toLowerCase()
-  if (WORLD_VIDEOS[slug]) return WORLD_VIDEOS[slug]
-  if (slug.includes('skyblock') || slug.includes('oneblock')) return WORLD_VIDEOS.skyblock
-  return null
-}
-
 export function worldIconUrl(server) {
   if (server?.icon_url) return server.icon_url
   const preset = matchPreset(server)

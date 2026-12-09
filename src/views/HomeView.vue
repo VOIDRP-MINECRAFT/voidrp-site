@@ -14,11 +14,10 @@ import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
-import { worldBannerUrl, worldVideoUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
 import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
-import HeroWorldShader from '../components/HeroWorldShader.vue'
 import { handlePlayerHeadError } from '../services/playerSkin3d'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
@@ -64,8 +63,6 @@ const serverAddress = computed(() => {
 })
 
 const mapUrl = computed(() => activeServer.value?.map_url || siteConfig.bluemapUrl)
-
-const activeWorldVideo = computed(() => worldVideoUrl(activeServer.value))
 
 // Hero banner crossfade using bespoke text-free world artwork
 const bannerLayers = ref([])
@@ -790,24 +787,6 @@ onUnmounted(() => {
             :style="layer.url ? { backgroundImage: `url(${layer.url})` } : {}"
           />
         </TransitionGroup>
-        <video
-          v-if="activeWorldVideo"
-          :key="activeWorldVideo"
-          class="h-hero__video"
-          :src="activeWorldVideo"
-          :poster="worldBannerUrl(activeServer) || ''"
-          autoplay
-          loop
-          muted
-          playsinline
-          preload="auto"
-          aria-hidden="true"
-        />
-        <HeroWorldShader
-          v-else
-          :image-url="worldBannerUrl(activeServer) || ''"
-          :world-slug="activeServer?.slug || 'evolution'"
-        />
         <div class="h-hero__grade" />
         <div class="h-hero__rays" />
         <div class="h-hero__vignette" />
