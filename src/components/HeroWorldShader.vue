@@ -15,7 +15,6 @@ let rafId = 0
 let startTime = 0
 let destroyed = false
 
-// Texture crossfade state (prev -> curr)
 let texCurr = null
 let texPrev = null
 let texCurrAspect = 16 / 9
@@ -27,11 +26,11 @@ const MIX_DURATION = 0.85
 
 function slugToMode(slug) {
   const s = String(slug || '').toLowerCase()
-  if (s.includes('skyblock') || s.includes('oneblock')) return 1 // waterfalls + aurora + lanterns
-  if (s.includes('royale')) return 2 // heat haze + fire/lava glow
-  if (s.includes('vexvol')) return 3 // mystic fog + arcane shimmer
-  if (s.includes('build')) return 4 // warm sun rays + water shimmer
-  return 0 // evolution: neon/portal pulse + night mist
+  if (s.includes('skyblock') || s.includes('oneblock')) return 1
+  if (s.includes('royale')) return 2
+  if (s.includes('vexvol')) return 3
+  if (s.includes('build')) return 4
+  return 0
 }
 
 const VERT_SRC = `
@@ -43,6 +42,9 @@ void main() {
 }
 `
 
+// Clean, distortion-free cinematic atmosphere shader:
+// Never warps or smears the crisp artwork — only adds subtle natural lighting,
+// gentle sky aurora, drifting volumetric clouds/mist, and soft god-rays.
 const FRAG_SRC = `
 precision mediump float;
 varying vec2 v_uv;
@@ -65,11 +67,11 @@ float noise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = hash(i);
-  float b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0));
-  float d = hash(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  return mix(
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
 }
 
 float fbm(vec2 p) {
@@ -77,7 +79,7 @@ float fbm(vec2 p) {
   float a = 0.5;
   for (int i = 0; i < 4; i++) {
     v += a * noise(p);
-    p = p * 2.03 + vec2(13.1, 7.7);
+    p = p * 2.02 + vec2(11.3, 5.7);
     a *= 0.5;
   }
   return v;
@@ -97,104 +99,59 @@ vec2 coverUv(vec2 uv, float texAspect) {
 }
 
 vec3 renderWorld(sampler2D tex, vec2 uv, float mode, float t) {
-  // Subtle organic camera breath so scene feels alive
-  vec2 breath = vec2(sin(t * 0.22) * 0.0025, cos(t * 0.17) * 0.002);
-  vec2 baseUv = clamp(uv + breath, 0.002, 0.998);
-  vec3 col = texture2D(tex, baseUv).rgb;
+  // Very gentle, natural slow camera zoom/drift (no pixel warping)
+  float zoom = 1.0 - 0.014 * (0.5 + 0.5 * sin(t * 0.14));
+  vec2 drift = vec2(sin(t * 0.11) * 0.004, cos(t * 0.09) * 0.003);
+  vec2 cleanUv = clamp((uv - 0.5) * zoom + 0.5 + drift, 0.001, 0.999);
+  vec3 col = texture2D(tex, cleanUv).rgb;
 
-  // ── MODE 1: SKYBLOCK (flowing waterfalls, aurora borealis, glowing lanterns & crystals) ──
+  // Soft volumetric mist drifting slowly near the lower horizon
+  float mistLayer1 = fbm(vec2(uv.x * 2.1 - t * 0.025, uv.y * 1.8));
+  float mistLayer2 = fbm(vec2(uv.x * 3.2 + t * 0.018, uv.y * 2.4 + 4.1));
+  float softMist = smoothstep(0.42, 0.88, mistLayer1 * 0.6 + mistLayer2 * 0.4);
+  float bottomFade = smoothstep(0.45, 0.96, uv.y);
+
+  // Subtle diagonal volumetric light shafts (god rays) from upper sky
+  float rayCoord = uv.x * 3.8 - uv.y * 1.6;
+  float ray1 = pow(0.5 + 0.5 * sin(rayCoord + t * 0.18), 4.0);
+  float ray2 = pow(0.5 + 0.5 * sin(rayCoord * 1.7 - t * 0.12 + 1.4), 5.0);
+  float rays = (ray1 * 0.6 + ray2 * 0.4) * smoothstep(0.78, 0.02, uv.y);
+
+  // ── MODE 1: SKYBLOCK (delicate sky aurora + drifting cloud mist + subtle glow) ──
   if (mode > 0.5 && mode < 1.5) {
-    // Detect cyan/blue waterfall & water pixels
-    float blueDom = col.b - max(col.r * 1.15, col.g * 0.72);
-    float cyanDom = min(col.g, col.b) - col.r * 1.25;
-    float waterMask = smoothstep(0.04, 0.18, max(blueDom, cyanDom)) * smoothstep(0.18, 0.55, uv.y);
-
-    if (waterMask > 0.01) {
-      // Two-phase seamless downward waterfall flow
-      float speed = 0.22;
-      float p1 = fract(t * speed);
-      float p2 = fract(t * speed + 0.5);
-      float blend = abs(2.0 * p1 - 1.0);
-      float ripple = (noise(vec2(uv.x * 42.0, uv.y * 16.0 - t * 3.2)) - 0.5) * 0.006;
-
-      vec2 uv1 = clamp(baseUv + vec2(ripple, -p1 * 0.045), 0.002, 0.998);
-      vec2 uv2 = clamp(baseUv + vec2(-ripple, -p2 * 0.045), 0.002, 0.998);
-      vec3 flowCol = mix(texture2D(tex, uv1).rgb, texture2D(tex, uv2).rgb, blend);
-
-      // Animated white foam streaks falling down
-      float foam = smoothstep(0.62, 0.92, noise(vec2(uv.x * 55.0, uv.y * 18.0 - t * 4.5)));
-      flowCol += vec3(0.28, 0.62, 0.72) * foam * 0.35;
-
-      col = mix(col, flowCol, waterMask * 0.92);
-    }
-
-    // Northern Lights (aurora) drifting in upper sky
-    float skyMask = smoothstep(0.58, 0.06, uv.y);
-    float aurWave = sin(uv.x * 5.2 + t * 0.35 + fbm(vec2(uv.x * 3.0, t * 0.12)) * 2.8);
-    float aurBand = smoothstep(0.15, 0.95, aurWave * 0.5 + 0.5) * fbm(vec2(uv.x * 4.0 - t * 0.08, uv.y * 5.0));
-    vec3 aurColor = mix(vec3(0.08, 0.72, 0.52), vec3(0.18, 0.45, 0.85), sin(uv.x * 2.5 + t * 0.2) * 0.5 + 0.5);
-    col += aurColor * aurBand * skyMask * 0.20;
-
-    // Warm lantern flicker (golden/orange bright spots)
-    float warmMask = smoothstep(0.14, 0.34, col.r - col.b) * smoothstep(0.28, 0.65, col.r);
-    float flicker = 0.88 + 0.24 * sin(t * 4.2 + uv.x * 28.0 + uv.y * 19.0) * cos(t * 2.7 + uv.y * 31.0);
-    col += vec3(0.32, 0.18, 0.04) * warmMask * (flicker - 0.85) * 1.1;
-
-    // Drifting mist between floating islands
-    float mist = fbm(vec2(uv.x * 2.8 - t * 0.045, uv.y * 2.2 + 1.3));
-    float mistZone = smoothstep(0.2, 0.75, uv.y) * smoothstep(0.98, 0.65, uv.y);
-    col += vec3(0.08, 0.22, 0.20) * smoothstep(0.45, 0.85, mist) * mistZone * 0.18;
+    float skyMask = smoothstep(0.48, 0.04, uv.y);
+    float curtain = sin(uv.x * 4.5 + t * 0.24 + fbm(vec2(uv.x * 2.0, t * 0.08)) * 2.2);
+    float aurora = smoothstep(0.2, 0.95, curtain * 0.5 + 0.5) * fbm(vec2(uv.x * 2.8 - t * 0.05, uv.y * 3.5));
+    vec3 aurCol = mix(vec3(0.06, 0.55, 0.42), vec3(0.12, 0.38, 0.68), 0.5 + 0.5 * sin(uv.x * 2.0 + t * 0.15));
+    col += aurCol * aurora * skyMask * 0.13;
+    col += vec3(0.14, 0.36, 0.32) * rays * 0.09;
+    col += vec3(0.06, 0.16, 0.16) * softMist * bottomFade * 0.22;
   }
 
-  // ── MODE 2: ROYALE (heat haze, lava/fire flicker, rising embers glow) ──
+  // ── MODE 2: ROYALE (warm ember light shafts & smoky horizon) ──
   else if (mode > 1.5 && mode < 2.5) {
-    float haze = (noise(vec2(uv.x * 16.0, uv.y * 10.0 + t * 1.8)) - 0.5) * 0.0055 * smoothstep(0.2, 0.9, uv.y);
-    col = texture2D(tex, clamp(baseUv + vec2(haze, -abs(haze) * 0.5), 0.002, 0.998)).rgb;
-
-    float fireMask = smoothstep(0.16, 0.42, col.r - col.b) * smoothstep(0.3, 0.7, col.r);
-    float pulse = 0.5 + 0.5 * sin(t * 5.0 + uv.x * 22.0 + noise(uv * 10.0 + t) * 4.0);
-    col += vec3(0.42, 0.14, 0.02) * fireMask * pulse * 0.45;
-
-    float smoke = fbm(vec2(uv.x * 3.0 + t * 0.05, uv.y * 2.5 + t * 0.12));
-    col += vec3(0.28, 0.08, 0.04) * smoothstep(0.5, 0.88, smoke) * 0.16;
+    float warmPulse = 0.85 + 0.15 * sin(t * 0.9);
+    col += vec3(0.32, 0.12, 0.04) * rays * 0.11 * warmPulse;
+    col += vec3(0.22, 0.07, 0.03) * softMist * bottomFade * 0.24;
   }
 
-  // ── MODE 3: VEXVOL (mystic fog & arcane shimmer) ──
+  // ── MODE 3: VEXVOL (cool moonlight shafts & rolling fog) ──
   else if (mode > 2.5 && mode < 3.5) {
-    float shimmer = (noise(vec2(uv.x * 18.0 + t * 0.5, uv.y * 18.0 - t * 0.4)) - 0.5) * 0.003;
-    col = texture2D(tex, clamp(baseUv + vec2(shimmer, shimmer * 0.6), 0.002, 0.998)).rgb;
-    float mist = fbm(vec2(uv.x * 2.6 + t * 0.04, uv.y * 2.6 - t * 0.02));
-    col += vec3(0.14, 0.22, 0.38) * smoothstep(0.42, 0.85, mist) * 0.22;
+    col += vec3(0.12, 0.22, 0.38) * rays * 0.12;
+    col += vec3(0.08, 0.14, 0.24) * softMist * bottomFade * 0.24;
   }
 
-  // ── MODE 4: BUILD (warm sun rays & gentle breeze) ──
+  // ── MODE 4: BUILD (warm golden sunlight rays) ──
   else if (mode > 3.5) {
-    float sway = sin(t * 1.4 + uv.y * 14.0 + uv.x * 8.0) * 0.0018 * smoothstep(0.85, 0.2, uv.y);
-    col = texture2D(tex, clamp(baseUv + vec2(sway, 0.0), 0.002, 0.998)).rgb;
-    float ray = sin((uv.x * 1.4 - uv.y * 0.7) * 9.0 + t * 0.28) * 0.5 + 0.5;
-    float rayMask = smoothstep(0.75, 0.0, uv.y) * smoothstep(0.3, 0.9, ray);
-    col += vec3(0.26, 0.20, 0.10) * rayMask * 0.15;
+    col += vec3(0.30, 0.24, 0.12) * rays * 0.13;
+    col += vec3(0.14, 0.12, 0.08) * softMist * bottomFade * 0.16;
   }
 
-  // ── MODE 0: EVOLUTION (purple/neon portal energy waves + drifting night mist + lantern flicker) ──
+  // ── MODE 0: EVOLUTION (soft violet twilight rays + subtle atmospheric mist) ──
   else {
-    // Detect purple/magenta/violet energy areas
-    float purpMask = smoothstep(0.06, 0.24, (col.r + col.b) * 0.5 - col.g * 1.15);
-    if (purpMask > 0.01) {
-      float wave = (noise(vec2(uv.x * 22.0, uv.y * 22.0 - t * 1.9)) - 0.5) * 0.006;
-      vec3 warped = texture2D(tex, clamp(baseUv + vec2(wave, -wave * 0.8), 0.002, 0.998)).rgb;
-      float pulse = 0.5 + 0.5 * sin(t * 2.4 + uv.y * 12.0 - uv.x * 6.0);
-      col = mix(col, warped + vec3(0.24, 0.08, 0.42) * pulse * 0.42, purpMask * 0.88);
-    }
-
-    // Warm torches / city lights flicker
-    float warmMask = smoothstep(0.15, 0.35, col.r - col.b) * smoothstep(0.3, 0.65, col.r);
-    float flick = 0.5 + 0.5 * sin(t * 4.5 + uv.x * 30.0) * cos(t * 3.1 + uv.y * 24.0);
-    col += vec3(0.28, 0.15, 0.05) * warmMask * flick * 0.30;
-
-    // Subtle cosmic / twilight mist
-    float mist = fbm(vec2(uv.x * 2.5 - t * 0.035, uv.y * 2.2 + t * 0.02));
-    col += vec3(0.14, 0.08, 0.26) * smoothstep(0.48, 0.88, mist) * 0.18;
+    float pulse = 0.88 + 0.12 * sin(t * 0.65);
+    col += vec3(0.22, 0.10, 0.38) * rays * 0.12 * pulse;
+    col += vec3(0.11, 0.06, 0.20) * softMist * bottomFade * 0.24;
   }
 
   return col;
