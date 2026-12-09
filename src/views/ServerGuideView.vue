@@ -116,6 +116,23 @@ usePageMeta({
                     <code class="sg-cmd__code">{{ b.text }}</code>
                     <span class="sg-cmd__desc">{{ b.desc }}</span>
                   </div>
+                  <figure v-else-if="b.t === 'banner'" class="sg-banner">
+                    <img :src="b.src" :alt="b.caption || ''" class="sg-banner__img" loading="lazy" />
+                    <figcaption v-if="b.caption" class="sg-banner__cap">{{ b.caption }}</figcaption>
+                  </figure>
+                  <div v-else-if="b.t === 'cards'" class="sg-cards">
+                    <div v-for="(c, k) in b.items" :key="k" class="sg-card">
+                      <div class="sg-card__top">
+                        <img v-if="c.img" :src="c.img" :alt="c.title" class="sg-card__img" loading="lazy" />
+                        <span v-else class="sg-card__ico">{{ c.icon || '✨' }}</span>
+                        <div>
+                          <div class="sg-card__title">{{ c.title }}</div>
+                          <span v-if="c.badge" class="sg-card__badge">{{ c.badge }}</span>
+                        </div>
+                      </div>
+                      <p class="sg-card__text">{{ c.text }}</p>
+                    </div>
+                  </div>
                   <div v-else-if="b.t === 'recipe'" class="sg-recipe">
                     <div class="sg-craft">
                       <div class="sg-grid">
@@ -278,6 +295,93 @@ usePageMeta({
 .sg-legend__item { display: flex; align-items: center; gap: .45rem; color: var(--site-text-2); font-size: .83rem; }
 .sg-legend__img { width: 20px; height: 20px; image-rendering: pixelated; }
 .sg-legend__count { font-family: var(--font-mono); color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Illustrated banners & fun feature cards */
+.sg-banner {
+  margin: .35rem 0 .85rem;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--acc-rgb), .26);
+  background: rgba(8, 12, 20, .75);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+}
+.sg-banner__img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  display: block;
+}
+.sg-banner__cap {
+  padding: .65rem 1rem;
+  font-size: .84rem;
+  color: var(--site-text-2);
+  background: linear-gradient(90deg, rgba(var(--acc-rgb), .12), rgba(255,255,255,.02));
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+.sg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: .75rem;
+  margin: .45rem 0 .85rem;
+}
+.sg-card {
+  padding: .85rem .95rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.09);
+  background: linear-gradient(160deg, rgba(var(--acc-rgb), .09), rgba(15, 19, 30, .72));
+  transition: transform .18s ease, border-color .18s ease;
+}
+.sg-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--acc-rgb), .42);
+}
+.sg-card__top {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .45rem;
+}
+.sg-card__ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  background: rgba(var(--acc-rgb), .16);
+  border: 1px solid rgba(var(--acc-rgb), .32);
+  flex-shrink: 0;
+}
+.sg-card__img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.45));
+}
+.sg-card__title {
+  font-weight: 800;
+  font-size: .92rem;
+  color: #fff;
+  line-height: 1.2;
+}
+.sg-card__badge {
+  display: inline-block;
+  margin-top: .18rem;
+  font-size: .7rem;
+  font-weight: 700;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  background: rgba(var(--acc-rgb), .2);
+  color: var(--acc-pale);
+}
+.sg-card__text {
+  margin: 0;
+  font-size: .82rem;
+  line-height: 1.45;
+  color: var(--site-text-2);
+}
 
 /* Empty */
 .sg-empty { text-align: center; padding: 3.5rem 1rem; }
