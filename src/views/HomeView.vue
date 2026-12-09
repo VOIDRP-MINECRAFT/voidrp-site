@@ -17,6 +17,8 @@ import { parseHexRgb } from '../composables/usePageAccent.js'
 import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
+import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
+import { handlePlayerHeadError } from '../services/playerSkin3d'
 
 function getLandingScreenshots() { return apiRequest('/landing/screenshots') }
 
@@ -436,27 +438,9 @@ const HELPERS = [
   { key: 'stoshok', nickname: 'Stoshok', profileSlug: 'stoshok', icon: '💾' },
 ]
 const playerHead = (nick) => `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
-const playerBody3d = (nick, rank) =>
-  `https://mc-heads.net/body/${encodeURIComponent(nick)}/${rank === 3 ? 'left' : 'right'}`
-
-function onBodyError(e, nick) {
-  if (!e.target.dataset.fb) {
-    e.target.dataset.fb = '1'
-    e.target.classList.add('is-head-fb')
-    e.target.src = playerHead(nick)
-  } else if (e.target.dataset.fb === '1') {
-    e.target.dataset.fb = '2'
-    e.target.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/96`
-  }
-}
 
 function onHeadError(e, nick) {
-  if (!e.target.dataset.fb) {
-    e.target.dataset.fb = '1'
-    e.target.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/64`
-  } else {
-    e.target.style.visibility = 'hidden'
-  }
+  handlePlayerHeadError(e.target, nick)
 }
 
 // ── Top donors wall ────────────────────────────────────────────────────────
@@ -1456,12 +1440,10 @@ onUnmounted(() => {
                   </svg>
                 </span>
                 <div class="h-pod__figure">
-                  <img
-                    :src="playerBody3d(p.minecraft_nickname, p.rank)"
-                    :alt="p.minecraft_nickname"
+                  <VoidPlayerSkin3D
+                    :nickname="p.minecraft_nickname"
+                    :pose="p.rank === 3 ? 'left' : 'right'"
                     class="h-pod__body3d"
-                    loading="lazy"
-                    @error="onBodyError($event, p.minecraft_nickname)"
                   />
                 </div>
                 <div class="h-pod__block">

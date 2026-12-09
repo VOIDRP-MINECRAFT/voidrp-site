@@ -7,6 +7,8 @@ import { toastError } from '../services/toast'
 import { formatNumber } from '../utils/formatters'
 import { usePageMeta } from '../composables/usePageMeta.js'
 import { serverFeatureEnabled } from '../stores/serverStore'
+import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
+import { handlePlayerHeadError } from '../services/playerSkin3d'
 
 const { t } = useI18n()
 
@@ -52,28 +54,8 @@ function headUrl(nick) {
   return `${API_BASE_URL}/public/player-head/${encodeURIComponent(nick)}`
 }
 
-function body3dUrl(nick, rank) {
-  return `https://mc-heads.net/body/${encodeURIComponent(nick)}/${rank === 3 ? 'left' : 'right'}`
-}
-
-function onBodyError(event, nick) {
-  const img = event.target
-  if (!img.dataset.fallback) {
-    img.dataset.fallback = '1'
-    img.classList.add('is-head-fb')
-    img.src = headUrl(nick)
-  } else if (img.dataset.fallback === '1') {
-    img.dataset.fallback = '2'
-    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/96`
-  }
-}
-
 function onHeadError(event, nick) {
-  const img = event.target
-  if (!img.dataset.fallback) {
-    img.dataset.fallback = '1'
-    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nick)}/64`
-  }
+  handlePlayerHeadError(event.target, nick)
 }
 
 function fmtValue(entry, category) {
@@ -175,12 +157,10 @@ onMounted(load)
                 </svg>
               </span>
               <div class="ptop__figure">
-                <img
-                  :src="body3dUrl(p.minecraft_nickname, p.rank)"
-                  :alt="p.minecraft_nickname"
+                <VoidPlayerSkin3D
+                  :nickname="p.minecraft_nickname"
+                  :pose="p.rank === 3 ? 'left' : 'right'"
                   class="ptop__body3d"
-                  loading="lazy"
-                  @error="e => onBodyError(e, p.minecraft_nickname)"
                 />
               </div>
               <div class="ptop__block void-glare">

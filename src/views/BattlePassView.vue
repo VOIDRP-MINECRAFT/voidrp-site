@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/authStore'
 import { getBattlePassLeaderboard, getBattlePassProfile } from '../services/battlepassApi'
 import { usePageMeta } from '../composables/usePageMeta.js'
+import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
+import { handlePlayerHeadError } from '../services/playerSkin3d'
 
 const { t } = useI18n()
 
@@ -36,22 +38,6 @@ const podiumOrdered = computed(() => {
 })
 const rest = computed(() => leaderboard.value?.entries?.slice(3) ?? [])
 
-function body3dUrl(nickname, place) {
-  return `https://mc-heads.net/body/${encodeURIComponent(nickname)}/${place === 3 ? 'left' : 'right'}`
-}
-
-function onBodyError(e, nickname) {
-  const img = e.currentTarget
-  if (!img.dataset.fb) {
-    img.dataset.fb = '1'
-    img.classList.add('is-head-fb')
-    img.src = headUrl(nickname)
-  } else if (img.dataset.fb === '1') {
-    img.dataset.fb = '2'
-    img.src = `https://mc-heads.net/avatar/${encodeURIComponent(nickname)}/96`
-  }
-}
-
 // Progress bar = XP within the current level (0–10000), not overall season progress
 function xpPercent(xp) {
   return Math.round((xp % XP_PER_LEVEL) / XP_PER_LEVEL * 100)
@@ -66,8 +52,7 @@ function headUrl(nickname) {
 }
 
 function onHeadError(e, nickname) {
-  e.currentTarget.onerror = null
-  e.currentTarget.src = `https://mc-heads.net/avatar/${encodeURIComponent(nickname)}/32`
+  handlePlayerHeadError(e.currentTarget, nickname)
 }
 
 function fmtDate(iso) {
@@ -193,12 +178,10 @@ onMounted(load)
                 </svg>
               </span>
               <div class="bp-podium__figure">
-                <img
-                  :src="body3dUrl(entry.minecraft_nickname, entry.place)"
-                  :alt="entry.minecraft_nickname"
+                <VoidPlayerSkin3D
+                  :nickname="entry.minecraft_nickname"
+                  :pose="entry.place === 3 ? 'left' : 'right'"
                   class="bp-podium__body3d"
-                  loading="lazy"
-                  @error="(e) => onBodyError(e, entry.minecraft_nickname)"
                 />
               </div>
               <div class="bp-podium__block" :class="PODIUM_CLASSES[entry.place - 1]">
