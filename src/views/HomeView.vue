@@ -1542,8 +1542,8 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="h-feat-grid">
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 0 }" data-reveal data-delay="0" @mouseenter="activeHotbarSlot = 0">
+        <div class="h-feat-grid" data-reveal>
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 0 ? '' : null" @mouseenter="activeHotbarSlot = 0">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--violet">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -1554,7 +1554,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.nationsDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 1 }" data-reveal data-delay="50" @mouseenter="activeHotbarSlot = 1">
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 1 ? '' : null" @mouseenter="activeHotbarSlot = 1">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--sky">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1565,7 +1565,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.alliancesDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 2 }" data-reveal data-delay="100" @mouseenter="activeHotbarSlot = 2">
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 2 ? '' : null" @mouseenter="activeHotbarSlot = 2">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--green">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1576,7 +1576,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.economyDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 3 }" data-reveal data-delay="150" @mouseenter="activeHotbarSlot = 3">
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 3 ? '' : null" @mouseenter="activeHotbarSlot = 3">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
@@ -1587,7 +1587,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.mapDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 4 }" data-reveal data-delay="200" @mouseenter="activeHotbarSlot = 4">
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 4 ? '' : null" @mouseenter="activeHotbarSlot = 4">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--rose">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1598,7 +1598,7 @@ onUnmounted(() => {
             <p class="h-feat__desc">{{ t('features.profilesDesc') }}</p>
           </article>
 
-          <article class="h-feat void-glare" :class="{ 'is-hot': activeHotbarSlot === 5 }" data-reveal data-delay="250" @mouseenter="activeHotbarSlot = 5">
+          <article class="h-feat void-glare" :data-hot="activeHotbarSlot === 5 ? '' : null" @mouseenter="activeHotbarSlot = 5">
             <div class="h-feat__top">
               <div class="h-feat__ic h-ic--indigo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="21" height="21"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -3437,6 +3437,10 @@ onUnmounted(() => {
 }
 .h-hotbar-tip {
   width: min(640px, 100%);
+  min-height: 9.2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .h-hotbar-tip__head {
   display: flex;
@@ -3512,7 +3516,7 @@ onUnmounted(() => {
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .h-feat:hover,
-.h-feat.is-hot {
+.h-feat[data-hot] {
   transform: translateY(-3px);
   border-color: rgba(var(--acc-rgb), 0.52);
   box-shadow: 0 5px 0 rgba(var(--acc-rgb), 0.35), 0 22px 50px rgba(0, 0, 0, 0.52);
