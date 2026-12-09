@@ -17,21 +17,55 @@ const CHECK_STORAGE_KEY = 'voidrp-expert-progression-guide-v1'
 
 const checked = ref({})
 
+const GUIDE_SVGS = {
+  pack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+  tech: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  magic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+  sword: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>',
+  farm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  cmd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+  puzzle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+  coin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15 9.5a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4.5a2.5 2.5 0 0 1-5 0"/></svg>',
+  market: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+  scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  pass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>',
+  tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+  switch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+  build: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="3" x2="12" y2="9"/><line x1="9" y1="9" x2="9" y2="15"/><line x1="15" y1="15" x2="15" y2="21"/></svg>',
+  toolbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>',
+  pickaxe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 18.5 9.5"/><path d="m3 21 9-9"/><path d="M12.2 6.2a8 8 0 0 1 5.6 5.6"/><path d="M11 5c3.5-.5 6.5 2.5 8 6"/></svg>',
+  fish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6-3.56 0-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M2 15.5 6.5 12 2 8.5Z"/></svg>',
+  hammer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',
+}
+
+function guideIcon(key) {
+  return GUIDE_SVGS[key] || GUIDE_SVGS.pack
+}
+
 const introCards = [
-  { label: 'Сборка', title: 'FTB Evolution + 100 модов', text: 'Пак давно перерос базовую сборку: 566 модов, несколько параллельных технологических и магических веток. Единственного «правильного» пути нет — есть общая линия и ответвления.', icon: '🧬' },
-  { label: 'Навыки', title: 'Прокачка персонажа', text: 'Система навыков Puffish: Магия, Ближний и Дальний бой, Атлетика, Добыча и Защита. Вкладывай очки и открывай пассивки под свой стиль.', icon: '⭐' },
-  { label: 'Вершина', title: 'Квант и сингулярность', text: 'Топ снаряжения — Квантовая броня Modern Industrialization, затем MekaSuit и Броня Хаоса. Финал прогрессии — Абсолютная сингулярность и Воплощённое трансцендентство.', icon: '🏆' },
+  { label: 'Сборка', title: 'FTB Evolution + 100 модов', text: 'Пак давно перерос базовую сборку: 566 модов, несколько параллельных технологических и магических веток. Единственного «правильного» пути нет — есть общая линия и ответвления.', icon: 'pack' },
+  { label: 'Навыки', title: 'Прокачка персонажа', text: 'Система навыков Puffish: Магия, Ближний и Дальний бой, Атлетика, Добыча и Защита. Вкладывай очки и открывай пассивки под свой стиль.', icon: 'star' },
+  { label: 'Вершина', title: 'Квант и сингулярность', text: 'Топ снаряжения — Квантовая броня Modern Industrialization, затем MekaSuit и Броня Хаоса. Финал прогрессии — Абсолютная сингулярность и Воплощённое трансцендентство.', icon: 'trophy' },
 ]
 
 // Ветки прогрессии. Ключи совпадают с epochs.list в config.yml плагина GameSync
 // и с PROGRESSION_TIERS на бэкенде — гайд, чат-объявления и рейтинг показывают
 // одно и то же. Меняешь эпоху — меняй во всех трёх местах.
 const branches = [
-  { id: 'all',         label: 'Все',           icon: '🗺️' },
-  { id: 'main',        label: 'Общая линия',   icon: '⚙️' },
-  { id: 'tech',        label: 'Технологии',    icon: '🏭' },
-  { id: 'magic',       label: 'Магия',         icon: '✨' },
-  { id: 'exploration', label: 'Исследование',  icon: '🗡️' },
+  { id: 'all',         label: 'Все',           icon: 'map' },
+  { id: 'main',        label: 'Общая линия',   icon: 'gear' },
+  { id: 'tech',        label: 'Технологии',    icon: 'tech' },
+  { id: 'magic',       label: 'Магия',         icon: 'magic' },
+  { id: 'exploration', label: 'Исследование',  icon: 'sword' },
 ]
 
 const activeBranch = ref('all')
@@ -327,19 +361,19 @@ function chapterDone(stageId) {
 }
 
 const pageSections = [
-  { id: 'sec-progression', label: 'Прогрессия',    icon: '🗺️' },
-  { id: 'sec-crosslinks',  label: 'Связи модов',   icon: '🔗' },
-  { id: 'sec-tips',        label: 'Советы',        icon: '💡' },
-  { id: 'sec-skills',      label: 'Навыки',        icon: '⭐' },
-  { id: 'sec-farms',       label: 'Фермы мобов',   icon: '🐄' },
-  { id: 'sec-commands',    label: 'Команды',       icon: '⌨️' },
-  { id: 'sec-mods-key',    label: 'Ключевые моды', icon: '🧩' },
-  { id: 'sec-economy',     label: 'Экономика',     icon: '💰' },
-  { id: 'sec-market',      label: 'Рынок',         icon: '🏪' },
-  { id: 'sec-quests',      label: 'Квесты',        icon: '📜' },
-  { id: 'sec-bp',          label: 'Battle Pass',   icon: '🎫' },
-  { id: 'sec-modsell',     label: 'ModSell',       icon: '🏷️' },
-  { id: 'sec-allmods',     label: 'Состав сборки', icon: '📦' },
+  { id: 'sec-progression', label: 'Прогрессия',    icon: 'map' },
+  { id: 'sec-crosslinks',  label: 'Связи модов',   icon: 'link' },
+  { id: 'sec-tips',        label: 'Советы',        icon: 'bulb' },
+  { id: 'sec-skills',      label: 'Навыки',        icon: 'star' },
+  { id: 'sec-farms',       label: 'Фермы мобов',   icon: 'farm' },
+  { id: 'sec-commands',    label: 'Команды',       icon: 'cmd' },
+  { id: 'sec-mods-key',    label: 'Ключевые моды', icon: 'puzzle' },
+  { id: 'sec-economy',     label: 'Экономика',     icon: 'coin' },
+  { id: 'sec-market',      label: 'Рынок',         icon: 'market' },
+  { id: 'sec-quests',      label: 'Квесты',        icon: 'scroll' },
+  { id: 'sec-bp',          label: 'Battle Pass',   icon: 'pass' },
+  { id: 'sec-modsell',     label: 'ModSell',       icon: 'tag' },
+  { id: 'sec-allmods',     label: 'Состав сборки', icon: 'pack' },
 ]
 
 function scrollToSection(id) {
@@ -391,21 +425,21 @@ const tierGates = [
 
 const farmRules = [
   {
-    icon: '🔦',
+    icon: 'switch',
     color: '#22c55e',
     title: 'Рычаг — обязателен',
     text: 'Каждая ферма мобов должна иметь рычаг (или кнопку) для полного отключения спавна. Уходя от спавнера — выключай ферму.',
     type: 'required',
   },
   {
-    icon: '⚔️',
+    icon: 'sword',
     color: '#f59e0b',
     title: 'Молотилка — обязательна',
     text: 'Механизм убийства мобов должен работать постоянно пока ферма активна. Моб обязан погибнуть — не залежаться живым рядом со спавнером.',
     type: 'required',
   },
   {
-    icon: '💀',
+    icon: 'alert',
     color: '#ef4444',
     title: 'Нарушение = снос спавнера',
     text: 'Если мобы спавнятся неконтролируемо и не умирают — это прямая нагрузка на сервер. Администратор сломает спавнер без предупреждения.',
@@ -511,14 +545,14 @@ const MOD_CATEGORY_HINTS = [
 ]
 
 const MOD_CATEGORIES = [
-  { id: 'all',       label: 'Все моды',    icon: '📦' },
-  { id: 'tech',      label: 'Технологии',  icon: '🏭' },
-  { id: 'magic',     label: 'Магия',       icon: '✨' },
-  { id: 'adventure', label: 'Приключения', icon: '🗡️' },
-  { id: 'world',     label: 'Мир',         icon: '🌍' },
-  { id: 'building',  label: 'Стройка',     icon: '🧱' },
-  { id: 'comfort',   label: 'Удобства',    icon: '🧰' },
-  { id: 'lib',       label: 'Библиотеки',  icon: '⚙️' },
+  { id: 'all',       label: 'Все моды',    icon: 'pack' },
+  { id: 'tech',      label: 'Технологии',  icon: 'tech' },
+  { id: 'magic',     label: 'Магия',       icon: 'magic' },
+  { id: 'adventure', label: 'Приключения', icon: 'sword' },
+  { id: 'world',     label: 'Мир',         icon: 'globe' },
+  { id: 'building',  label: 'Стройка',     icon: 'build' },
+  { id: 'comfort',   label: 'Удобства',    icon: 'toolbox' },
+  { id: 'lib',       label: 'Библиотеки',  icon: 'gear' },
 ]
 
 function categorizeMod(mod) {
@@ -676,15 +710,15 @@ const dailyQuestCommands = [
 ]
 
 const dailyQuestTypes = [
-  { icon: '⚔️', name: 'Убийство', desc: 'Убить определённых мобов' },
-  { icon: '⛏️', name: 'Добыча', desc: 'Добыть нужное количество блоков' },
-  { icon: '📦', name: 'Сбор', desc: 'Собрать определённые предметы' },
-  { icon: '🎣', name: 'Рыбалка', desc: 'Поймать рыбу удочкой' },
-  { icon: '🐄', name: 'Разведение', desc: 'Разводить животных' },
-  { icon: '🔨', name: 'Крафт', desc: 'Скрафтить предметы' },
-  { icon: '💰', name: 'Продажа рынка', desc: 'Продать предметы через /shop или /pm sell' },
-  { icon: '🛒', name: 'Покупка рынка', desc: 'Купить предметы через /shop или /pm buy' },
-  { icon: '⭐', name: 'ModSell', desc: 'Продать модовые предметы через /modsell' },
+  { icon: 'sword', name: 'Убийство', desc: 'Убить определённых мобов' },
+  { icon: 'pickaxe', name: 'Добыча', desc: 'Добыть нужное количество блоков' },
+  { icon: 'pack', name: 'Сбор', desc: 'Собрать определённые предметы' },
+  { icon: 'fish', name: 'Рыбалка', desc: 'Поймать рыбу удочкой' },
+  { icon: 'farm', name: 'Разведение', desc: 'Разводить животных' },
+  { icon: 'hammer', name: 'Крафт', desc: 'Скрафтить предметы' },
+  { icon: 'coin', name: 'Продажа рынка', desc: 'Продать предметы через /shop или /pm sell' },
+  { icon: 'cart', name: 'Покупка рынка', desc: 'Купить предметы через /shop или /pm buy' },
+  { icon: 'star', name: 'ModSell', desc: 'Продать модовые предметы через /modsell' },
 ]
 
 // ── Battle Pass ──
@@ -768,7 +802,8 @@ watch(checked, (value) => {
       <!-- ─── INTRO CARDS ─── -->
       <div class="gp-intro-grid">
         <div v-for="card in introCards" :key="card.title" class="gp-intro-card">
-          <span class="gp-intro-icon">{{ card.icon }}</span>
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <span class="gp-intro-icon" aria-hidden="true" v-html="guideIcon(card.icon)" />
           <div>
             <p class="gp-intro-label">{{ card.label }}</p>
             <h3 class="gp-intro-title">{{ card.title }}</h3>
@@ -819,7 +854,8 @@ watch(checked, (value) => {
               class="gp-toc__item"
               @click="scrollToSection(sec.id)"
             >
-              <span aria-hidden="true">{{ sec.icon }}</span>{{ sec.label }}
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <span class="gp-ic-sm" aria-hidden="true" v-html="guideIcon(sec.icon)" />{{ sec.label }}
             </button>
           </div>
 
@@ -852,7 +888,8 @@ watch(checked, (value) => {
               :class="{ active: activeBranch === b.id }"
               @click="activeBranch = b.id"
             >
-              <span aria-hidden="true">{{ b.icon }}</span>{{ b.label }}
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <span class="gp-ic-sm" aria-hidden="true" v-html="guideIcon(b.icon)" />{{ b.label }}
               <em>{{ b.id === 'all' ? stages.length : stages.filter((s) => s.branch === b.id).length }}</em>
             </button>
           </div>
@@ -975,7 +1012,8 @@ watch(checked, (value) => {
             class="gp-farm-rule"
             :class="'gp-farm-rule--' + rule.type"
           >
-            <div class="gp-farm-rule__icon">{{ rule.icon }}</div>
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div class="gp-farm-rule__icon" :style="{ color: rule.color }" aria-hidden="true" v-html="guideIcon(rule.icon)" />
             <div class="gp-farm-rule__body">
               <strong class="gp-farm-rule__title" :style="{ color: rule.color }">{{ rule.title }}</strong>
               <p class="gp-farm-rule__text">{{ rule.text }}</p>
@@ -1175,7 +1213,8 @@ watch(checked, (value) => {
         <p class="gp-list-label" style="margin-bottom:.5rem">Типы квестов</p>
         <div class="gp-tier-grid">
           <div v-for="qt in dailyQuestTypes" :key="qt.name" class="gp-tier-card">
-            <div style="font-size:1.1rem;flex-shrink:0;margin-top:.05rem">{{ qt.icon }}</div>
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <span class="gp-qt-ic" aria-hidden="true" v-html="guideIcon(qt.icon)" />
             <div class="gp-tier-card__body">
               <p class="gp-tier-epoch" style="color:rgb(148 163 184)">{{ qt.name }}</p>
               <p style="font-size:.75rem;font-weight:500;color:rgb(100 116 139);margin:0">{{ qt.desc }}</p>
@@ -1272,7 +1311,8 @@ watch(checked, (value) => {
             :class="{ active: activeModCat === c.id }"
             @click="activeModCat = c.id"
           >
-            <span aria-hidden="true">{{ c.icon }}</span>{{ c.label }}
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <span class="gp-ic-sm" aria-hidden="true" v-html="guideIcon(c.icon)" />{{ c.label }}
             <em>{{ modCounts[c.id] || 0 }}</em>
           </button>
         </div>
@@ -1427,16 +1467,53 @@ watch(checked, (value) => {
 }
 
 .gp-intro-icon {
-  font-size: 1.3rem;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: rgba(139,92,246,.1);
-  border: 1px solid rgba(139,92,246,.15);
+  background: rgba(139,92,246,.12);
+  border: 1px solid rgba(139,92,246,.26);
+  color: #c4b5fd;
+}
+.gp-intro-icon :deep(svg) {
+  width: 19px;
+  height: 19px;
+}
+.gp-ic-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--acc-pale, #c4b5fd);
+  flex-shrink: 0;
+}
+.gp-ic-sm :deep(svg) {
+  width: 14px;
+  height: 14px;
+}
+.gp-farm-rule__icon :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+.gp-qt-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(139,92,246,.12);
+  border: 1px solid rgba(139,92,246,.22);
+  color: #c4b5fd;
+}
+.gp-qt-ic :deep(svg) {
+  width: 15px;
+  height: 15px;
 }
 
 .gp-intro-label {

@@ -20,16 +20,17 @@ usePageMeta({
   ],
 })
 
-const CATEGORY_ICONS = {
-  balance: '💰',
-  playtime: '⏱️',
-  kills: '⚔️',
-  kd: '🎯',
-  mob_kills: '💀',
-  completed_quests: '📜',
-  blocks_mined: '⛏️',
-  blocks_placed: '🧱',
+const CATEGORY_SVGS = {
+  balance: '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><polygon points="12,2 20,9 12,22 4,9"/></svg>',
+  playtime: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+  kills: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="m16 16 4 4"/></svg>',
+  kd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+  mob_kills: '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2a8 8 0 0 0-8 8c0 2.9 1.6 5.4 4 6.8V20a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3.2c2.4-1.4 4-3.9 4-6.8a8 8 0 0 0-8-8Zm-3 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>',
+  completed_quests: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  blocks_mined: '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><polygon points="12,2 21,7.5 21,16.5 12,22 3,16.5 3,7.5"/></svg>',
+  blocks_placed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="14" height="14"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>',
 }
+const DEFAULT_CAT_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z"/></svg>'
 
 const CATEGORY_FEATURE = {
   balance: 'economy',
@@ -151,7 +152,8 @@ onMounted(load)
             :class="{ 'is-on': activeCategory?.key === cat.key }"
             @click="activeKey = cat.key"
           >
-            <span>{{ CATEGORY_ICONS[cat.key] || '🏆' }}</span>
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <span class="ptop__tab-ic" v-html="CATEGORY_SVGS[cat.key] || DEFAULT_CAT_SVG" />
             <span>{{ cat.label }}</span>
           </button>
         </div>
@@ -192,7 +194,8 @@ onMounted(load)
           <!-- Leaderboard table -->
           <section class="surface-card ptop__board page-entry">
             <div class="ptop__board-head">
-              <span class="ptop__board-ic">{{ CATEGORY_ICONS[activeCategory.key] || '🏆' }}</span>
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <span class="ptop__board-ic" v-html="CATEGORY_SVGS[activeCategory.key] || DEFAULT_CAT_SVG" />
               <div>
                 <h2 class="ptop__board-title">{{ activeCategory.label }}</h2>
                 <p class="ptop__board-sub">{{ t('playersTop.topCount', { n: activeCategory.entries.length, unit: activeCategory.unit }) }}</p>
@@ -210,7 +213,7 @@ onMounted(load)
                 class="ptop__row"
               >
                 <span class="ptop__rank" :class="`is-r${entry.rank}`">
-                  {{ entry.rank <= 3 ? (entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉') : entry.rank }}
+                  #{{ entry.rank }}
                 </span>
 
                 <img
@@ -336,7 +339,8 @@ onMounted(load)
   display: flex; align-items: center; gap: 0.85rem;
   padding: 1.1rem 1.35rem; border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
-.ptop__board-ic { font-size: 1.55rem; line-height: 1; }
+.ptop__tab-ic { display: inline-flex; align-items: center; color: var(--acc-pale); }
+.ptop__board-ic { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; background: rgba(var(--acc-rgb), 0.14); border: 1px solid rgba(var(--acc-rgb), 0.3); color: var(--acc-pale); }
 .ptop__board-title { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: #fff; }
 .ptop__board-sub { margin: 0.15rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; color: var(--site-text-dim); }
 .ptop__empty { padding: 2.5rem 1rem; text-align: center; font-size: 0.9rem; color: var(--site-text-muted); }

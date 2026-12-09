@@ -9,6 +9,7 @@ import { siteConfig } from '../config.site'
 import { setLocale, getLocale } from '../i18n'
 import { toastSuccess } from '../services/toast'
 import { worldIconUrl, resolveServerAccent, worldTag } from '../data/worldVisuals'
+import { sfxEnabled, toggleSfx } from '../services/voidSfx'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -210,6 +211,17 @@ function execute(item) {
   if (!item) return
   closePublicPalette()
   item.run()
+}
+
+async function replayPortal() {
+  closePublicPalette()
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+  setTimeout(() => {
+    window.dispatchEvent(new CustomEvent('voidrp:replay-intro'))
+  }, 220)
 }
 
 function onGlobalKey(e) {
@@ -427,9 +439,27 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
 
           <!-- Footer -->
           <div class="vpal__foot">
-            <span><kbd>↑</kbd><kbd>↓</kbd> {{ isEn ? 'navigate' : 'навигация' }}</span>
-            <span><kbd>↵</kbd> {{ isEn ? 'execute' : 'открыть' }}</span>
-            <span><kbd>ESC</kbd> {{ isEn ? 'close' : 'закрыть' }}</span>
+            <span class="vpal__foot-hint"><kbd>↑</kbd><kbd>↓</kbd> {{ isEn ? 'navigate' : 'навигация' }}</span>
+            <span class="vpal__foot-hint"><kbd>↵</kbd> {{ isEn ? 'execute' : 'открыть' }}</span>
+            <span class="vpal__foot-hint"><kbd>ESC</kbd> {{ isEn ? 'close' : 'закрыть' }}</span>
+
+            <div class="vpal__foot-tools">
+              <button
+                type="button"
+                class="vpal__ftool"
+                :class="{ 'is-on': sfxEnabled }"
+                @click="toggleSfx"
+              >
+                <svg v-if="sfxEnabled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                <span>{{ isEn ? (sfxEnabled ? 'SFX On' : 'SFX Off') : (sfxEnabled ? 'Звук: Вкл' : 'Звук: Выкл') }}</span>
+              </button>
+              <button type="button" class="vpal__ftool" @click="replayPortal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                <span>{{ isEn ? 'Portal FX' : 'Интро портала' }}</span>
+              </button>
+            </div>
+
             <span class="vpal__foot-brand">VOIDRP COMMAND DECK</span>
           </div>
         </div>
@@ -919,6 +949,40 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
   color: var(--acc-pale, #c4b5fd);
   opacity: 0.8;
 }
+.vpal__foot-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+.vpal__foot-tools + .vpal__foot-brand {
+  margin-left: 0.75rem;
+}
+.vpal__ftool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.56rem;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd0df;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.vpal__ftool:hover {
+  background: rgba(var(--acc-rgb, 139, 92, 246), 0.16);
+  border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.42);
+  color: #fff;
+}
+.vpal__ftool.is-on {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+}
 
 /* ── Tablet / Mobile adjustments ── */
 @media (max-width: 860px) {
@@ -927,6 +991,15 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKey))
   }
   .vpal__columns {
     grid-template-columns: 1fr;
+  }
+  .vpal__foot-hint,
+  .vpal__foot-brand {
+    display: none;
+  }
+  .vpal__foot-tools {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
   }
 }
 

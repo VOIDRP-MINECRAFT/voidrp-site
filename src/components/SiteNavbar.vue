@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { siteConfig } from '../config.site'
 import { logoutCurrentSession, useAuthStore } from '../stores/authStore'
@@ -9,6 +9,7 @@ import { serverState, activeServer, fetchServers, setActiveServer } from '../sto
 import { hasServerGuide } from '../data/serverGuides.js'
 import { openPublicPalette } from '../stores/publicPalette'
 import { worldIconUrl, resolveServerAccent } from '../data/worldVisuals'
+import { sfxEnabled, toggleSfx } from '../services/voidSfx'
 
 const props = defineProps({
   overlay: { type: Boolean, default: false },
@@ -17,6 +18,7 @@ const props = defineProps({
 const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const mobileOpen = ref(false)
 const openGroup = ref(null)
 const navRef = ref(null)
@@ -212,6 +214,17 @@ async function handleLogout() {
   mobileOpen.value = false
   userMenuOpen.value = false
   await logoutCurrentSession()
+}
+
+async function replayPortalFromNav() {
+  mobileOpen.value = false
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+  setTimeout(() => {
+    window.dispatchEvent(new CustomEvent('voidrp:replay-intro'))
+  }, 220)
 }
 </script>
 
@@ -514,7 +527,8 @@ async function handleLogout() {
                 @click="chooseServer(s.slug)"
               >
                 <span class="vnav__srv-dot-sm" :class="s.maintenance ? 'is-maint' : s.status?.online ? 'is-online' : 'is-offline'" />
-                <span class="vnav__m-srv-name">{{ s.staff_only ? `🔒 ${s.name}` : s.name }}</span>
+                <svg v-if="s.staff_only" class="vnav__m-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="12" height="12" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span class="vnav__m-srv-name">{{ s.name }}</span>
               </button>
             </div>
           </div>
@@ -573,9 +587,27 @@ async function handleLogout() {
                 <RouterLink to="/login" class="btn btn-outline w-full">{{ t('auth.login') }}</RouterLink>
               </template>
             </div>
-            <div class="vnav__m-lang">
-              <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'ru' }" @click="switchLang('ru')">RU</button>
-              <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'en' }" @click="switchLang('en')">EN</button>
+            <div class="vnav__m-tools">
+              <div class="vnav__m-lang">
+                <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'ru' }" @click="switchLang('ru')">RU</button>
+                <button type="button" class="vnav__lang-btn" :class="{ 'is-on': currentLang === 'en' }" @click="switchLang('en')">EN</button>
+              </div>
+              <div class="vnav__m-fx">
+                <button
+                  type="button"
+                  class="vnav__fx-btn"
+                  :class="{ 'is-sfx-on': sfxEnabled }"
+                  @click="toggleSfx"
+                >
+                  <svg v-if="sfxEnabled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                  <span>{{ currentLang === 'en' ? (sfxEnabled ? 'SFX On' : 'SFX') : (sfxEnabled ? 'Звук' : 'Звук') }}</span>
+                </button>
+                <button type="button" class="vnav__fx-btn" @click="replayPortalFromNav">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                  <span>{{ currentLang === 'en' ? 'Portal' : 'Портал' }}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1154,6 +1186,7 @@ async function handleLogout() {
 }
 .vnav__m-srv.is-active { border-color: rgba(var(--acc-rgb), 0.5); background: rgba(var(--acc-rgb), 0.16); color: #fff; }
 .vnav__m-srv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vnav__m-lock { color: #f5b942; flex-shrink: 0; }
 
 .vnav__m-links { display: grid; gap: 0.3rem; }
 .vnav__m-link {
@@ -1174,13 +1207,26 @@ async function handleLogout() {
 
 .vnav__m-footer { margin-top: 0.95rem; padding-top: 0.9rem; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 0.7rem; }
 .vnav__m-actions { display: grid; gap: 0.5rem; }
-.vnav__m-lang { display: flex; gap: 0.35rem; justify-content: center; }
+.vnav__m-tools { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.vnav__m-lang { display: flex; gap: 0.35rem; }
+.vnav__m-fx { display: flex; gap: 0.35rem; }
 .vnav__lang-btn {
-  padding: 0.35rem 0.85rem; border-radius: 9px;
+  padding: 0.38rem 0.8rem; border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03);
   color: var(--site-text-muted); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; cursor: pointer;
 }
 .vnav__lang-btn.is-on { border-color: rgba(var(--acc-rgb), 0.45); background: rgba(var(--acc-rgb), 0.18); color: #fff; }
+.vnav__fx-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.38rem 0.72rem; border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+  color: #d8dcec; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; cursor: pointer;
+}
+.vnav__fx-btn.is-sfx-on {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+}
 
 .vnav-mobile-enter-active, .vnav-mobile-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
 .vnav-mobile-enter-from, .vnav-mobile-leave-to { opacity: 0; transform: translateY(-8px); }

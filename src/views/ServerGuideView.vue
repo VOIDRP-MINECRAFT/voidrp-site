@@ -48,7 +48,9 @@ usePageMeta({
 
       <!-- Empty state -->
       <div v-if="!guide" class="surface-card sg-empty">
-        <div class="sg-empty__icon">📖</div>
+        <div class="sg-empty__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
         <h1 class="sg-empty__title">{{ t('serverGuide.emptyTitle') }}</h1>
         <p class="sg-empty__text">{{ t('serverGuide.emptyText') }}</p>
       </div>
@@ -106,7 +108,9 @@ usePageMeta({
                     <li v-for="(it, k) in b.items" :key="k"><span class="gp-onum">{{ k + 1 }}</span>{{ it }}</li>
                   </ol>
                   <div v-else-if="b.t === 'note'" class="sg-note">
-                    <span class="sg-note__ico">💡</span><span>{{ b.text }}</span>
+                    <span class="sg-note__ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                    </span><span>{{ b.text }}</span>
                   </div>
                   <div v-else-if="b.t === 'cmd'" class="sg-cmd">
                     <code class="sg-cmd__code">{{ b.text }}</code>

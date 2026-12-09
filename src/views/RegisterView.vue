@@ -165,7 +165,7 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
   <section class="py-12 md:py-20 auth-page">
     <div class="container-shell max-w-6xl">
       <div class="grid gap-6 page-entry lg:grid-cols-[1.08fr_0.92fr]">
-        <div class="surface-card p-6 md:p-8 lg:p-10">
+        <div class="surface-card void-corners auth-card p-6 md:p-8 lg:p-10">
           <div class="section-kicker">{{ t('register.kicker') }}</div>
           <h1 class="section-title">{{ t('register.title') }}</h1>
           <p class="section-subtitle max-w-3xl">
@@ -304,31 +304,54 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
           </form>
         </div>
 
-        <aside class="gradient-panel p-6 md:p-8">
-          <div class="section-kicker section-kicker--light">{{ t('register.asideKicker') }}</div>
-          <h2 class="text-3xl font-black tracking-tight text-white md:text-4xl">{{ t('register.asideTitle') }}</h2>
-          <p class="mt-4 text-base leading-8 text-white/78">
+        <aside class="gradient-panel auth-portal void-corners p-6 md:p-8">
+          <div class="auth-portal__grid" aria-hidden="true" />
+          <div class="auth-portal__head">
+            <div class="auth-portal__copy">
+              <div class="section-kicker section-kicker--light">{{ t('register.asideKicker') }}</div>
+              <h2 class="auth-portal__title">{{ t('register.asideTitle') }}</h2>
+            </div>
+            <img
+              src="/worlds/voxel-portal.webp"
+              alt=""
+              class="auth-portal__golem"
+              width="104"
+              height="104"
+              loading="eager"
+              aria-hidden="true"
+            />
+          </div>
+          <p class="mt-4 text-sm md:text-base leading-7 text-white/78">
             {{ t('register.asideDesc') }}
           </p>
 
-          <div class="mt-8 grid gap-3">
-            <div class="dark-list-card">
-              <p class="text-sm font-black text-white">{{ t('register.benefit1title') }}</p>
-              <p class="mt-1.5 text-sm leading-6 text-white/74">
-                {{ t('register.benefit1desc') }}
-              </p>
+          <div class="mt-7 grid gap-3">
+            <div class="dark-list-card auth-tip">
+              <span class="auth-tip__idx">01</span>
+              <div>
+                <p class="text-sm font-black text-white">{{ t('register.benefit1title') }}</p>
+                <p class="mt-1 text-sm leading-6 text-white/74">
+                  {{ t('register.benefit1desc') }}
+                </p>
+              </div>
             </div>
-            <div class="dark-list-card">
-              <p class="text-sm font-black text-white">{{ t('register.benefit2title') }}</p>
-              <p class="mt-1.5 text-sm leading-6 text-white/74">
-                {{ t('register.benefit2desc') }}
-              </p>
+            <div class="dark-list-card auth-tip">
+              <span class="auth-tip__idx">02</span>
+              <div>
+                <p class="text-sm font-black text-white">{{ t('register.benefit2title') }}</p>
+                <p class="mt-1 text-sm leading-6 text-white/74">
+                  {{ t('register.benefit2desc') }}
+                </p>
+              </div>
             </div>
-            <div class="dark-list-card">
-              <p class="text-sm font-black text-white">{{ t('register.benefit3title') }}</p>
-              <p class="mt-1.5 text-sm leading-6 text-white/74">
-                {{ t('register.benefit3desc') }}
-              </p>
+            <div class="dark-list-card auth-tip">
+              <span class="auth-tip__idx">03</span>
+              <div>
+                <p class="text-sm font-black text-white">{{ t('register.benefit3title') }}</p>
+                <p class="mt-1 text-sm leading-6 text-white/74">
+                  {{ t('register.benefit3desc') }}
+                </p>
+              </div>
             </div>
           </div>
         </aside>
@@ -336,3 +359,101 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
     </div>
   </section>
 </template>
+
+<style scoped>
+.auth-portal {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 60% at 88% 8%, rgba(167, 139, 250, 0.24), transparent 62%),
+    radial-gradient(ellipse 70% 55% at 10% 95%, rgba(56, 189, 248, 0.14), transparent 60%),
+    linear-gradient(160deg, rgba(22, 16, 44, 0.94), rgba(10, 11, 18, 0.96));
+  border: 1px solid rgba(167, 139, 250, 0.26);
+}
+.auth-portal__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 75% at 70% 20%, #000, transparent 80%);
+}
+.auth-portal__head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+.auth-portal__copy {
+  min-width: 0;
+  flex: 1;
+}
+.auth-portal__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: #fff;
+  margin: 0.35rem 0 0;
+}
+.auth-portal__golem {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 12px 24px rgba(139, 92, 246, 0.45));
+  animation: authGolemFloat 5.2s ease-in-out infinite;
+}
+@keyframes authGolemFloat {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+.auth-tip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  border-color: rgba(167, 139, 250, 0.16);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.auth-tip:hover {
+  border-color: rgba(167, 139, 250, 0.38);
+  transform: translateY(-1px);
+}
+.auth-tip__idx {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.32);
+}
+.auth-card {
+  position: relative;
+  border-color: rgba(167, 139, 250, 0.18);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+@media (max-width: 520px) {
+  .auth-portal__golem {
+    width: 70px;
+    height: 70px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-portal__golem { animation: none; }
+}
+</style>
