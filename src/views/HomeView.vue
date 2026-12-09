@@ -14,7 +14,7 @@ import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
-import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
+import { worldBannerUrl, worldVideoUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
 import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
@@ -64,6 +64,8 @@ const serverAddress = computed(() => {
 })
 
 const mapUrl = computed(() => activeServer.value?.map_url || siteConfig.bluemapUrl)
+
+const activeWorldVideo = computed(() => worldVideoUrl(activeServer.value))
 
 // Hero banner crossfade using bespoke text-free world artwork
 const bannerLayers = ref([])
@@ -788,7 +790,21 @@ onUnmounted(() => {
             :style="layer.url ? { backgroundImage: `url(${layer.url})` } : {}"
           />
         </TransitionGroup>
+        <video
+          v-if="activeWorldVideo"
+          :key="activeWorldVideo"
+          class="h-hero__video"
+          :src="activeWorldVideo"
+          :poster="worldBannerUrl(activeServer) || ''"
+          autoplay
+          loop
+          muted
+          playsinline
+          preload="auto"
+          aria-hidden="true"
+        />
         <HeroWorldShader
+          v-else
           :image-url="worldBannerUrl(activeServer) || ''"
           :world-slug="activeServer?.slug || 'evolution'"
         />
@@ -2241,6 +2257,19 @@ onUnmounted(() => {
 }
 .h-banner-enter-active, .h-banner-leave-active { transition: opacity 0.9s ease; }
 .h-banner-enter-from, .h-banner-leave-to { opacity: 0; }
+
+.h-hero__video {
+  position: absolute;
+  inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  transform: translate3d(calc(var(--px) * -12px), calc(var(--py) * -9px), 0) scale(1.04);
+  filter: saturate(1.1) contrast(1.05);
+  will-change: transform;
+}
 
 .h-hero__grade {
   position: absolute; inset: 0;
