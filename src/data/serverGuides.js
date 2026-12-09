@@ -211,8 +211,151 @@ const originsEn = {
   ],
 }
 
+// ─── VoidRP: SkyBlock & OneBlock ────────────────────────────────────────────
+const skyblockRu = {
+  title: 'Гайд по VoidRP: SkyBlock & OneBlock',
+  subtitle: 'Два режима на выбор на Minecraft 26.4 — OneBlock с 8 фазами или классический SkyBlock с генератором руд',
+  sections: [
+    {
+      id: 'modes',
+      icon: '🏝️',
+      title: 'Два режима на выбор',
+      blocks: [
+        { t: 'p', text: 'При первом входе на сервер автоматически откроется меню выбора режима (или открой его в любой момент командой /is). Каждый игрок или команда выбирает свой стиль выживания:' },
+        { t: 'h', text: 'OneBlock — один бесконечный блок' },
+        { t: 'ul', items: [
+          'Ты начинаешь на одном восстанавливающемся блоке в пустоте — ломай его, расширяй платформу и проходи 8 фаз биомов.',
+          'Фазы: I. Лесная долина → II. Каменные пещеры → III. Знойная пустыня → IV. Заросшие джунгли → V. Снежные пики → VI. Багровый Незер → VII. Пустота Энда → VIII. Эфир VoidRP.',
+          'Прогресс фазы виден в BossBar сверху, за каждую новую фазу даётся награда в монетах ⛃, а с блока периодически появляются сундуки-сюрпризы и мобы.',
+        ] },
+        { t: 'h', text: 'Классический SkyBlock' },
+        { t: 'ul', items: [
+          'Уютный стартовый остров с дубом, сундуком (ведро лавы, лёд, семена, костная мука, хлеб, факелы) и пустотой вокруг.',
+          'Встроенный прокачиваемый генератор руд: при создании булыжника из лавы и воды с шансом (растёт от уровня острова и апгрейда) появляются уголь, медь, железо, золото, редстоун, лазурит, изумруды, алмазы и древние обломки.',
+        ] },
+        { t: 'note', text: 'Если упадёшь в бездну — не переживай: авто-спасение телепортирует тебя обратно на дом острова без потери вещей!' },
+      ],
+    },
+    {
+      id: 'join',
+      icon: '🚀',
+      title: 'Как зайти и голосовой чат',
+      blocks: [
+        { t: 'ol', items: [
+          'Самый удобный способ — VoidRP Launcher: выбери вкладку «VoidRP: SkyBlock» и нажми «Играть сейчас». Лаунчер сам поставит Minecraft 26.4, оптимизацию (Sodium, Lithium, EntityCulling, Jade) и голосовой чат, а вход пройдёт без ввода пароля.',
+          'Можно зайти и с обычного клиента 26.4 по адресу void-rp.ru:25570 — перед входом откроется нативное окно входа аккаунта VoidRP.',
+        ] },
+        { t: 'note', text: 'Голосовой чат (Simple Voice Chat) уже встроен в сборку лаунчера — нажми V в игре, чтобы настроить микрофон и слышать друзей на острове!' },
+      ],
+    },
+    {
+      id: 'economy',
+      icon: '🪙',
+      title: 'Экономика, магазин и аукцион',
+      blocks: [
+        { t: 'p', text: 'На SkyBlock действует своя внутренняя валюта острова — монеты (⛃). Старт — 250 ⛃. Зарабатывай на продаже добычи, квестах, новых фазах OneBlock и торговле с другими игроками.' },
+        { t: 'ul', items: [
+          '/shop — встроенный магазин (Блоки, Ферма, Руды, Яйца призыва и редкое). ЛКМ — купить ×1, Shift+ЛКМ — купить ×16; ПКМ — продать ×1, Shift+ПКМ — продать всё этого типа.',
+          '/sellall — мгновенно продать все скупаемые ресурсы из инвентаря одной командой.',
+          '/ah — аукцион между игроками. Выставить предмет в руке: /ah sell <цена> (до 5 лотов на игрока, все чары сохраняются).',
+          '/quests — 5 ежедневных заданий (сброс в полночь) и постоянные вехи за 5, 20 и 50 уровень острова (до +5 000 ⛃).',
+        ] },
+      ],
+    },
+    {
+      id: 'upgrades',
+      icon: '⚡',
+      title: 'Прокачка острова и кооп',
+      blocks: [
+        { t: 'p', text: 'Улучшай свой остров через /is upgrade (4 ветки по 5 уровней):' },
+        { t: 'ul', items: [
+          'Границы острова — расширение привата от 128×128 до 384×384.',
+          'Генератор руд и удача — повышает шанс редких руд в Classic SkyBlock и сундуков-сюрпризов в OneBlock.',
+          'Слоты коопа — увеличивает максимум участников на одном острове с 2 до 12.',
+          'Скорость роста — ускоряет рост урожая и саженцев на острове.',
+        ] },
+        { t: 'h', text: 'Игра с друзьями и рейтинг' },
+        { t: 'ul', items: [
+          'Пригласи друга командой /is invite <ник>. Даже если у него уже был остров, он сможет принять приглашение с подтверждением (/is accept confirm).',
+          'Дай острову красивое имя (/is name <название>) и пересчитай уровень (/is level) — Топ-5 островов отображается прямо на спавне!',
+          'Раз в час на спавне падает Небесный сундук с редким лутом и бонусом +500 ⛃ первому открывшему.',
+        ] },
+      ],
+    },
+    {
+      id: 'pvp',
+      icon: '⚔️',
+      title: 'Выделенная PvP-арена',
+      blocks: [
+        { t: 'p', text: 'По умолчанию все острова полностью мирные (PvE), но владелец может построить отдельную PvP-арену внутри границ своего острова:' },
+        { t: 'ol', items: [
+          'Встань в первый угол арены и введи /is pvp pos1.',
+          'Встань в противоположный угол (размер от 5×5 до 40×40) и введи /is pvp pos2.',
+          'Включи PvP внутри этой зоны командой /is pvp toggle (границы можно подсветить командой /is pvp show).',
+        ] },
+        { t: 'note', text: 'Урон между игроками работает строго когда оба находятся внутри активной PvP-зоны. При входе и выходе приходит оповещение.' },
+      ],
+    },
+    {
+      id: 'commands',
+      icon: '⌨️',
+      title: 'Все команды SkyBlock',
+      blocks: [
+        { t: 'cmd', text: '/is', desc: 'главное меню острова (или выбор режима)' },
+        { t: 'cmd', text: '/is home, /is sethome', desc: 'телепорт домой / задать точку дома' },
+        { t: 'cmd', text: '/is upgrade', desc: 'меню прокачки острова' },
+        { t: 'cmd', text: '/is level, /is top', desc: 'пересчитать уровень / топ островов' },
+        { t: 'cmd', text: '/is name <название>', desc: 'задать название острова' },
+        { t: 'cmd', text: '/is invite <ник>, /is accept', desc: 'пригласить друга / принять приглашение' },
+        { t: 'cmd', text: '/is kick <ник>, /is leave', desc: 'исключить участника / покинуть остров' },
+        { t: 'cmd', text: '/is visit <ник>', desc: 'зайти в гости на чужой остров' },
+        { t: 'cmd', text: '/is pvp <pos1|pos2|toggle|show>', desc: 'настроить PvP-зону на острове' },
+        { t: 'cmd', text: '/is reset <oneblock|classic>', desc: 'пересоздать остров (кулдаун 15 мин, инвентарь очищается)' },
+        { t: 'cmd', text: '/shop, /sellall', desc: 'магазин и быстрая продажа инвентаря' },
+        { t: 'cmd', text: '/ah, /ah sell <цена>', desc: 'аукцион игроков' },
+        { t: 'cmd', text: '/quests', desc: 'ежедневные задания и вехи' },
+        { t: 'cmd', text: '/bal, /pay <ник> <сумма>', desc: 'баланс ⛃ и перевод игроку' },
+        { t: 'cmd', text: '/spawn', desc: 'телепорт на спавн (верстак, наковальня, эндер-сундук, Топ-5)' },
+      ],
+    },
+  ],
+}
+
+const skyblockEn = {
+  title: 'VoidRP: SkyBlock & OneBlock Guide',
+  subtitle: 'Choose OneBlock (8 phases) or Classic SkyBlock with an upgradeable ore generator on Minecraft 26.4',
+  sections: [
+    {
+      id: 'modes',
+      icon: '🏝️',
+      title: 'Two Game Modes',
+      blocks: [
+        { t: 'p', text: 'On your first join the mode picker opens automatically (or use /is anytime):' },
+        { t: 'ul', items: [
+          'OneBlock — a single regenerating block progressing through 8 biome phases (Forest → Caves → Desert → Jungle → Frost → Nether → End → VoidRP Aether) with BossBar progress, surprise chests, and phase coin rewards.',
+          'Classic SkyBlock — starter island with an oak tree, lava & ice chest, and an upgradeable cobblestone ore generator.',
+        ] },
+        { t: 'note', text: 'Falling into the void safely teleports you back home without losing your items!' },
+      ],
+    },
+    {
+      id: 'commands',
+      icon: '⌨️',
+      title: 'Key Commands',
+      blocks: [
+        { t: 'cmd', text: '/is, /is home, /is upgrade', desc: 'island menu, home teleport, and upgrades' },
+        { t: 'cmd', text: '/shop, /sellall, /ah', desc: 'server shop, instant sell-all, and player auction house' },
+        { t: 'cmd', text: '/quests, /is level, /is top', desc: 'daily quests, island level, and leaderboard' },
+        { t: 'cmd', text: '/is invite <nick>, /is accept', desc: 'co-op island invitations' },
+        { t: 'cmd', text: '/is pvp <pos1|pos2|toggle|show>', desc: 'custom island PvP arena zone' },
+      ],
+    },
+  ],
+}
+
 export const serverGuides = {
   origins: { ru: originsRu, en: originsEn },
+  skyblock: { ru: skyblockRu, en: skyblockEn },
 }
 
 export function hasServerGuide(slug) {
