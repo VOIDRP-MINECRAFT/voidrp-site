@@ -70,12 +70,15 @@ export function worldBannerUrl(server) {
 
 const WORLD_VIDEOS = {
   skyblock: '/worlds/skyblock.mp4',
+  evolution: '/worlds/evolution.mp4',
+  voidrp: '/worlds/evolution.mp4',
 }
 
 export function worldVideoUrl(server) {
   const slug = String(server?.slug || '').toLowerCase()
   if (WORLD_VIDEOS[slug]) return WORLD_VIDEOS[slug]
   if (slug.includes('skyblock') || slug.includes('oneblock')) return WORLD_VIDEOS.skyblock
+  if (!slug || slug.includes('evolution') || slug.includes('voidrp')) return WORLD_VIDEOS.evolution
   return null
 }
 
