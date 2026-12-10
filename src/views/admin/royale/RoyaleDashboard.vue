@@ -77,10 +77,10 @@ const STATS = computed(() => data.value ? [
           </div>
         </div>
         <div v-if="canControl" class="rd-hero-actions">
-          <button class="rd-btn rd-btn--go" :disabled="busy" @click="doCommand('start_force', 'Старт')">
+          <button class="rd-btn rd-btn--go" :disabled="!!busy" @click="doCommand('start_force', 'Старт')">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg> Старт
           </button>
-          <button class="rd-btn" :disabled="busy" @click="doCommand('stop', 'Стоп')">
+          <button class="rd-btn" :disabled="!!busy" @click="doCommand('stop', 'Стоп')">
             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg> Стоп
           </button>
         </div>
@@ -161,13 +161,14 @@ const STATS = computed(() => data.value ? [
 .rd-chip b { color: #fff; }
 .rd-chip--acc { background: rgba(255,107,61,.16); border-color: rgba(255,107,61,.3); color: #ffb088; }
 .rd-hero-actions { display: flex; gap: 10px; }
-.rd-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: .92rem;
+.rd-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: .92rem;
   border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #eee; cursor: pointer; transition: transform .12s, filter .12s, background .12s; }
 .rd-btn svg { width: 15px; height: 15px; }
 .rd-btn:hover { background: rgba(255,255,255,.1); }
-.rd-btn--go { border-color: transparent; color: #1a0f08; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); box-shadow: 0 6px 20px rgba(255,90,120,.3); }
-.rd-btn--go:hover { filter: brightness(1.07); transform: translateY(-1px); }
-.rd-btn:disabled { opacity: .55; cursor: default; }
+.rd-btn--go { border: 1px solid rgba(245,83,31,.9); color: #fff; background: linear-gradient(180deg, #ff8a5a, #ff6b3d 48%, #f5531f); box-shadow: 0 10px 22px -6px rgba(255,90,30,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+.rd-btn--go:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 13px 26px -6px rgba(255,90,30,.72), inset 0 1px 0 rgba(255,255,255,.42); }
+.rd-btn--go:active:not(:disabled) { transform: translateY(0); box-shadow: 0 5px 12px -4px rgba(255,90,30,.55), inset 0 1px 0 rgba(255,255,255,.25); }
+.rd-btn:disabled { opacity: 1; cursor: default; color: #5a5a64; background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.08); box-shadow: none; }
 
 /* Stat tiles */
 .rd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -175,7 +176,7 @@ const STATS = computed(() => data.value ? [
   background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); transition: transform .15s, border-color .15s; }
 .rd-tile:hover { transform: translateY(-2px); border-color: rgba(255,138,61,.4); }
 .rd-tile-i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; margin-bottom: 12px;
-  background: linear-gradient(135deg, rgba(255,138,61,.2), rgba(255,90,158,.14)); color: #ff9a5c; }
+  background: linear-gradient(135deg, rgba(255,138,61,.2), rgba(255,138,61,.08)); color: #ff9a5c; }
 .rd-tile-i svg { width: 21px; height: 21px; }
 .rd-tile-n { font-size: 1.7rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; }
 .rd-tile-l { font-size: .8rem; color: #8a8a96; margin-top: 5px; }
@@ -199,7 +200,7 @@ const STATS = computed(() => data.value ? [
 .rd-pl-meta { font-size: .78rem; color: #8a8a96; }
 .rd-win { color: #ffc46b; }
 .rd-pl-right { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
-.rd-pl-pts { font-weight: 900; font-size: 1.05rem; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.rd-pl-pts { font-weight: 900; font-size: 1.05rem; background: #ff6b3d; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .rd-game-pc { font-weight: 700; font-size: .9rem; color: #d6d6de; }
 .rd-pl-ptsl { font-size: .72rem; color: #74747e; }
 .rd-game-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff8a3d; flex: none; margin: 0 9px; box-shadow: 0 0 10px rgba(255,138,61,.5); }

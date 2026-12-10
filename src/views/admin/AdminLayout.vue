@@ -220,6 +220,7 @@ const navGroups = computed(() => {
         { to: '/admin/donate', label: 'Донаты', icon: icons.donate, perm: 'donate.view', when: (s) => !s || s.donate_enabled !== false },
         { to: '/admin/salary', label: 'Зарплата', icon: icons.market, perm: 'salary.view', serverFeature: 'salary' },
         { to: '/admin/royale', label: 'Королевская битва', icon: icons.battlepass, perm: 'royale.view', when: (s) => s?.slug === 'royale' || s?.features?.royale === true },
+        { to: '/admin/build', label: 'Турнир стройки', icon: icons.battlepass, perm: 'build.view', when: (s) => s?.slug === 'build' || s?.features?.build === true },
         { to: '/admin/nations', label: 'Государства', icon: icons.nations, perm: 'nations.view', serverFeature: 'nations' },
         { to: '/admin/battlepass', label: 'Battle Pass', icon: icons.battlepass, perm: 'battlepass.view', serverFeature: 'battlepass' },
         { to: '/admin/game-perms', label: 'Права в игре', icon: icons.roles, perm: 'game.view' },

@@ -260,7 +260,7 @@ async function saveMap() {
 .rt-presets { display: flex; gap: 7px; }
 .rt-preset { min-width: 2.5rem; height: 2.5rem; padding: 0 2px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #b8b8c2; font-weight: 800; font-size: 1rem; cursor: pointer; transition: all .14s; }
 .rt-preset:hover:not(:disabled) { background: rgba(255,255,255,.1); color: #fff; }
-.rt-preset--on { border-color: transparent; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); color: #1a0f08; box-shadow: 0 4px 14px rgba(255,90,120,.25); }
+.rt-preset--on { border-color: transparent; background: #ff6b3d; color: #fff; box-shadow: 0 4px 14px rgba(255,107,61,.25); }
 .rt-stepper { display: flex; gap: 7px; align-items: center; }
 .rt-size { width: 4.6rem; height: 2.5rem; text-align: center; font-weight: 800; border-radius: 12px; }
 .rt-map { min-width: 200px; border-radius: 12px; }
@@ -269,6 +269,8 @@ async function saveMap() {
 .rt-rewards { display: flex; flex-wrap: wrap; gap: 12px; }
 .rt-rewards label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: #8a8a96; }
 .rt-rewards .adm-num { width: 5rem; height: 2.4rem; text-align: center; font-weight: 800; border-radius: 10px; }
-.rt :deep(.adm-btn--acc) { border-radius: 999px; border-color: transparent; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); color: #1a0f08; font-weight: 700; padding: 0 18px; }
-.rt :deep(.adm-btn--acc:hover) { filter: brightness(1.07); }
+.rt :deep(.adm-btn--acc) { border-radius: 11px; border: 1px solid rgba(245,83,31,.9); background: linear-gradient(180deg, #ff8a5a, #ff6b3d 48%, #f5531f); color: #fff; font-weight: 700; min-height: 46px; padding: 0 22px; box-shadow: 0 8px 18px -6px rgba(255,90,30,.6), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
+.rt :deep(.adm-btn--acc:hover:not(:disabled)) { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 11px 22px -6px rgba(255,90,30,.7), inset 0 1px 0 rgba(255,255,255,.4); }
+.rt :deep(.adm-btn--acc:active:not(:disabled)) { transform: translateY(0); box-shadow: 0 4px 10px -4px rgba(255,90,30,.5), inset 0 1px 0 rgba(255,255,255,.25); }
+.rt :deep(.adm-btn--acc:disabled) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.08); color: #5a5a64; box-shadow: none; }
 </style>

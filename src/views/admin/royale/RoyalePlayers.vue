@@ -149,7 +149,7 @@ const headFallback = (e, nick) => { if (!e.target.dataset.fb) { e.target.dataset
 .rp-pill { padding: 7px 14px; border-radius: 999px; font-size: .85rem; font-weight: 600; cursor: pointer;
   border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: #b8b8c2; transition: all .12s; }
 .rp-pill:hover { background: rgba(255,255,255,.08); }
-.rp-pill--on { border-color: transparent; color: #1a0f08; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); }
+.rp-pill--on { border-color: transparent; color: #fff; background: #ff6b3d; }
 .rp-count { color: #8a8a96; font-size: .85rem; margin-left: auto; }
 
 .rp-card { border-radius: 20px; border: 1px solid rgba(255,255,255,.07); background: #0e0e13; overflow: hidden; }
@@ -166,7 +166,7 @@ const headFallback = (e, nick) => { if (!e.target.dataset.fb) { e.target.dataset
 .rp-ava { width: 30px; height: 30px; border-radius: 8px; image-rendering: pixelated; background: rgba(255,255,255,.05); box-shadow: 0 0 0 1px rgba(255,255,255,.08); flex: none; }
 .rp-lvl { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 7px; background: rgba(168,139,250,.16); color: #b9a3ff; font-weight: 800; font-size: .8rem; }
 .rp-row small { color: #74747e; }
-.rp-pts { font-weight: 900; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.rp-pts { font-weight: 900; background: #ff6b3d; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .rp-empty { text-align: center; color: #74747e; padding: 26px; }
 
 /* Drawer */
@@ -193,7 +193,7 @@ const headFallback = (e, nick) => { if (!e.target.dataset.fb) { e.target.dataset
 .rp-mbtn { padding: 8px 14px; border-radius: 10px; font-size: .85rem; font-weight: 600; cursor: pointer; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05); color: #eee; }
 .rp-mbtn:hover { background: rgba(255,255,255,.1); }
 .rp-mbtn--danger { border-color: transparent; background: #c43b42; color: #fff; }
-.rp-mbtn--go { border-color: transparent; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); color: #1a0f08; }
+.rp-mbtn--go { border-color: transparent; background: #ff6b3d; color: #fff; }
 .rp-coin-in { width: 5.5rem; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.25); color: #fff; text-align: center; font-weight: 700; }
 .rp-hist-h { font-weight: 800; margin-bottom: 10px; }
 .rp-hrow { display: grid; grid-template-columns: 42px 1.4fr 1fr auto auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; font-size: .84rem; }

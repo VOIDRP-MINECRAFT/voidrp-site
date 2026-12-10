@@ -281,7 +281,10 @@ async function removeAborted() {
 /* Premium pass: deep-black rounded cards, gradient primary buttons. */
 .rm-grid .adm-card, :deep(.adm-card) { background: #0e0e13; border: 1px solid rgba(255,255,255,.07); border-radius: 20px; }
 :deep(.adm-btn) { border-radius: 11px; }
-:deep(.adm-btn--acc) { border-radius: 999px; border-color: transparent; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); color: #1a0f08; font-weight: 700; }
+:deep(.adm-btn--acc) { border-radius: 11px; border: 1px solid rgba(245,83,31,.9); background: linear-gradient(180deg, #ff8a5a, #ff6b3d 48%, #f5531f); color: #fff; font-weight: 700; min-height: 46px; padding: 0 22px; box-shadow: 0 8px 18px -6px rgba(255,90,30,.6), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
+:deep(.adm-btn--acc:hover:not(:disabled)) { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 11px 22px -6px rgba(255,90,30,.7), inset 0 1px 0 rgba(255,255,255,.4); }
+:deep(.adm-btn--acc:active:not(:disabled)) { transform: translateY(0); box-shadow: 0 4px 10px -4px rgba(255,90,30,.5), inset 0 1px 0 rgba(255,255,255,.25); }
+:deep(.adm-btn--acc:disabled) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.08); color: #5a5a64; box-shadow: none; }
 .rm-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .rm-grid { grid-template-columns: 1fr; } }
 .rm-list { display: flex; flex-direction: column; padding: 8px; gap: 4px; max-height: 78vh; overflow: auto; position: sticky; top: 12px; }

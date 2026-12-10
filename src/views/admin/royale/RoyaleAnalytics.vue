@@ -115,7 +115,7 @@ function render() {
 .ra-pill { padding: 7px 15px; border-radius: 999px; font-size: .85rem; font-weight: 600; cursor: pointer;
   border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: #b8b8c2; transition: all .12s; }
 .ra-pill:hover { background: rgba(255,255,255,.08); }
-.ra-pill--on { border-color: transparent; color: #1a0f08; background: linear-gradient(135deg, #ff8a3d, #ff5a9e); }
+.ra-pill--on { border-color: transparent; color: #fff; background: #ff6b3d; }
 .ra-kpis { display: flex; gap: 10px; flex-wrap: wrap; }
 .ra-kpi { font-size: .85rem; color: #8a8a96; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
 .ra-kpi b { color: #fff; font-weight: 800; }
