@@ -652,7 +652,15 @@ async function handleLogout() {
     <ConfirmDialog />
     <AdminFeedPanel v-if="feedOpen" @close="feedOpen = false" />
     <AdminMobileActions v-if="!securityState.gate" @feed="feedOpen = true" />
-    <AdminCommandPalette v-if="paletteOpen" :sections="allItems" :servers="sortedServers" :platform="isPlatform" @close="paletteOpen = false" />
+    <AdminCommandPalette
+      v-if="paletteOpen"
+      :sections="allItems"
+      :servers="sortedServers"
+      :platform="isPlatform"
+      :sidebar-collapsed="sidebarCollapsed"
+      @toggle-sidebar="toggleSidebarCollapsed"
+      @close="paletteOpen = false"
+    />
   </div>
 </template>
 
