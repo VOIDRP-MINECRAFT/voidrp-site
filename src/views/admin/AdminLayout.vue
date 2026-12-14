@@ -682,7 +682,9 @@ async function handleLogout() {
   overflow-y: auto;
 }
 @media (min-width: 900px) {
-  .adm-sidebar { position: sticky; top: 0; height: 100vh; transform: none; }
+  .adm-sidebar { position: fixed; top: 0; bottom: 0; left: 0; height: 100vh; transform: none; z-index: 40; }
+  .adm-main { margin-left: 252px; transition: margin-left 0.18s ease; }
+  .adm-sidebar--collapsed ~ .adm-main { margin-left: 68px; }
 }
 .adm-sidebar--open { transform: translateX(0); box-shadow: 8px 0 50px rgba(0,0,0,0.55); }
 
