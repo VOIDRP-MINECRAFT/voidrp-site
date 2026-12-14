@@ -19,9 +19,27 @@ const auth = useAuthStore()
 const route = useRoute()
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(typeof window !== 'undefined' && localStorage.getItem('voidrp_admin_sb_collapsed') === '1')
+const navTip = ref(null) // { label, group, count, top, left }
 function toggleSidebarCollapse() {
   sidebarCollapsed.value = !sidebarCollapsed.value
+  navTip.value = null
   try { localStorage.setItem('voidrp_admin_sb_collapsed', sidebarCollapsed.value ? '1' : '0') } catch {}
+}
+function showNavTip(ev, label, group = '', count = 0) {
+  if (!sidebarCollapsed.value) return
+  const el = ev.currentTarget
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  navTip.value = {
+    label,
+    group,
+    count: count || 0,
+    top: Math.round(r.top + r.height / 2),
+    left: Math.round(r.right + 10),
+  }
+}
+function hideNavTip() {
+  navTip.value = null
 }
 const navQuery = ref('')
 const filteredNavGroups = computed(() => {
@@ -180,6 +198,16 @@ const icons = {
   landing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
   mods: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
   launcher: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91 0z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>',
+  funnel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+  authKey: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>',
+  upgrader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  trader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',
+  punish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>',
+  retention: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+  cosmetics: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+  partners: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+  staff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>',
+  audit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
 }
 
 // Per-server admin views (meta.serverScoped) are keyed by the active server slug so
@@ -222,7 +250,7 @@ const navGroups = computed(() => {
       items: [
         { to: '/admin', label: 'Дашборд', exact: true, icon: icons.dashboard },
         { to: '/admin/metrika', label: 'Метрика', icon: icons.metrika, perm: 'metrika.view' },
-        { to: '/admin/funnel', label: 'Воронка новичка', icon: icons.players, perm: 'players.view' },
+        { to: '/admin/funnel', label: 'Воронка новичка', icon: icons.funnel, perm: 'players.view' },
       ],
     },
     {
@@ -236,10 +264,10 @@ const navGroups = computed(() => {
         // on a partner's server the files go through VoidRpPerms (modules.files); the page explains how to turn it on
         { to: '/admin/files', label: 'Файлы', icon: icons.files, perm: 'files.view' },
         { to: '/admin/mods', label: 'Моды и плагины', icon: icons.mods, anyPerm: ['mods.view', 'plugins.view'] },
-        { to: '/admin/auth', label: 'Авторизация', icon: icons.servers, perm: 'servers.manage' },
+        { to: '/admin/auth', label: 'Авторизация', icon: icons.authKey, perm: 'servers.manage' },
         { to: '/admin/market', label: 'Рынок', icon: icons.market, perm: 'market.view', serverFeature: 'economy' },
-        { to: '/admin/upgrader', label: 'Апгрейдер', icon: icons.market, perm: 'upgrader.view', serverFeature: 'upgrader' },
-        { to: '/admin/trader', label: 'Скупщик', icon: icons.market, perm: 'trader.view', serverFeature: 'trader' },
+        { to: '/admin/upgrader', label: 'Апгрейдер', icon: icons.upgrader, perm: 'upgrader.view', serverFeature: 'upgrader' },
+        { to: '/admin/trader', label: 'Скупщик', icon: icons.trader, perm: 'trader.view', serverFeature: 'trader' },
         { to: '/admin/donate', label: 'Донаты', icon: icons.donate, perm: 'donate.view', when: (s) => !s || s.donate_enabled !== false },
         { to: '/admin/salary', label: 'Зарплата', icon: icons.market, perm: 'salary.view', serverFeature: 'salary' },
         { to: '/admin/royale', label: 'Королевская битва', icon: icons.battlepass, perm: 'royale.view', when: (s) => s?.slug === 'royale' || s?.features?.royale === true },
@@ -250,8 +278,8 @@ const navGroups = computed(() => {
         { to: '/admin/item-bans', label: 'Бан предметов', icon: icons.anticheat, perm: 'items.bans.view', feature: 'item_bans' },
         { to: '/admin/integration', label: 'Интеграция', icon: icons.mods, perm: 'integration.view', when: (s) => !!s?.is_external },
         { to: '/admin/anticheat', label: 'Античит', icon: icons.anticheat, perm: 'anticheat.view', count: 'anticheat', when: (s) => onOurMachine(s) || (s?.modules || []).includes('anticheat') },
-        { to: '/admin/punishments', label: 'Наказания', icon: icons.anticheat, perm: 'punishments.view' },
-        { to: '/admin/retention', label: 'Возврат игроков', icon: icons.players, perm: 'retention.view' },
+        { to: '/admin/punishments', label: 'Наказания', icon: icons.punish, perm: 'punishments.view' },
+        { to: '/admin/retention', label: 'Возврат игроков', icon: icons.retention, perm: 'retention.view' },
       ],
     },
     {
@@ -259,13 +287,13 @@ const navGroups = computed(() => {
       label: 'Платформа',
       items: [
         { to: '/admin/players', label: 'Игроки', icon: icons.players, perm: 'players.view' },
-        { to: '/admin/cosmetics', label: 'Косметика', icon: icons.players, perm: 'figura.cosmetics.manage' },
+        { to: '/admin/cosmetics', label: 'Косметика', icon: icons.cosmetics, perm: 'figura.cosmetics.manage' },
         { to: '/admin/server', label: 'Серверы', icon: icons.servers, perm: 'servers.manage' },
-        { to: '/admin/partners', label: 'Партнёры', icon: icons.servers, adminOnly: true },
+        { to: '/admin/partners', label: 'Партнёры', icon: icons.partners, adminOnly: true },
         { to: '/admin/launcher', label: 'Лаунчер', icon: icons.launcher, perm: 'launcher.view' },
-        { to: '/admin/moderators', label: 'Сотрудники', icon: icons.players, staffTab: true },
+        { to: '/admin/moderators', label: 'Сотрудники', icon: icons.staff, staffTab: true },
         { to: '/admin/roles', label: 'Роли', icon: icons.roles, staffManager: true },
-        { to: '/admin/audit', label: 'Журнал действий', icon: icons.crashes, perm: 'audit.view' },
+        { to: '/admin/audit', label: 'Журнал действий', icon: icons.audit, perm: 'audit.view' },
       ],
     },
     {
@@ -371,7 +399,9 @@ async function handleLogout() {
         <button
           type="button"
           class="adm-collapse-btn"
-          :title="sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'"
+          :aria-label="sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'"
+          @mouseenter="showNavTip($event, sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню')"
+          @mouseleave="hideNavTip"
           @click="toggleSidebarCollapse"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -397,7 +427,16 @@ async function handleLogout() {
       <nav class="adm-nav">
         <div v-if="pinnedItems.length" class="adm-nav__group adm-nav__group--pins">
           <div class="adm-nav__label"><span class="adm-nav__label-text">Избранное</span></div>
-          <RouterLink v-for="item in pinnedItems" :key="`pin-${item.to}`" :to="item.to" class="adm-nav__item" :class="{ 'adm-nav__item--active': isActive(item) }" @click="sidebarOpen = false">
+          <RouterLink
+            v-for="item in pinnedItems"
+            :key="`pin-${item.to}`"
+            :to="item.to"
+            class="adm-nav__item"
+            :class="{ 'adm-nav__item--active': isActive(item) }"
+            @mouseenter="showNavTip($event, item.label, 'Избранное', item.count ? counts[item.count] : 0)"
+            @mouseleave="hideNavTip"
+            @click="sidebarOpen = false; hideNavTip()"
+          >
             <!-- eslint-disable-next-line vue/no-v-html -->
             <span class="adm-nav__icon" v-html="item.icon" />
             <span class="adm-nav__text">{{ item.label }}</span>
@@ -419,8 +458,9 @@ async function handleLogout() {
               :to="item.to"
               class="adm-nav__item"
               :class="{ 'adm-nav__item--active': isActive(item) }"
-              :title="sidebarCollapsed ? item.label : ''"
-              @click="sidebarOpen = false"
+              @mouseenter="showNavTip($event, item.label, group.label, item.count ? counts[item.count] : 0)"
+              @mouseleave="hideNavTip"
+              @click="sidebarOpen = false; hideNavTip()"
             >
               <!-- eslint-disable-next-line vue/no-v-html -->
               <span class="adm-nav__icon" v-html="item.icon" />
@@ -433,12 +473,37 @@ async function handleLogout() {
       </nav>
 
       <div class="adm-sidebar__bottom">
-        <RouterLink to="/" class="adm-back-link">
+        <RouterLink
+          to="/"
+          class="adm-back-link"
+          @mouseenter="showNavTip($event, 'Вернуться на сайт')"
+          @mouseleave="hideNavTip"
+        >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          Вернуться на сайт
+          <span>Вернуться на сайт</span>
         </RouterLink>
       </div>
     </aside>
+
+    <!-- Плавающий мгновенный тултип для свёрнутого сайдбара -->
+    <Teleport to="body">
+      <Transition name="adm-tip">
+        <div
+          v-if="navTip && sidebarCollapsed"
+          class="adm-floating-tip"
+          :style="{ top: `${navTip.top}px`, left: `${navTip.left}px`, '--tip-acc': accentCss['--adm-acc'] || '#7c3aed' }"
+        >
+          <span class="adm-floating-tip__arrow" />
+          <div class="adm-floating-tip__body">
+            <span v-if="navTip.group" class="adm-floating-tip__group">{{ navTip.group }}</span>
+            <div class="adm-floating-tip__row">
+              <span class="adm-floating-tip__label">{{ navTip.label }}</span>
+              <span v-if="navTip.count" class="adm-floating-tip__badge">{{ navTip.count > 99 ? '99+' : navTip.count }}</span>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- ── Main ────────────────────────────────────────────────── -->
     <div class="adm-main">
@@ -1135,7 +1200,12 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
 @media (min-width: 900px) {
   .adm-collapse-btn { display: inline-flex; }
   .adm-sidebar { transition: width 0.2s cubic-bezier(.4,0,.2,1), transform 0.22s cubic-bezier(.4,0,.2,1); }
-  .adm-sidebar--collapsed { width: 68px; }
+  .adm-sidebar--collapsed { width: 68px; scrollbar-width: none; }
+  .adm-sidebar--collapsed::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .adm-sidebar--collapsed .adm-nav__group + .adm-nav__group {
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+  }
   .adm-sidebar--collapsed .adm-brand__text,
   .adm-sidebar--collapsed .adm-find-wrap,
   .adm-sidebar--collapsed .adm-nav__label,
