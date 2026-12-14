@@ -1,10 +1,19 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { getDashboardStats, getServerStatus, getRecentUsers, getMetrikaStats } from '../../services/adminApi'
 import { authState, hasPermission } from '../../stores/authStore'
-import { activeServer } from '../../stores/serverStore'
+import { serverState, activeServer, setActiveServer } from '../../stores/serverStore'
 import { useAdminNotifications } from '../../composables/useAdminNotifications'
+
+const router = useRouter()
+const allServers = computed(() =>
+  [...serverState.list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+)
+function jumpServer(slug, path) {
+  setActiveServer(slug)
+  router.push(path)
+}
 
 const token = () => authState.accessToken
 
@@ -107,6 +116,37 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
         Обновить
       </button>
     </div>
+
+    <!-- Multi-server Command Hub -->
+    <section v-if="allServers.length" class="adm-hub">
+      <div class="adm-label">Центр управления серверами ({{ allServers.length }})</div>
+      <div class="adm-hub__grid">
+        <div
+          v-for="s in allServers"
+          :key="s.slug"
+          class="adm-hub__card"
+          :class="{ 'is-active': s.slug === serverState.activeSlug }"
+          :style="s.accent_color ? { '--hub-acc': s.accent_color } : {}"
+          @click="setActiveServer(s.slug)"
+        >
+          <div class="adm-hub__top">
+            <span class="adm-dot" :class="s.status?.online ? 'adm-dot--ok' : 'adm-dot--err'" />
+            <div class="adm-hub__name">{{ s.name }}</div>
+            <span class="adm-badge adm-mono">{{ s.mc_version }}</span>
+          </div>
+          <div class="adm-hub__meta">
+            <span>{{ s.status?.online ? `Онлайн: ${s.status.players_online ?? 0}/${s.status.players_max ?? s.max_players ?? 100}` : 'Офлайн' }}</span>
+            <span class="adm-mono">{{ s.host }}{{ s.port && s.port !== 25565 ? `:${s.port}` : '' }}</span>
+          </div>
+          <div class="adm-hub__actions" @click.stop>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/server-ops')">Мониторинг</button>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/files')">Файлы</button>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/backups')">Бэкапы</button>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/mods-plugins')">Моды</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- Server status -->
     <div
@@ -424,4 +464,34 @@ a.att:hover { border-color: var(--adm-acc-line); }
 .att__body b { font-size: 0.84rem; color: var(--adm-text); }
 .att__body span { font-size: 0.75rem; color: var(--adm-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att__arrow { width: 1rem; height: 1rem; color: var(--adm-faint); flex: none; }
+.adm-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.85rem;
+}
+.adm-hub__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--adm-r);
+  border: 1px solid var(--adm-line);
+  background: var(--adm-card);
+  box-shadow: var(--adm-highlight);
+  cursor: pointer;
+  transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
+}
+.adm-hub__card:hover {
+  border-color: var(--hub-acc, var(--adm-acc));
+  transform: translateY(-2px);
+}
+.adm-hub__card.is-active {
+  border-color: var(--hub-acc, var(--adm-acc));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 14%, transparent), var(--adm-card) 65%);
+  box-shadow: var(--adm-highlight), 0 0 22px color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 22%, transparent);
+}
+.adm-hub__top { display: flex; align-items: center; gap: 0.55rem; }
+.adm-hub__name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 800; color: var(--adm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-hub__meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; color: var(--adm-mut); }
+.adm-hub__actions { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-top: 0.25rem; border-top: 1px solid var(--adm-line); }
 </style>

@@ -18,6 +18,28 @@ import { getNavCounts } from '../../services/adminApi'
 const auth = useAuthStore()
 const route = useRoute()
 const sidebarOpen = ref(false)
+const sidebarCollapsed = ref(typeof window !== 'undefined' && localStorage.getItem('voidrp_admin_sb_collapsed') === '1')
+function toggleSidebarCollapse() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try { localStorage.setItem('voidrp_admin_sb_collapsed', sidebarCollapsed.value ? '1' : '0') } catch {}
+}
+const navQuery = ref('')
+const filteredNavGroups = computed(() => {
+  const q = navQuery.value.trim().toLowerCase()
+  if (!q) return navGroups.value
+  return navGroups.value
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((it) => (it.label || '').toLowerCase().includes(q) || (it.to || '').toLowerCase().includes(q)),
+    }))
+    .filter((g) => g.items.length > 0)
+})
+const quickLinks = [
+  { to: '/admin/server-ops', label: 'Мониторинг', short: 'Монит.' },
+  { to: '/admin/files', label: 'Файлы', short: 'Файлы' },
+  { to: '/admin/backups', label: 'Бэкапы', short: 'Бэкапы' },
+  { to: '/admin/mods-plugins', label: 'Моды и плагины', short: 'Моды' },
+]
 const serverMenuOpen = ref(false)
 const serverMenuRef = ref(null)
 const notifOpen = ref(false)
@@ -332,23 +354,44 @@ async function handleLogout() {
     </Transition>
 
     <!-- ── Sidebar ─────────────────────────────────────────────── -->
-    <aside class="adm-sidebar" :class="{ 'adm-sidebar--open': sidebarOpen }">
-      <RouterLink to="/admin" class="adm-brand" @click="sidebarOpen = false">
-        <div class="adm-brand__icon">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    <aside class="adm-sidebar" :class="{ 'adm-sidebar--open': sidebarOpen, 'adm-sidebar--collapsed': sidebarCollapsed }">
+      <div class="adm-brand-row">
+        <RouterLink to="/admin" class="adm-brand" @click="sidebarOpen = false">
+          <div class="adm-brand__icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <div class="adm-brand__text">
+            <span class="adm-brand__name">VoidRP</span>
+            <span class="adm-brand__tag">Admin</span>
+          </div>
+        </RouterLink>
+        <button
+          type="button"
+          class="adm-collapse-btn"
+          :title="sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'"
+          @click="toggleSidebarCollapse"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline v-if="!sidebarCollapsed" points="15 18 9 12 15 6" />
+            <polyline v-else points="9 18 15 12 9 6" />
           </svg>
-        </div>
-        <div class="adm-brand__text">
-          <span class="adm-brand__name">VoidRP</span>
-          <span class="adm-brand__tag">Admin</span>
-        </div>
-      </RouterLink>
+        </button>
+      </div>
 
-      <button type="button" class="adm-find" title="Быстрый поиск (Ctrl+K)" @click="paletteOpen = true; sidebarOpen = false">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <span>Поиск</span><kbd>Ctrl K</kbd>
-      </button>
+      <div class="adm-find-wrap">
+        <svg class="adm-find-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input
+          v-model="navQuery"
+          type="text"
+          class="adm-find-input"
+          placeholder="Фильтр меню..."
+          aria-label="Фильтр меню"
+        />
+        <button v-if="navQuery" type="button" class="adm-find-clear" aria-label="Очистить" @click="navQuery = ''">×</button>
+        <button v-else type="button" class="adm-find-kbd" title="Командная палитра (Ctrl+K)" @click="paletteOpen = true; sidebarOpen = false">Ctrl K</button>
+      </div>
 
       <nav class="adm-nav">
         <div v-if="pinnedItems.length" class="adm-nav__group adm-nav__group--pins">
@@ -361,20 +404,21 @@ async function handleLogout() {
             <button type="button" class="adm-nav__pin is-on" title="Убрать из избранного" @click.prevent.stop="togglePin(item.to)">★</button>
           </RouterLink>
         </div>
-        <div v-for="group in navGroups" :key="group.key" class="adm-nav__group" :class="{ 'adm-nav__group--scoped': group.scoped }">
-          <button type="button" class="adm-nav__label" :aria-expanded="!collapsed(group)" @click="toggleGroup(group.key)">
+        <div v-for="group in filteredNavGroups" :key="group.key" class="adm-nav__group" :class="{ 'adm-nav__group--scoped': group.scoped }">
+          <button type="button" class="adm-nav__label" :aria-expanded="Boolean(navQuery) || !collapsed(group)" @click="toggleGroup(group.key)">
             <span v-if="group.scoped" class="adm-nav__label-dot" :class="srvOnline ? 'is-on' : ''" />
             <span class="adm-nav__label-text">{{ group.label }}</span>
-            <span v-if="collapsed(group) && groupCount(group)" class="adm-nav__count adm-nav__count--sm">{{ groupCount(group) }}</span>
-            <svg class="adm-nav__chev" :class="{ 'is-closed': collapsed(group) }" width="9" height="9" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span v-if="collapsed(group) && !navQuery && groupCount(group)" class="adm-nav__count adm-nav__count--sm">{{ groupCount(group) }}</span>
+            <svg class="adm-nav__chev" :class="{ 'is-closed': !navQuery && collapsed(group) }" width="9" height="9" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <template v-if="!collapsed(group)">
+          <template v-if="navQuery || !collapsed(group)">
             <RouterLink
               v-for="item in group.items"
               :key="item.to"
               :to="item.to"
               class="adm-nav__item"
               :class="{ 'adm-nav__item--active': isActive(item) }"
+              :title="sidebarCollapsed ? item.label : ''"
               @click="sidebarOpen = false"
             >
               <!-- eslint-disable-next-line vue/no-v-html -->
@@ -409,6 +453,35 @@ async function handleLogout() {
             <span v-else class="adm-crumbs__item" :class="{ 'adm-crumbs__item--last': i === crumbs.length - 1 }">{{ c.label }}</span>
           </template>
         </nav>
+
+        <!-- 1-клик переключатель серверов прямо в топбаре -->
+        <div v-if="sortedServers.length > 1" class="adm-srv-pills" role="tablist" aria-label="Серверы">
+          <button
+            v-for="s in sortedServers"
+            :key="`pill-${s.slug}`"
+            type="button"
+            class="adm-srv-pill"
+            :class="{ 'is-active': s.slug === serverState.activeSlug }"
+            :style="s.accent_color ? { '--pill-acc': s.accent_color } : {}"
+            @click="pickServer(s.slug)"
+          >
+            <span class="adm-dot" :class="s.status?.online ? 'adm-dot--ok' : 'adm-dot--err'" />
+            <span class="adm-srv-pill__name">{{ (s.name || s.slug).replace(/^VoidRP:\s*/i, '') }}</span>
+            <span v-if="s.status?.online" class="adm-srv-pill__cnt">{{ s.status.players_online ?? 0 }}</span>
+          </button>
+        </div>
+
+        <!-- Быстрые кнопки активного сервера -->
+        <div class="adm-quick-bar">
+          <RouterLink
+            v-for="q in quickLinks"
+            :key="q.to"
+            :to="q.to"
+            class="adm-quick-btn"
+            :class="{ 'is-active': route.path === q.to }"
+            :title="q.label"
+          >{{ q.short }}</RouterLink>
+        </div>
 
         <div class="adm-topbar__right">
           <button type="button" class="adm-topbar__find" aria-label="Быстрый поиск" title="Быстрый поиск (Ctrl+K)" @click="paletteOpen = true">
@@ -1050,4 +1123,165 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
 .adm-pop-enter-active { transition: opacity 0.16s ease, transform 0.16s cubic-bezier(.3,1.4,.6,1); }
 .adm-pop-leave-active { transition: opacity 0.12s ease, transform 0.12s ease; }
 .adm-pop-enter-from, .adm-pop-leave-to { opacity: 0; transform: translateY(-5px) scale(0.98); }
+
+/* ── UX v2: Collapsible Sidebar, Live Filter, 1-Click Server Pills, Quick Bar ── */
+.adm-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--adm-line);
+  padding-right: 0.55rem;
+}
+.adm-brand-row .adm-brand { border-bottom: none; flex: 1; min-width: 0; }
+.adm-collapse-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--adm-mut);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s, border-color 0.14s, background-color 0.14s;
+}
+.adm-collapse-btn:hover { color: #fff; border-color: var(--adm-acc-line); background: var(--adm-acc-soft); }
+@media (min-width: 900px) {
+  .adm-collapse-btn { display: inline-flex; }
+  .adm-sidebar { transition: width 0.2s cubic-bezier(.4,0,.2,1), transform 0.22s cubic-bezier(.4,0,.2,1); }
+  .adm-sidebar--collapsed { width: 68px; }
+  .adm-sidebar--collapsed .adm-brand__text,
+  .adm-sidebar--collapsed .adm-find-wrap,
+  .adm-sidebar--collapsed .adm-nav__label,
+  .adm-sidebar--collapsed .adm-nav__text,
+  .adm-sidebar--collapsed .adm-nav__count,
+  .adm-sidebar--collapsed .adm-nav__pin,
+  .adm-sidebar--collapsed .adm-back-link span { display: none; }
+  .adm-sidebar--collapsed .adm-brand-row { flex-direction: column; gap: 0.35rem; padding: 0.65rem 0 0.55rem; }
+  .adm-sidebar--collapsed .adm-brand { padding: 0; justify-content: center; }
+  .adm-sidebar--collapsed .adm-nav { padding: 0.55rem 0.45rem; }
+  .adm-sidebar--collapsed .adm-nav__group--scoped { padding-left: 0; margin-left: 0; }
+  .adm-sidebar--collapsed .adm-nav__group--scoped::before { display: none; }
+  .adm-sidebar--collapsed .adm-nav__item { justify-content: center; padding: 0.58rem; }
+  .adm-sidebar--collapsed .adm-back-link { justify-content: center; padding: 0.5rem; font-size: 0; }
+}
+
+.adm-find-wrap {
+  margin: 0.75rem 0.65rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--adm-line-strong);
+  background: rgba(7, 11, 22, 0.85);
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.adm-find-wrap:focus-within {
+  border-color: var(--adm-acc);
+  box-shadow: 0 0 0 3px rgba(var(--adm-acc-rgb), 0.16);
+}
+.adm-find-ico { color: var(--adm-dim); flex-shrink: 0; }
+.adm-find-input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--adm-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.adm-find-input::placeholder { color: var(--adm-faint); font-weight: 500; }
+.adm-find-clear {
+  border: 0;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--adm-text);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.adm-find-kbd {
+  font-family: var(--adm-mono);
+  font-size: 0.58rem;
+  padding: 0.12rem 0.34rem;
+  border-radius: 5px;
+  border: 1px solid var(--adm-line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--adm-mut);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.adm-find-kbd:hover { color: #fff; border-color: var(--adm-acc-line); }
+
+.adm-srv-pills {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  max-width: 440px;
+  scrollbar-width: none;
+}
+.adm-srv-pills::-webkit-scrollbar { display: none; }
+@media (min-width: 1120px) { .adm-srv-pills { display: flex; } }
+.adm-srv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--adm-line);
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--adm-mut);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, background-color 0.14s, color 0.14s;
+}
+.adm-srv-pill:hover { color: #fff; border-color: var(--adm-line-strong); }
+.adm-srv-pill.is-active {
+  color: #fff;
+  border-color: var(--pill-acc, var(--adm-acc));
+  background: color-mix(in srgb, var(--pill-acc, var(--adm-acc)) 18%, rgba(15, 23, 42, 0.9));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pill-acc, var(--adm-acc)) 28%, transparent);
+}
+.adm-srv-pill__cnt {
+  font-family: var(--adm-mono);
+  font-size: 0.68rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.adm-quick-bar {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  border: 1px solid var(--adm-line);
+  background: rgba(8, 12, 24, 0.75);
+}
+@media (min-width: 1360px) { .adm-quick-bar { display: flex; } }
+.adm-quick-btn {
+  padding: 0.3rem 0.58rem;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--adm-mut);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.13s, color 0.13s;
+}
+.adm-quick-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.adm-quick-btn.is-active { color: #fff; background: var(--adm-acc-soft); }
 </style>
