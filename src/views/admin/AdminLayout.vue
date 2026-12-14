@@ -491,7 +491,7 @@ async function handleLogout() {
         <div
           v-if="navTip && sidebarCollapsed"
           class="adm-floating-tip"
-          :style="{ top: `${navTip.top}px`, left: `${navTip.left}px`, '--tip-acc': accentCss['--adm-acc'] || '#7c3aed' }"
+          :style="{ top: `${navTip.top}px`, left: `${navTip.left}px`, '--tip-acc': themeVars['--adm-acc'] || '#7c3aed' }"
         >
           <span class="adm-floating-tip__arrow" />
           <div class="adm-floating-tip__body">
