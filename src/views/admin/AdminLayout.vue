@@ -662,7 +662,7 @@ async function handleLogout() {
 .adm-root {
   display: flex;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ── Sidebar ─────────────────────────────────────────────────── */
@@ -1163,7 +1163,7 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
 @media (max-width: 640px) { .adm-bell__menu { position: fixed; left: 12px; right: 12px; width: auto; } }
 
 /* ── Content ─────────────────────────────────────────────────── */
-.adm-content { flex: 1; overflow-x: hidden; }
+.adm-content { flex: 1; overflow-x: clip; }
 
 /* ── Transitions ─────────────────────────────────────────────── */
 .adm-fade-enter-active, .adm-fade-leave-active { transition: opacity 0.2s ease; }
