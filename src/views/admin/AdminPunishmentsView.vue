@@ -151,8 +151,6 @@ onBeforeUnmount(() => { clearInterval(poll); document.removeEventListener('visib
           <select v-model="form.scope" class="adm-select">
             <option value="server">Этот сервер</option><option value="global">Все серверы</option>
           </select></label>
-      </div>
-      <div class="pun-form2">
         <label class="adm-field pun-f-reason"><span>Причина</span>
           <input v-model="form.reason" class="adm-input" placeholder="Необязательно" /></label>
         <label class="adm-check pun-enforce"><input v-model="form.enforce" type="checkbox" /> применить в игре</label>

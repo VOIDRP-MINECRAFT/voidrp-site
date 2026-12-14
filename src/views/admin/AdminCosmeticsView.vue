@@ -196,70 +196,81 @@ onMounted(load)
       <button class="adm-btn" @click="load">Обновить</button>
     </div>
 
-    <!-- promote from game (recommended) -->
-    <div class="adm-card adm-card--pad">
-      <div class="adm-label">Из игры (рекомендуется)</div>
-      <p class="cos-hint">Загрузи модель в Figura в игре (мод сам упакует её в правильный формат) → укажи здесь свой ник → выбери аватар и добавь в каталог. Только так получается валидная модель.</p>
-      <div class="cos-form">
-        <input v-model="prom.nickname" class="adm-input" placeholder="Ник (чей аватар из Figura)" maxlength="32" style="flex:1;min-width:170px" />
-        <select v-model="prom.slot" class="adm-select" style="width:130px">
-          <option v-for="s in SLOTS" :key="s" :value="s">{{ slotLabel[s] }}</option>
-        </select>
-        <input v-model.number="prom.price" type="number" min="0" class="adm-input" placeholder="Цена VC" style="width:110px" />
-        <button class="adm-btn" :disabled="busy === 'uploads'" @click="loadUploads">Показать аватары</button>
-      </div>
-      <div v-if="promUploads.length" class="cos-uploads">
-        <div v-for="a in promUploads" :key="a.avatar_id" class="cos-upload-row">
-          <span class="cos-upload-id">{{ a.avatar_id }} <span style="color:var(--adm-faint)">{{ kb(a.size_bytes) }}</span></span>
-          <input v-model="promNames[a.avatar_id]" class="adm-input" placeholder="Название косметики" maxlength="48" style="flex:1;min-width:150px" />
-          <button class="adm-btn adm-btn--acc adm-btn--sm" :disabled="busy === a.avatar_id" @click="doPromote(a)">В каталог</button>
+    <div class="adm-grid-2 cos-grid">
+      <!-- promote from game (recommended) -->
+      <div class="adm-card adm-card--pad cos-card">
+        <div>
+          <div class="adm-label">Из игры (рекомендуется)</div>
+          <p class="cos-hint">Загрузи модель в Figura в игре → укажи свой ник → выбери аватар и добавь в каталог.</p>
+        </div>
+        <div class="cos-form">
+          <input v-model="prom.nickname" class="adm-input" placeholder="Ник (чей аватар из Figura)" maxlength="32" style="flex:1 1 160px;min-width:140px" />
+          <select v-model="prom.slot" class="adm-select" style="width:124px;flex:0 0 auto">
+            <option v-for="s in SLOTS" :key="s" :value="s">{{ slotLabel[s] }}</option>
+          </select>
+          <input v-model.number="prom.price" type="number" min="0" class="adm-input" placeholder="Цена VC" style="width:96px;flex:0 0 auto" />
+          <button class="adm-btn" :disabled="busy === 'uploads'" @click="loadUploads">Показать аватары</button>
+        </div>
+        <div v-if="promUploads.length" class="cos-uploads">
+          <div v-for="a in promUploads" :key="a.avatar_id" class="cos-upload-row">
+            <span class="cos-upload-id">{{ a.avatar_id }} <span style="color:var(--adm-faint)">{{ kb(a.size_bytes) }}</span></span>
+            <input v-model="promNames[a.avatar_id]" class="adm-input" placeholder="Название косметики" maxlength="48" style="flex:1;min-width:140px" />
+            <button class="adm-btn adm-btn--acc adm-btn--sm" :disabled="busy === a.avatar_id" @click="doPromote(a)">В каталог</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- upload file (advanced) -->
-    <div class="adm-card adm-card--pad">
-      <div class="adm-label">Загрузить файлом (для готового блоба Figura)</div>
-      <p class="cos-hint">Только если у тебя уже есть валидный блоб Figura (gzip-NBT). Обычную папку/tar.gz грузить нельзя — Figura её не прочитает, используй «Из игры» выше.</p>
-      <div class="cos-form">
-        <input id="cos-file" type="file" class="adm-input cos-file" @change="onFile" />
-        <input v-model="up.name" class="adm-input" placeholder="Название" maxlength="48" style="flex:1;min-width:150px" />
-        <select v-model="up.slot" class="adm-select" style="width:130px">
-          <option v-for="s in SLOTS" :key="s" :value="s">{{ slotLabel[s] }}</option>
-        </select>
-        <input v-model.number="up.price" type="number" min="0" class="adm-input" placeholder="Цена VC" style="width:110px" />
-        <button class="adm-btn adm-btn--acc" :disabled="busy === 'upload'" @click="doUpload">{{ busy === 'upload' ? 'Загрузка…' : 'Загрузить' }}</button>
+      <!-- upload file (advanced) -->
+      <div class="adm-card adm-card--pad cos-card">
+        <div>
+          <div class="adm-label">Загрузить файлом (блоб Figura)</div>
+          <p class="cos-hint">Только готовый gzip-NBT блоб Figura. Обычную папку/tar.gz грузить нельзя — используй «Из игры».</p>
+        </div>
+        <div class="cos-form">
+          <input id="cos-file" type="file" class="adm-input cos-file" @change="onFile" />
+          <input v-model="up.name" class="adm-input" placeholder="Название" maxlength="48" style="flex:1 1 140px;min-width:130px" />
+          <select v-model="up.slot" class="adm-select" style="width:120px;flex:0 0 auto">
+            <option v-for="s in SLOTS" :key="s" :value="s">{{ slotLabel[s] }}</option>
+          </select>
+          <input v-model.number="up.price" type="number" min="0" class="adm-input" placeholder="Цена VC" style="width:92px;flex:0 0 auto" />
+          <button class="adm-btn adm-btn--acc" :disabled="busy === 'upload'" @click="doUpload">{{ busy === 'upload' ? 'Загрузка…' : 'Загрузить' }}</button>
+        </div>
       </div>
-    </div>
 
-    <!-- grant -->
-    <div class="adm-card adm-card--pad">
-      <div class="adm-label">Выдать игроку</div>
-      <div class="cos-form">
-        <input v-model="grant.nickname" class="adm-input" placeholder="Ник игрока" maxlength="32" style="flex:1;min-width:150px" />
-        <select v-model="grant.slug" class="adm-select" style="min-width:170px">
-          <option value="">Выбери косметику</option>
-          <option v-for="c in items" :key="c.slug" :value="c.slug">{{ c.name }}</option>
-        </select>
-        <button class="adm-btn adm-btn--acc" :disabled="busy === 'grant'" @click="doGrant">Выдать</button>
+      <!-- grant -->
+      <div class="adm-card adm-card--pad cos-card">
+        <div>
+          <div class="adm-label">Выдать игроку</div>
+          <p class="cos-hint">Мгновенно выдать модель из каталога на аккаунт игрока.</p>
+        </div>
+        <div class="cos-form">
+          <input v-model="grant.nickname" class="adm-input" placeholder="Ник игрока" maxlength="32" style="flex:1 1 150px;min-width:130px" />
+          <select v-model="grant.slug" class="adm-select" style="flex:1 1 170px;min-width:150px;width:auto">
+            <option value="">Выбери косметику</option>
+            <option v-for="c in items" :key="c.slug" :value="c.slug">{{ c.name }}</option>
+          </select>
+          <button class="adm-btn adm-btn--acc" :disabled="busy === 'grant'" @click="doGrant">Выдать</button>
+        </div>
       </div>
-    </div>
 
-    <!-- player's cosmetics (view + revoke) -->
-    <div class="adm-card adm-card--pad">
-      <div class="adm-label">Косметика игрока</div>
-      <p class="cos-hint">Посмотреть, что есть у игрока, и при необходимости забрать (надетая снимется автоматически).</p>
-      <div class="cos-form">
-        <input v-model="pc.nickname" class="adm-input" placeholder="Ник игрока" maxlength="32" style="flex:1;min-width:170px" @keyup.enter="loadPlayerCosmetics" />
-        <button class="adm-btn" :disabled="busy === 'pc'" @click="loadPlayerCosmetics">Показать</button>
-      </div>
-      <div v-if="pcList.length" class="cos-uploads">
-        <div v-for="it in pcList" :key="it.slug" class="cos-upload-row">
-          <span class="cos-upload-id" style="min-width:auto">{{ it.name }}</span>
-          <span class="adm-badge" style="font-size:.62rem">{{ it.slot }}</span>
-          <span v-if="it.equipped" class="adm-badge adm-badge--ok" style="font-size:.62rem">надета</span>
-          <span style="flex:1"></span>
-          <button class="adm-btn adm-btn--danger adm-btn--sm" :disabled="busy === it.slug" @click="doRevoke(it)">Забрать</button>
+      <!-- player's cosmetics (view + revoke) -->
+      <div class="adm-card adm-card--pad cos-card">
+        <div>
+          <div class="adm-label">Косметика игрока</div>
+          <p class="cos-hint">Посмотреть, что есть у игрока, и при необходимости забрать (надетая снимется сама).</p>
+        </div>
+        <div class="cos-form">
+          <input v-model="pc.nickname" class="adm-input" placeholder="Ник игрока" maxlength="32" style="flex:1 1 170px;min-width:140px" @keyup.enter="loadPlayerCosmetics" />
+          <button class="adm-btn" :disabled="busy === 'pc'" @click="loadPlayerCosmetics">Показать</button>
+        </div>
+        <div v-if="pcList.length" class="cos-uploads">
+          <div v-for="it in pcList" :key="it.slug" class="cos-upload-row">
+            <span class="cos-upload-id" style="min-width:auto">{{ it.name }}</span>
+            <span class="adm-badge" style="font-size:.62rem">{{ it.slot }}</span>
+            <span v-if="it.equipped" class="adm-badge adm-badge--ok" style="font-size:.62rem">надета</span>
+            <span style="flex:1"></span>
+            <button class="adm-btn adm-btn--danger adm-btn--sm" :disabled="busy === it.slug" @click="doRevoke(it)">Забрать</button>
+          </div>
         </div>
       </div>
     </div>
@@ -347,9 +358,11 @@ onMounted(load)
 </template>
 
 <style scoped>
-.cos-hint { font-size: .76rem; color: var(--adm-faint); margin: 2px 0 10px; }
+.cos-grid { align-items: stretch; }
+.cos-card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.cos-hint { font-size: .76rem; color: var(--adm-faint); margin: 4px 0 4px; line-height: 1.45; }
 .cos-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.cos-file { flex: 1; min-width: 200px; padding: 6px 8px; }
+.cos-file { flex: 1 1 100%; min-width: 200px; }
 .cos-uploads { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .cos-upload-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 9px; border-radius: 9px; background: rgba(255,255,255,.02); border: 1px solid var(--adm-line-strong); }
 .cos-upload-id { font-family: monospace; font-size: .76rem; color: var(--adm-mut); min-width: 90px; }
