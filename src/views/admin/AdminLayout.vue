@@ -35,10 +35,11 @@ const filteredNavGroups = computed(() => {
     .filter((g) => g.items.length > 0)
 })
 const quickLinks = [
-  { to: '/admin/server-ops', label: 'Мониторинг', short: 'Монит.' },
+  { to: '/admin/monitoring', label: 'Мониторинг', short: 'Мониторинг' },
   { to: '/admin/files', label: 'Файлы', short: 'Файлы' },
   { to: '/admin/backups', label: 'Бэкапы', short: 'Бэкапы' },
-  { to: '/admin/mods-plugins', label: 'Моды и плагины', short: 'Моды' },
+  { to: '/admin/mods', label: 'Моды и плагины', short: 'Моды' },
+  { to: '/admin/server', label: 'Серверы', short: 'Серверы' },
 ]
 const serverMenuOpen = ref(false)
 const serverMenuRef = ref(null)
@@ -454,24 +455,7 @@ async function handleLogout() {
           </template>
         </nav>
 
-        <!-- 1-клик переключатель серверов прямо в топбаре -->
-        <div v-if="sortedServers.length > 1" class="adm-srv-pills" role="tablist" aria-label="Серверы">
-          <button
-            v-for="s in sortedServers"
-            :key="`pill-${s.slug}`"
-            type="button"
-            class="adm-srv-pill"
-            :class="{ 'is-active': s.slug === serverState.activeSlug }"
-            :style="s.accent_color ? { '--pill-acc': s.accent_color } : {}"
-            @click="pickServer(s.slug)"
-          >
-            <span class="adm-dot" :class="s.status?.online ? 'adm-dot--ok' : 'adm-dot--err'" />
-            <span class="adm-srv-pill__name">{{ (s.name || s.slug).replace(/^VoidRP:\s*/i, '') }}</span>
-            <span v-if="s.status?.online" class="adm-srv-pill__cnt">{{ s.status.players_online ?? 0 }}</span>
-          </button>
-        </div>
-
-        <!-- Быстрые кнопки активного сервера -->
+        <!-- Быстрые разделы активного сервера (без дублирования переключателя серверов) -->
         <div class="adm-quick-bar">
           <RouterLink
             v-for="q in quickLinks"
@@ -672,7 +656,7 @@ async function handleLogout() {
 }
 
 /* Навигация */
-.adm-nav { flex: 1; padding: 0.75rem 0.65rem 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.adm-nav { flex: 1; padding: 0.65rem 0.6rem 0.9rem; display: flex; flex-direction: column; gap: 0.72rem; }
 
 .adm-nav__group { display: flex; flex-direction: column; gap: 0.1rem; }
 
@@ -715,11 +699,11 @@ async function handleLogout() {
 .adm-nav__item {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.54rem 0.78rem;
-  border-radius: 10px;
+  gap: 0.6rem;
+  padding: 0.44rem 0.72rem;
+  border-radius: 9px;
   border: 1px solid transparent;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--adm-mut);
   text-decoration: none;
@@ -1271,7 +1255,7 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   border: 1px solid var(--adm-line);
   background: rgba(8, 12, 24, 0.75);
 }
-@media (min-width: 1360px) { .adm-quick-bar { display: flex; } }
+@media (min-width: 1040px) { .adm-quick-bar { display: flex; } }
 .adm-quick-btn {
   padding: 0.3rem 0.58rem;
   border-radius: 7px;

@@ -60,8 +60,10 @@
 
 /* ── Страница ─────────────────────────────────────────────────── */
 .adm-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
   padding: 1.45rem 1.7rem 3.5rem;
-  max-width: 1520px;
   display: flex;
   flex-direction: column;
   gap: 1.45rem;
@@ -75,7 +77,8 @@
 .adm-page--read { max-width: 1120px; }
 @media (max-width: 640px) { .adm-page { padding: 1rem 0.9rem 2.75rem; gap: 1.15rem; } }
 
-.adm-page__head {
+.adm-page__head,
+.adm-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;

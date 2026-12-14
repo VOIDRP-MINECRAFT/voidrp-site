@@ -139,17 +139,18 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
             <span class="adm-mono">{{ s.host }}{{ s.port && s.port !== 25565 ? `:${s.port}` : '' }}</span>
           </div>
           <div class="adm-hub__actions" @click.stop>
-            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/server-ops')">Мониторинг</button>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/monitoring')">Мониторинг</button>
             <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/files')">Файлы</button>
             <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/backups')">Бэкапы</button>
-            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/mods-plugins')">Моды</button>
+            <button type="button" class="adm-btn adm-btn--sm" @click="jumpServer(s.slug, '/admin/mods')">Моды</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Server status -->
+    <!-- Server status (fallback only when hub list is empty) -->
     <div
+      v-if="!allServers.length"
       class="flex items-center gap-3 rounded-[14px] border px-4 py-3"
       :class="server?.online ? 'srv-strip--on' : 'srv-strip--off'"
     >
@@ -197,7 +198,7 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
             <div class="flex items-end gap-2">
               <div class="adm-kpi__val" style="color: var(--adm-acc-text)">+{{ fmt(stats.users.new_last_7d) }}</div>
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <span v-if="stats.users.reg_trend" class="mb-0.5 opacity-70" v-html="regSparkline" />
+              <span v-if="stats.users.reg_trend && stats.users.new_last_7d > 0" class="mb-0.5 opacity-70" v-html="regSparkline" />
             </div>
             <div class="adm-kpi__label">За 7 дней</div>
             <div class="adm-kpi__sub">+{{ fmt(stats.users.new_last_30d) }} за 30 дней</div>
@@ -419,7 +420,7 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
 </template>
 
 <style scoped>
-.kpi-auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi-auto { grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); }
 /* Статус-полоса сервера */
 .srv-strip--on { background: rgba(52, 211, 153, 0.05); border-color: rgba(52, 211, 153, 0.2); }
 .srv-strip--off { background: rgba(248, 113, 113, 0.05); border-color: rgba(248, 113, 113, 0.16); }
@@ -466,7 +467,7 @@ a.att:hover { border-color: var(--adm-acc-line); }
 .att__arrow { width: 1rem; height: 1rem; color: var(--adm-faint); flex: none; }
 .adm-hub__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 0.85rem;
 }
 .adm-hub__card {
@@ -493,5 +494,15 @@ a.att:hover { border-color: var(--adm-acc-line); }
 .adm-hub__top { display: flex; align-items: center; gap: 0.55rem; }
 .adm-hub__name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 800; color: var(--adm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm-hub__meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; color: var(--adm-mut); }
-.adm-hub__actions { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-top: 0.25rem; border-top: 1px solid var(--adm-line); }
+.adm-hub__actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--adm-line);
+}
+.adm-hub__actions .adm-btn--sm {
+  padding: 0.36rem 0.35rem;
+  font-size: 0.72rem;
+}
 </style>

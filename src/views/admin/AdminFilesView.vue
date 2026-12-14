@@ -328,7 +328,12 @@ onBeforeRouteLeave(() => leaveFile())
             <span class="fm-ico">↩</span><span class="fm-name-cell">..</span>
           </button>
           <div v-for="e in entries" :key="e.path" class="fm-row" :class="{ 'fm-row--open': file?.path === e.path }" @click="open(e)">
-            <span class="fm-ico">{{ e.type === 'dir' ? '📁' : e.secret ? '🔒' : e.editable ? '📄' : '📦' }}</span>
+            <span class="fm-ico" :class="e.type === 'dir' ? 'text-amber-400' : e.secret ? 'text-rose-400' : e.editable ? 'text-sky-400' : 'text-violet-400'">
+              <svg v-if="e.type === 'dir'" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
+              <svg v-else-if="e.secret" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <svg v-else-if="e.editable" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            </span>
             <span class="fm-name-cell" :title="e.path">{{ e.name }}<span v-if="e.link" class="fm-link">↪</span></span>
             <span class="fm-meta">{{ e.type === 'dir' ? '' : size(e.size) }}</span>
             <span class="fm-meta fm-when">{{ e.mtime ? when(e.mtime) : '' }}</span>

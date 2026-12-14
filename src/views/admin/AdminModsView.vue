@@ -374,7 +374,9 @@ onBeforeUnmount(stopBuildPolling)
         <div class="mods-bar"><span class="mods-bar__fill" :class="{ 'is-indeterminate': uploadPct >= 100 }" :style="{ width: uploadPct + '%' }" /></div>
       </div>
       <div v-else-if="!staging" class="mods-drop" @click="pickFiles" @dragover.prevent @drop.prevent="onDrop">
-        <div class="mods-drop__icon">＋</div>
+        <div class="mods-drop__icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
         <div class="mods-drop__title">Перетащите .jar сюда или нажмите</div>
         <div class="mods-drop__sub">Можно несколько файлов сразу. Дальше выберете, куда ставить.</div>
       </div>
@@ -569,7 +571,7 @@ onBeforeUnmount(stopBuildPolling)
   text-align: center; cursor: pointer; transition: border-color 0.15s, background-color 0.15s;
 }
 .mods-drop:hover { border-color: var(--adm-acc); background: var(--adm-acc-soft); }
-.mods-drop__icon { font-size: 1.6rem; color: var(--adm-acc); }
+.mods-drop__icon { display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 0.35rem; color: var(--adm-acc); }
 .mods-drop__title { font-weight: 700; margin-top: 0.3rem; }
 .mods-drop__sub { color: var(--adm-dim); font-size: 0.76rem; margin-top: 0.2rem; }
 

@@ -128,7 +128,7 @@ export function getRecentUsers(token) {
 }
 
 export function getMetrikaStats(token) {
-  return apiRequest('/admin/dashboard/metrika', ah(token))
+  return apiRequest('/admin/dashboard/metrika', { ...ah(token), toast: false })
 }
 
 export function getMetrikaFull(token, days = 30) {
