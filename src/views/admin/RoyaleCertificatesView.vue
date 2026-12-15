@@ -203,7 +203,7 @@ const print = () => window.print()
 </template>
 
 <style scoped>
-.cert-page { background: #e9e9ee; min-height: 100vh; padding: 24px 16px 48px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #111; }
+.cert-page { background: #e9e9ee; min-height: 100vh; padding: 24px 16px 48px; font-family: var(--font-sans); color: #111; }
 
 .cert-tools { max-width: 1100px; margin: 0 auto 24px; background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); }
 .cert-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }

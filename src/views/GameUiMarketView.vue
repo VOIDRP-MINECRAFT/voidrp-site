@@ -927,7 +927,7 @@ onUnmounted(() => { if (poll) clearInterval(poll) })
   --gold:    #fbbf24;
 
   position: relative;
-  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--text);
   background: var(--bg-0);
@@ -1033,7 +1033,7 @@ onUnmounted(() => { if (poll) clearInterval(poll) })
   background: rgba(16,18,32,0.98); border: 1px solid rgba(150,168,220,0.22);
   box-shadow: 0 14px 34px -12px rgba(0,0,0,0.85);
   opacity: 0; pointer-events: none; transition: opacity .14s, transform .14s; z-index: 40;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .cur:hover .cur-tip { opacity: 1; transform: translateX(-50%) translateY(0); }
 .cur-tip::before {

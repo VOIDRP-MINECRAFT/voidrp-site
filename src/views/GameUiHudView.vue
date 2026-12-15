@@ -213,7 +213,7 @@ function openQuests() { runGameCommand('dailyquest').catch(() => {}) }
   position: fixed; top: 50%; right: 14px; left: auto; transform: translateY(-50%);
   z-index: 9999;
   pointer-events: none;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
   user-select: none;
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }

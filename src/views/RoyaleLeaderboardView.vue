@@ -100,7 +100,7 @@ const hearts = (d) => Math.round((d || 0) / 2).toLocaleString('ru-RU')
 .lb {
   --bg: #0a0a0d; --panel: #14141a; --line: #24242c; --muted: #8a8a96; --red: #e8344e; --gold: #ffcc33;
   min-height: 100vh; background: radial-gradient(1200px 500px at 85% -10%, rgba(232, 52, 78, 0.14), transparent 60%), var(--bg);
-  color: #f4f4f6; font-family: Inter, ui-sans-serif, system-ui, sans-serif; padding: 2.5rem 1rem 4rem;
+  color: #f4f4f6; font-family: var(--font-sans); padding: 2.5rem 1rem 4rem;
 }
 :global(body:has(.lb)) { background: #0a0a0d; }
 .lb-head { max-width: 920px; margin: 0 auto 2rem; display: flex; align-items: center; gap: 1.4rem; }

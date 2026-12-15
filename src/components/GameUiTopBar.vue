@@ -98,7 +98,7 @@ function money(v) { return Number(v || 0).toLocaleString('ru-RU', { maximumFract
   background: linear-gradient(180deg, rgba(9,11,22,0.94), rgba(9,11,22,0.78));
   border-bottom: 1px solid rgba(150,168,220,0.12);
   backdrop-filter: blur(16px);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .tb-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand { font-size: 1.02rem; font-weight: 900; letter-spacing: 0.05em; color: #f4f7ff; }

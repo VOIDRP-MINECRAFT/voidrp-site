@@ -37,11 +37,11 @@
   --adm-err: #f87171;
   --adm-info: #38bdf8;
 
-  --adm-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --adm-mono: var(--font-mono);
   --adm-r: 18px;
   --adm-r-sm: 12px;
 
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   color: var(--adm-text);
   background:
     radial-gradient(1200px 520px at 55% -12%, rgba(var(--adm-acc-rgb), 0.2), transparent 64%),
@@ -93,9 +93,10 @@
   position: relative;
 }
 .adm-title {
-  font-size: 1.46rem;
-  font-weight: 850;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   background: linear-gradient(180deg, #ffffff 20%, #d2dce9 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -557,7 +558,7 @@ input[type="file"].adm-input::file-selector-button:hover {
   pointer-events: none;
   display: flex;
   align-items: center;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 .adm-floating-tip__arrow {
   width: 8px;

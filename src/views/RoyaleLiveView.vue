@@ -292,7 +292,7 @@ const gridClass = computed(() => {
   flex-direction: column;
   background: radial-gradient(1200px 600px at 85% -10%, rgba(232, 52, 78, 0.16), transparent 60%), var(--bg);
   color: var(--text);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: clamp(14px, 1.05vw, 26px);
   overflow: hidden;
 }

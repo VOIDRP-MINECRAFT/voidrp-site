@@ -12,7 +12,7 @@ defineProps({ light: { type: Boolean, default: false } })
 </template>
 
 <style scoped>
-.al { --fg: #111; display: inline-flex; align-items: center; gap: 0.32em; color: var(--fg); font-family: Inter, ui-sans-serif, system-ui, sans-serif; line-height: 1; }
+.al { --fg: #111; display: inline-flex; align-items: center; gap: 0.32em; color: var(--fg); font-family: var(--font-sans); line-height: 1; }
 .al.light { --fg: #fff; }
 .al-top { position: relative; font-weight: 900; font-size: 1em; letter-spacing: -0.06em; padding-right: 0.32em; }
 .al-top i { position: absolute; top: -0.06em; right: -0.04em; width: 0.32em; height: 0.32em; border-top: 0.09em solid #e8344e; border-right: 0.09em solid #e8344e; }

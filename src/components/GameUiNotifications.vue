@@ -109,7 +109,7 @@ onUnmounted(() => {
   position: fixed; top: 14px; right: 14px; z-index: 9998;
   display: flex; flex-direction: column; gap: 8px;
   width: 268px; pointer-events: none;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .gnote {
   pointer-events: auto; position: relative;

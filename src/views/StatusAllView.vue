@@ -408,7 +408,7 @@ function toggleLang() {
     radial-gradient(760px 420px at 95% 20%, rgba(16, 185, 129, 0.1), transparent 62%),
     #040509;
   color: #f8fafc;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   padding: 1.5rem 1.25rem 4rem;
 }
 
@@ -442,7 +442,7 @@ function toggleLang() {
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.st-brand__name { font-size: 1.12rem; font-weight: 850; letter-spacing: -0.02em; }
+.st-brand__name { font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
 .st-brand__sub { font-size: 0.76rem; color: #8896b3; }
 .st-top__actions { display: flex; align-items: center; gap: 0.5rem; }
 
@@ -506,7 +506,7 @@ function toggleLang() {
 .st-pulse.is-maintenance, .st-pulse.is-partial_outage { background: #fbbf24; box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.2); }
 .st-pulse.is-major_outage { background: #f87171; box-shadow: 0 0 0 6px rgba(248, 113, 113, 0.24); }
 
-.st-hero__title { margin: 0; font-size: 1.42rem; font-weight: 850; letter-spacing: -0.025em; }
+.st-hero__title { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; letter-spacing: -0.025em; }
 .st-hero__sub { margin: 0.22rem 0 0; font-size: 0.85rem; color: #94a3b8; }
 
 .st-live-pill {
@@ -554,7 +554,7 @@ function toggleLang() {
   margin-bottom: 0.38rem;
 }
 .st-kpi__val {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 1.48rem;
   font-weight: 800;
   color: #f8fafc;
@@ -630,9 +630,9 @@ function toggleLang() {
 }
 .st-card__titles { min-width: 0; }
 .st-card__name-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.st-card__name { margin: 0; font-size: 1.12rem; font-weight: 850; letter-spacing: -0.015em; }
+.st-card__name { margin: 0; font-family: var(--font-display); font-size: 1.02rem; font-weight: 800; letter-spacing: -0.015em; }
 .st-ver {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.14rem 0.5rem;
@@ -646,19 +646,19 @@ function toggleLang() {
   background: rgba(9, 11, 20, 0.65);
   border-radius: 7px;
   padding: 0.16rem 0.52rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   color: #cbd5e1;
   cursor: pointer;
 }
 .st-ip:hover { color: #fff; border-color: var(--srv-acc); }
-.st-tps { font-family: ui-monospace, monospace; font-size: 0.72rem; font-weight: 700; }
+.st-tps { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; }
 .st-tps.is-ok { color: #34d399; }
 .st-tps.is-warn { color: #fbbf24; }
 .st-tps.is-bad { color: #f87171; }
 
 .st-card__status { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; margin-left: auto; }
-.st-players { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #94a3b8; }
+.st-players { font-family: var(--font-mono); font-size: 0.78rem; color: #94a3b8; }
 .st-players b { color: #fff; font-size: 0.92rem; }
 
 .st-badge {
@@ -751,7 +751,7 @@ function toggleLang() {
   color: #8896b3;
   margin-bottom: 0.35rem;
 }
-.st-spark__meta b { color: #e2e8f0; font-family: ui-monospace, monospace; }
+.st-spark__meta b { color: #e2e8f0; font-family: var(--font-mono); }
 .st-spark__svg { width: 100%; height: 34px; display: block; }
 
 .st-card__foot {
@@ -764,7 +764,7 @@ function toggleLang() {
   margin-top: auto;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
-.st-uptimes { display: flex; align-items: center; gap: 0.9rem; font-size: 0.76rem; color: #8896b3; font-family: ui-monospace, monospace; }
+.st-uptimes { display: flex; align-items: center; gap: 0.9rem; font-size: 0.76rem; color: #8896b3; font-family: var(--font-mono); }
 .st-uptimes b { color: #f1f5f9; }
 
 .st-more {
@@ -777,7 +777,7 @@ function toggleLang() {
 
 /* Incidents */
 .st-incidents { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.4rem; }
-.st-sec-title { margin: 0; font-size: 1.05rem; font-weight: 850; color: #f1f5f9; letter-spacing: -0.015em; }
+.st-sec-title { margin: 0; font-family: var(--font-display); font-size: 0.98rem; font-weight: 800; color: #f1f5f9; letter-spacing: -0.015em; }
 .st-calm {
   display: flex;
   align-items: center;

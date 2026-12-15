@@ -277,7 +277,7 @@ async function copyAddress() {
     radial-gradient(1100px 460px at 50% -10%, color-mix(in srgb, var(--st-acc) 22%, transparent), transparent 64%),
     var(--st-bg);
   color: var(--st-text);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
 }
 .st--light {
   --st-bg: #f6f7fb; --st-card: #ffffff; --st-line: rgba(15, 23, 42, 0.1);
@@ -321,7 +321,7 @@ async function copyAddress() {
 .st-hero__icon { width: 76px; height: 76px; border-radius: 18px; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.18); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); }
 .st-hero__text { flex: 1; min-width: 14rem; }
 .st-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-acc); }
-.st-hero__name { margin: 0.15rem 0 0; font-size: clamp(1.5rem, 3.6vw, 2.2rem); font-weight: 900; letter-spacing: -0.025em; color: #fff; }
+.st-hero__name { margin: 0.15rem 0 0; font-family: var(--font-display); font-size: clamp(1.35rem, 3.2vw, 2rem); font-weight: 800; letter-spacing: -0.025em; color: #fff; }
 .st-hero__desc { margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.9rem; max-width: 62ch; line-height: 1.45; }
 .st-state { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.52rem 1rem; border-radius: 999px; font-weight: 800; font-size: 0.88rem; background: rgba(8, 10, 18, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; }
 .st-state__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st-faint); }
@@ -334,7 +334,7 @@ async function copyAddress() {
 @media (max-width: 820px) { .st-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .st-fact { padding: 1rem 1.15rem; border-radius: 16px; background: var(--st-card); border: 1px solid var(--st-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); min-width: 0; }
 .st-fact__label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--st-dim); font-weight: 800; }
-.st-fact__value { font-family: ui-monospace, monospace; font-size: 1.5rem; font-weight: 850; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.st-fact__value { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 800; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
 .st-fact__value small { font-size: 0.85rem; color: var(--st-dim); font-weight: 600; }
 .st-addr { margin-top: 0.3rem; display: flex; align-items: center; gap: 0.55rem; width: 100%; padding: 0.42rem 0.62rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: var(--st-text); cursor: pointer; text-align: left; transition: border-color 0.15s; }
 .st-addr code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 700; }
@@ -347,11 +347,11 @@ async function copyAddress() {
 
 .st-card { padding: 1.25rem 1.35rem; border-radius: 20px; background: var(--st-card); border: 1px solid var(--st-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 14px 36px rgba(0, 0, 0, 0.36); display: flex; flex-direction: column; }
 .st-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.9rem; }
-.st-card__head h2 { margin: 0; font-size: 1.02rem; font-weight: 850; letter-spacing: -0.015em; }
+.st-card__head h2 { margin: 0; font-family: var(--font-display); font-size: 0.96rem; font-weight: 800; letter-spacing: -0.015em; }
 .st-grade { font-weight: 900; font-size: 0.85rem; padding: 0.15rem 0.55rem; border-radius: 8px; color: var(--st-good); border: 1px solid color-mix(in srgb, var(--st-good) 45%, transparent); }
 .st-uptime { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65rem; margin-bottom: 1.1rem; }
 .st-up { text-align: center; padding: 0.7rem 0.6rem; border-radius: 13px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06); }
-.st-up__value { font-family: ui-monospace, monospace; font-size: 1.38rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.st-up__value { font-family: var(--font-mono); font-size: 1.38rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .st-up--good { color: var(--st-good); }
 .st-up--partial { color: var(--st-partial); }
 .st-up--bad { color: var(--st-bad); }
@@ -395,7 +395,7 @@ async function copyAddress() {
 .sw:hover { border-color: var(--st-acc); }
 .sw-icon { width: 52px; height: 52px; border-radius: 13px; object-fit: cover; flex: none; }
 .sw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.sw-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-name { font-family: var(--font-display); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sw-line { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.8rem; }
 .sw-players { font-variant-numeric: tabular-nums; color: var(--st-dim); }
 .sw-players b { color: var(--st-text); }

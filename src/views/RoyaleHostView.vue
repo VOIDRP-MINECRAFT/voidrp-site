@@ -162,7 +162,7 @@ const trouble = [
 </template>
 
 <style scoped>
-.hs { --red: #e8344e; --line: #e4e4ea; --muted: #6b6b76; max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; color: #111; background: #fff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 1.5; }
+.hs { --red: #e8344e; --line: #e4e4ea; --muted: #6b6b76; max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; color: #111; background: #fff; font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
 .hs-page { position: fixed; inset: 0; overflow-y: auto; background: #fff; z-index: 10; }
 .hs-head { display: flex; align-items: center; gap: 24px; padding-bottom: 20px; border-bottom: 3px solid #111; margin-bottom: 8px; }
 .hs-logo { font-size: 52px; flex: none; }
