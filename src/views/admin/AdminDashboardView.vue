@@ -512,20 +512,22 @@ a.att:hover { border-color: var(--adm-acc-line); transform: translateX(2px); }
   }
 }
 
-/* Мобильный список последних регистраций вместо обрезанной таблицы */
+/* Мобильный список последних регистраций — парящие стеклянные карточки */
 .reg-mobile { display: none; }
 @media (max-width: 640px) {
   .reg-desktop { display: none; }
-  .reg-mobile { display: flex; flex-direction: column; }
+  .reg-mobile { display: flex; flex-direction: column; gap: 0.55rem; }
 }
 .reg-m__row {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.7rem 0.85rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  padding: 0.78rem 0.9rem;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(12, 15, 25, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 8px 22px rgba(0, 0, 0, 0.28);
 }
-.reg-m__row:last-child { border-bottom: none; }
 .reg-m__ava { width: 2rem; height: 2rem; font-size: 0.76rem; flex-shrink: 0; }
 .reg-m__info { flex: 1; min-width: 0; }
 .reg-m__top { display: flex; align-items: baseline; gap: 0.4rem; }

@@ -744,9 +744,9 @@ async function handleLogout() {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(13, 16, 27, 0.96), rgba(8, 10, 18, 0.98));
-  backdrop-filter: blur(20px);
-  border-right: 1px solid var(--adm-line);
+  background: linear-gradient(180deg, rgba(13, 16, 27, 0.94), rgba(7, 9, 16, 0.97));
+  backdrop-filter: blur(22px) saturate(160%);
+  border-right: 1px solid rgba(255, 255, 255, 0.075);
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 50;
@@ -922,10 +922,10 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   align-items: center;
   gap: 0.8rem;
   padding: 0.6rem 1.4rem;
-  min-height: 54px;
-  background: rgba(10, 12, 20, 0.82);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--adm-line);
+  min-height: 56px;
+  background: rgba(9, 11, 18, 0.76);
+  backdrop-filter: blur(22px) saturate(165%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   position: sticky;
   top: 0;
   z-index: 40;

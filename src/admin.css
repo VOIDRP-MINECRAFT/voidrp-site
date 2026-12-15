@@ -81,18 +81,32 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--adm-line);
+  padding-bottom: 0.9rem;
+  position: relative;
+  border-bottom: none;
+}
+.adm-page__head::after,
+.adm-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(var(--adm-acc-rgb), 0.42), rgba(255, 255, 255, 0.08) 45%, transparent 92%);
 }
 .adm-title {
-  font-size: 1.42rem;
-  font-weight: 900;
-  letter-spacing: -0.022em;
-  color: var(--adm-text);
+  font-size: 1.5rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffffff 15%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   line-height: 1.15;
   margin: 0;
 }
-.adm-sub { font-size: 0.84rem; color: var(--adm-mut); margin: 0.3rem 0 0; line-height: 1.45; }
+.adm-sub { font-size: 0.83rem; color: var(--adm-dim); margin: 0.32rem 0 0; line-height: 1.45; }
 .adm-head-actions { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
 
 /* Микро-ярлык секции */
@@ -118,20 +132,21 @@
   flex-shrink: 0;
 }
 
-/* ── Карточки (Bento Glass) ───────────────────────────────────── */
+/* ── Карточки (Bento Obsidian × Specular Glass) ───────────────── */
 .adm-card {
-  background: linear-gradient(180deg, rgba(22, 26, 42, 0.84), rgba(13, 16, 26, 0.92));
-  border: 1px solid var(--adm-line);
+  position: relative;
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.78), rgba(12, 15, 25, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--adm-r);
-  box-shadow: var(--adm-highlight), 0 12px 32px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075), 0 14px 36px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 .adm-card--pad { padding: 1.2rem 1.35rem; }
-.adm-card--hover { transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
+.adm-card--hover { transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 .adm-card--hover:hover {
-  border-color: var(--adm-acc-line);
+  border-color: rgba(var(--adm-acc-rgb), 0.44);
   transform: translateY(-2px);
-  box-shadow: var(--adm-highlight), 0 14px 34px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(var(--adm-acc-rgb), 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 42px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(var(--adm-acc-rgb), 0.16);
 }
 .adm-card__head {
   display: flex;
@@ -693,26 +708,41 @@ input[type="file"].adm-input::file-selector-button:hover {
   .adm-pager { flex-wrap: wrap; gap: 0.5rem; }
 }
 
-/* ── Единые мобильные карточки вместо широких таблиц (< 640px) ── */
+/* ── Единые парящие мобильные карточки вместо широких таблиц (< 640px) ── */
 .adm-mcards { display: none; }
 @media (max-width: 640px) {
   .adm-desktop-tbl { display: none !important; }
+  .adm-table-wrap:has(.adm-mcards),
+  .adm-table-wrap:has(table.adm-table:not(.adm-table--keep)) {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
   .adm-mcards {
     display: flex;
     flex-direction: column;
+    gap: 0.65rem;
   }
 }
 .adm-mcard {
   display: flex;
   flex-direction: column;
-  gap: 0.48rem;
-  padding: 0.85rem 0.95rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  transition: background-color 0.14s;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(12, 15, 25, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.32);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s, background-color 0.15s;
 }
-.adm-mcard:last-child { border-bottom: none; }
 .adm-mcard--tap { cursor: pointer; }
-.adm-mcard--tap:active { background: rgba(var(--adm-acc-rgb), 0.1); }
+.adm-mcard--tap:active {
+  transform: scale(0.985);
+  border-color: rgba(var(--adm-acc-rgb), 0.45);
+  background: linear-gradient(180deg, rgba(var(--adm-acc-rgb), 0.14), rgba(14, 17, 29, 0.95));
+}
 .adm-mcard__top {
   display: flex;
   align-items: center;
@@ -766,19 +796,23 @@ input[type="file"].adm-input::file-selector-button:hover {
 @media (max-width: 640px) {
   .adm-table-scroll:not(.adm-desktop-tbl) { overflow-x: visible; }
   .adm-table:not(.adm-table--keep) thead { display: none; }
-  .adm-table:not(.adm-table--keep),
+  .adm-table:not(.adm-table--keep) { display: block; width: 100%; }
   .adm-table:not(.adm-table--keep) tbody {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
     width: 100%;
   }
   .adm-table:not(.adm-table--keep) tbody tr {
     display: flex;
     flex-direction: column;
-    gap: 0.34rem;
-    padding: 0.8rem 0.9rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 0.38rem;
+    padding: 0.9rem 1rem;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(12, 15, 25, 0.94));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.32);
   }
-  .adm-table:not(.adm-table--keep) tbody tr:last-child { border-bottom: none; }
   .adm-table:not(.adm-table--keep) tbody td {
     display: flex;
     align-items: center;
