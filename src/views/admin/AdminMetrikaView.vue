@@ -164,10 +164,24 @@ function accColor() {
   return v || '#7c3aed'
 }
 
-function makeGradient(ctx, hex, alphaTop = 0.28) {
+function colorWithAlpha(color, alpha) {
+  const c = (color || '').trim()
+  const mHex = /^#([0-9a-f]{6})$/i.exec(c)
+  if (mHex) {
+    const n = parseInt(mHex[1], 16)
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+  }
+  const mRgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c)
+  if (mRgb) {
+    return `rgba(${mRgb[1]}, ${mRgb[2]}, ${mRgb[3]}, ${alpha})`
+  }
+  return `rgba(124, 58, 237, ${alpha})`
+}
+
+function makeGradient(ctx, color, alphaTop = 0.28) {
   const g = ctx.createLinearGradient(0, 0, 0, 260)
-  g.addColorStop(0, hex + Math.round(alphaTop * 255).toString(16).padStart(2, '0'))
-  g.addColorStop(1, hex + '00')
+  g.addColorStop(0, colorWithAlpha(color, alphaTop))
+  g.addColorStop(1, colorWithAlpha(color, 0))
   return g
 }
 
