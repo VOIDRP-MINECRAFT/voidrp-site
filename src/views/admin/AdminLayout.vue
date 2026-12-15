@@ -63,6 +63,7 @@ const serverMenuOpen = ref(false)
 const serverMenuRef = ref(null)
 const notifOpen = ref(false)
 const notifRef = ref(null)
+const mobileActionsRef = ref(null)
 
 // ── Уведомления в колокольчике (пермишн-скоупятся на бэке) ──────
 const { notifications, start: startNotifs, stop: stopNotifs, dismiss: dismissNotif } = useAdminNotifications()
@@ -716,7 +717,30 @@ async function handleLogout() {
     <!-- Единая модалка подтверждения для всей админки -->
     <ConfirmDialog />
     <AdminFeedPanel v-if="feedOpen" @close="feedOpen = false" />
-    <AdminMobileActions v-if="!securityState.gate" @feed="feedOpen = true" />
+    <AdminMobileActions v-if="!securityState.gate" ref="mobileActionsRef" @feed="feedOpen = true" />
+
+    <!-- Мобильный нижний стеклянный Dock (iOS Bottom Tab Bar) -->
+    <nav v-if="!securityState.gate" class="adm-dock" aria-label="Быстрая навигация">
+      <RouterLink to="/admin" class="adm-dock__item" :class="{ 'is-active': route.path === '/admin' }">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Обзор</span>
+      </RouterLink>
+      <RouterLink to="/admin/monitoring" class="adm-dock__item" :class="{ 'is-active': route.path.startsWith('/admin/monitoring') }">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Монитор</span>
+      </RouterLink>
+      <button type="button" class="adm-dock__act" aria-label="Быстрые действия" @click="mobileActionsRef?.openSheet()">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+      </button>
+      <RouterLink to="/admin/players" class="adm-dock__item" :class="{ 'is-active': route.path.startsWith('/admin/players') }">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        <span>Игроки</span>
+      </RouterLink>
+      <button type="button" class="adm-dock__item" :class="{ 'is-active': sidebarOpen }" @click="sidebarOpen = !sidebarOpen">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span>Меню</span>
+      </button>
+    </nav>
     <AdminCommandPalette
       v-if="paletteOpen"
       :sections="allItems"
@@ -738,15 +762,17 @@ async function handleLogout() {
   overflow-x: clip;
 }
 
-/* ── Sidebar ─────────────────────────────────────────────────── */
+/* ── Sidebar (Floating Obsidian Glass на ПК) ────────────────── */
 .adm-sidebar {
   width: 252px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(13, 16, 27, 0.94), rgba(7, 9, 16, 0.97));
-  backdrop-filter: blur(22px) saturate(160%);
-  border-right: 1px solid rgba(255, 255, 255, 0.075);
+  background:
+    radial-gradient(240px 120px at 50% 0%, rgba(var(--adm-acc-rgb), 0.16), transparent 72%),
+    linear-gradient(180deg, rgba(18, 22, 36, 0.94), rgba(9, 11, 20, 0.97));
+  backdrop-filter: blur(24px) saturate(165%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 50;
@@ -755,9 +781,20 @@ async function handleLogout() {
   overflow-y: auto;
 }
 @media (min-width: 900px) {
-  .adm-sidebar { position: fixed; top: 0; bottom: 0; left: 0; height: 100vh; transform: none; z-index: 40; }
-  .adm-main { margin-left: 252px; transition: margin-left 0.18s ease; }
-  .adm-sidebar--collapsed ~ .adm-main { margin-left: 68px; }
+  .adm-sidebar {
+    position: fixed;
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    height: calc(100vh - 24px);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 24px 64px rgba(0, 0, 0, 0.6);
+    transform: none;
+    z-index: 40;
+  }
+  .adm-main { margin-left: 276px; transition: margin-left 0.18s ease; }
+  .adm-sidebar--collapsed ~ .adm-main { margin-left: 92px; }
 }
 .adm-sidebar--open { transform: translateX(0); box-shadow: 8px 0 50px rgba(0,0,0,0.55); }
 @media (max-width: 899px) {
@@ -921,16 +958,86 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  padding: 0.6rem 1.4rem;
+  padding: 0.6rem 1.25rem;
   min-height: 56px;
-  background: rgba(9, 11, 18, 0.76);
-  backdrop-filter: blur(22px) saturate(165%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(16, 20, 34, 0.82);
+  backdrop-filter: blur(24px) saturate(170%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   position: sticky;
   top: 0;
   z-index: 40;
 }
-@media (max-width: 640px) { .adm-topbar { padding: 0.55rem 0.85rem; } }
+@media (min-width: 900px) {
+  .adm-topbar {
+    margin: 12px 18px 0;
+    top: 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+}
+@media (max-width: 640px) { .adm-topbar { padding: 0.5rem 0.75rem; } }
+
+/* ── Нижний стеклянный Dock на мобильных (< 900px) ───────────── */
+.adm-dock { display: none; }
+@media (max-width: 899px) {
+  .adm-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    height: 62px;
+    padding: 0 0.45rem;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(24, 28, 46, 0.9), rgba(12, 15, 26, 0.94));
+    backdrop-filter: blur(26px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 44px rgba(0, 0, 0, 0.72);
+    display: grid;
+    grid-template-columns: 1fr 1fr auto 1fr 1fr;
+    align-items: center;
+    gap: 0.15rem;
+  }
+}
+.adm-dock__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 48px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--adm-dim);
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.adm-dock__item.is-active {
+  color: #fff;
+  background: rgba(var(--adm-acc-rgb), 0.18);
+}
+.adm-dock__item.is-active svg { color: var(--adm-acc-text); }
+.adm-dock__act {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(145deg, rgba(var(--adm-acc-rgb), 1), rgba(var(--adm-acc-rgb), 0.76));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  margin: 0 0.2rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 24px rgba(var(--adm-acc-rgb), 0.5);
+  cursor: pointer;
+  transition: transform 0.14s;
+}
+.adm-dock__act:active { transform: scale(0.93); }
 
 .adm-topbar__burger {
   display: none;

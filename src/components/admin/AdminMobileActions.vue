@@ -55,14 +55,11 @@ async function restart() {
 }
 
 function go(to) { open.value = false; router.push(to) }
+defineExpose({ openSheet: () => { open.value = true } })
 </script>
 
 <template>
   <div class="mqa">
-    <button type="button" class="mqa__fab" aria-label="Быстрые действия" :aria-expanded="open" @click="open = true">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
-    </button>
-
     <Transition name="mqa-fade">
       <div v-if="open" class="mqa__backdrop" @click="open = false" />
     </Transition>
