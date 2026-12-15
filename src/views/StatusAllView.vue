@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiRequest } from '../services/apiBase'
 import { setLocale } from '../i18n'
-import { worldBannerUrl, worldIconUrl } from '../data/worldVisuals'
+import { worldBannerUrl, worldIconUrl, isTechService } from '../data/worldVisuals'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const { locale } = useI18n()
@@ -36,7 +36,7 @@ let clockTimer = null
 async function load() {
   try {
     const srvs = await apiRequest('/servers', { serverScope: false, toast: false })
-    const list = Array.isArray(srvs) ? srvs : (srvs?.items || [])
+    const list = (Array.isArray(srvs) ? srvs : (srvs?.items || [])).filter((s) => !isTechService(s))
     const sorted = [...list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
 
     const results = await Promise.allSettled(

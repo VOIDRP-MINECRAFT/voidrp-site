@@ -8,7 +8,7 @@ import { setLocale, getLocale } from '../i18n'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { hasServerGuide } from '../data/serverGuides.js'
 import { openPublicPalette } from '../stores/publicPalette'
-import { worldIconUrl, resolveServerAccent } from '../data/worldVisuals'
+import { worldIconUrl, resolveServerAccent, isTechService } from '../data/worldVisuals'
 import { sfxEnabled, toggleSfx } from '../services/voidSfx'
 
 const props = defineProps({
@@ -74,6 +74,7 @@ const userInitial = computed(() => {
   return name.charAt(0).toUpperCase() || '?'
 })
 
+const publicServers = computed(() => serverState.list.filter((s) => !isTechService(s)))
 const activeServerIcon = computed(() => worldIconUrl(activeServer.value))
 
 const activeMetaLine = computed(() => {
@@ -346,7 +347,7 @@ async function replayPortalFromNav() {
           </button>
 
           <!-- Server switcher -->
-          <div v-if="serverState.list.length" class="vnav__drop-wrap">
+          <div v-if="publicServers.length" class="vnav__drop-wrap">
             <button
               type="button"
               class="vnav__srv-btn"
@@ -380,7 +381,7 @@ async function replayPortalFromNav() {
             <Transition name="vnav-drop">
               <div v-if="serverMenuOpen" class="vnav__menu vnav__menu--right vnav__srv-menu">
                 <button
-                  v-for="s in serverState.list"
+                  v-for="s in publicServers"
                   :key="s.slug"
                   type="button"
                   class="vnav__menu-item vnav__srv-item"
@@ -523,7 +524,7 @@ async function replayPortalFromNav() {
       <!-- Mobile drawer -->
       <Transition name="vnav-mobile">
         <div v-if="mobileOpen" class="vnav__drawer">
-          <div v-if="serverState.list.length" class="vnav__m-servers">
+          <div v-if="publicServers.length" class="vnav__m-servers">
             <div class="vnav__m-label">{{ t('servers.pageTitle') }}</div>
             <div class="vnav__m-srv-grid">
               <button

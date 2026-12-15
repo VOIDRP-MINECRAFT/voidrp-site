@@ -90,6 +90,15 @@ export function worldHeroUrl(server) {
   return preset?.hero || WORLD_PRESETS.voidrp.hero
 }
 
+const TECH_SERVICE_IDS = new Set(['velocity', 'limbo', 'votifier', 'service', 'proxy', 'infra'])
+
+export function isTechService(server) {
+  if (!server) return false
+  return TECH_SERVICE_IDS.has(String(server.server_core || '').toLowerCase())
+    || TECH_SERVICE_IDS.has(String(server.loader || '').toLowerCase())
+    || TECH_SERVICE_IDS.has(String(server.slug || '').toLowerCase())
+}
+
 export function worldTag(server, locale = 'ru') {
   const preset = matchPreset(server)
   const isEn = String(locale || '').startsWith('en')

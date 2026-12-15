@@ -3,7 +3,7 @@ import { onMounted, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
-import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent, isTechService } from '../data/worldVisuals'
 import { playXpChime } from '../services/voidSfx'
 import { usePageMeta } from '../composables/usePageMeta'
 
@@ -24,7 +24,9 @@ usePageMeta({
 onMounted(() => fetchServers())
 
 const servers = computed(() =>
-  [...serverState.list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+  serverState.list
+    .filter((s) => !isTechService(s))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
 )
 
 function statusMeta(s) {

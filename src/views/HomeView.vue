@@ -14,7 +14,7 @@ import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
-import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals.js'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent, isTechService } from '../data/worldVisuals.js'
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
 import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
@@ -35,13 +35,15 @@ usePageMeta({
 
 // ── Multi-server ───────────────────────────────────────────────────────────
 const servers = computed(() =>
-  [...serverState.list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+  serverState.list
+    .filter((s) => !isTechService(s))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
 )
 
 const totalOnline = computed(() => {
   let any = false
   let sum = 0
-  for (const s of serverState.list) {
+  for (const s of servers.value) {
     if (s.status?.online) {
       any = true
       sum += s.status.players_online ?? 0
