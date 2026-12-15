@@ -76,11 +76,13 @@ const topLevel = computed(() => {
   return 'info'
 })
 
-const onlineServersCount = computed(() => sortedServers.value.filter((s) => s.online).length)
+const isSrvOnline = (s) => !!(s?.status?.online ?? s?.online)
+const serverPlayersCount = (s) => s?.status?.players_online ?? s?.players_online ?? 0
+const onlineServersCount = computed(() => sortedServers.value.filter((s) => isSrvOnline(s)).length)
 function openServerOps(slug) {
   setActiveServer(slug)
   notifOpen.value = false
-  router.push('/admin/server-ops')
+  router.push('/admin/monitoring')
 }
 
 function dismissAll() {
@@ -624,13 +626,13 @@ async function handleLogout() {
                     :key="srv.slug"
                     type="button"
                     class="adm-health__chip"
-                    :class="{ 'is-off': !srv.online }"
+                    :class="{ 'is-off': !isSrvOnline(srv) }"
                     :title="`${srv.name} — открыть мониторинг`"
                     @click="openServerOps(srv.slug)"
                   >
-                    <span class="adm-health__dot" :class="srv.online ? 'is-on' : 'is-off'" />
+                    <span class="adm-health__dot" :class="isSrvOnline(srv) ? 'is-on' : 'is-off'" />
                     <span class="adm-health__chip-name">{{ srv.name.replace(/^VoidRP:\s*/i, '') }}</span>
-                    <span v-if="srv.online" class="adm-health__chip-num">{{ srv.players_online ?? 0 }}</span>
+                    <span v-if="isSrvOnline(srv)" class="adm-health__chip-num">{{ serverPlayersCount(srv) }}</span>
                   </button>
                 </div>
 
@@ -1130,10 +1132,14 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   z-index: 60;
   width: 360px;
   max-width: calc(100vw - 24px);
-  padding: 0.5rem;
-  background: var(--adm-card-2);
-  border: 1px solid var(--adm-line-strong);
-  border-radius: 14px;
+  padding: 0.6rem;
+  background:
+    radial-gradient(240px 90px at 50% 0%, rgba(var(--adm-acc-rgb), 0.2), transparent 72%),
+    linear-gradient(180deg, rgba(18, 21, 34, 0.96), rgba(10, 12, 20, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 54px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(22px);
   box-shadow: 0 22px 60px rgba(0,0,0,0.55);
 }
 .adm-bell__head {

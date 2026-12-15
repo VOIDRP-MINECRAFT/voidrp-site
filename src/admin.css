@@ -8,27 +8,27 @@
    ══════════════════════════════════════════════════════════════════ */
 
 .adm-shell {
-  /* Поверхности (чёткая иерархия глубины) */
-  --adm-bg: #05070e;
-  --adm-bg-soft: #090d19;
-  --adm-card: rgba(13, 19, 34, 0.88);
-  --adm-card-solid: #0d1322;
-  --adm-card-2: #141d33;
-  --adm-line: rgba(148, 163, 184, 0.12);
-  --adm-line-strong: rgba(148, 163, 184, 0.22);
-  --adm-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  /* Bento Command Palette surfaces */
+  --adm-bg: #07080d;
+  --adm-bg-soft: #0b0d16;
+  --adm-card: rgba(16, 19, 31, 0.84);
+  --adm-card-solid: #10131f;
+  --adm-card-2: #171b2c;
+  --adm-line: rgba(255, 255, 255, 0.08);
+  --adm-line-strong: rgba(255, 255, 255, 0.14);
+  --adm-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* Текст (повышенный контраст для комфортного чтения) */
-  --adm-text: #f1f5f9;
-  --adm-mut: #a8b5cd;
-  --adm-dim: #7b8ba8;
-  --adm-faint: #4b5a75;
+  --adm-text: #f3f6fc;
+  --adm-mut: #b0bdd4;
+  --adm-dim: #7f8ea8;
+  --adm-faint: #52607a;
 
   /* Акцент (перекрывается AdminLayout из accent_color активного сервера) */
   --adm-acc: #7c3aed;
   --adm-acc-rgb: 124, 58, 237;
   --adm-acc-soft: rgba(var(--adm-acc-rgb), 0.14);
-  --adm-acc-line: rgba(var(--adm-acc-rgb), 0.36);
+  --adm-acc-line: rgba(var(--adm-acc-rgb), 0.38);
   --adm-acc-text: rgba(var(--adm-acc-rgb), 1);
 
   /* Статусы */
@@ -38,22 +38,19 @@
   --adm-info: #38bdf8;
 
   --adm-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
-  --adm-r: 14px;
-  --adm-r-sm: 10px;
+  --adm-r: 16px;
+  --adm-r-sm: 11px;
 
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--adm-text);
   background:
-    radial-gradient(920px 420px at 78% -8%, rgba(var(--adm-acc-rgb), 0.11), transparent 68%),
-    radial-gradient(640px 360px at 14% 0%, rgba(var(--adm-acc-rgb), 0.06), transparent 64%),
-    linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    radial-gradient(1080px 480px at 52% -10%, rgba(var(--adm-acc-rgb), 0.14), transparent 64%),
+    radial-gradient(700px 420px at 92% 18%, rgba(var(--adm-acc-rgb), 0.07), transparent 62%),
     var(--adm-bg);
-  background-size: auto, auto, 44px 44px, 44px 44px, auto;
   background-attachment: fixed;
 }
 
-.site-root:has(.adm-shell) { background: #05070e; }
+.site-root:has(.adm-shell) { background: #07080d; }
 .site-root:has(.adm-shell)::before,
 .site-root:has(.adm-shell)::after { display: none; }
 .site-main:has(.adm-shell) { padding-top: 0; }
@@ -121,13 +118,13 @@
   flex-shrink: 0;
 }
 
-/* ── Карточки ─────────────────────────────────────────────────── */
+/* ── Карточки (Bento Glass) ───────────────────────────────────── */
 .adm-card {
-  background: var(--adm-card);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.84), rgba(13, 16, 26, 0.92));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
-  box-shadow: var(--adm-highlight), 0 8px 28px rgba(0, 0, 0, 0.24);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--adm-highlight), 0 12px 32px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(14px);
 }
 .adm-card--pad { padding: 1.2rem 1.35rem; }
 .adm-card--hover { transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
@@ -153,10 +150,11 @@
   align-items: flex-start;
   gap: 0.8rem;
   padding: 1.05rem 1.15rem;
-  background: var(--adm-card);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(13, 16, 26, 0.9));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
-  box-shadow: var(--adm-highlight), 0 6px 20px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--adm-highlight), 0 8px 24px rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(12px);
   text-decoration: none;
   transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s;
 }
@@ -201,7 +199,7 @@ a.adm-kpi:hover, .adm-kpi--hover:hover {
   padding: 0.56rem 1.02rem;
   border-radius: var(--adm-r-sm);
   border: 1px solid var(--adm-line-strong);
-  background: var(--adm-card-2);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--adm-text);
   font-size: 0.8rem;
   font-weight: 700;
@@ -213,8 +211,8 @@ a.adm-kpi:hover, .adm-kpi--hover:hover {
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s, box-shadow 0.15s;
 }
 .adm-btn:hover {
-  background: #1a2540;
-  border-color: rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
   color: #fff;
 }
 .adm-btn:active { transform: translateY(1px); }
