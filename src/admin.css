@@ -249,7 +249,7 @@ a.adm-kpi:hover, .adm-kpi--hover:hover {
 .adm-select,
 .adm-textarea {
   width: 100%;
-  background: rgba(7, 11, 22, 0.92);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--adm-line-strong);
   border-radius: var(--adm-r-sm);
   padding: 0.58rem 0.78rem;
@@ -259,12 +259,12 @@ a.adm-kpi:hover, .adm-kpi--hover:hover {
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 .adm-input::placeholder, .adm-textarea::placeholder { color: var(--adm-faint); font-weight: 500; }
-.adm-input:hover, .adm-select:hover, .adm-textarea:hover { border-color: rgba(148, 163, 184, 0.34); }
+.adm-input:hover, .adm-select:hover, .adm-textarea:hover { border-color: rgba(255, 255, 255, 0.24); }
 .adm-input:focus, .adm-select:focus, .adm-textarea:focus {
   outline: none;
-  background: #080d1a;
+  background: rgba(255, 255, 255, 0.065);
   border-color: var(--adm-acc);
-  box-shadow: 0 0 0 3px rgba(var(--adm-acc-rgb), 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--adm-acc-rgb), 0.2);
 }
 .adm-select {
   cursor: pointer;
@@ -323,10 +323,11 @@ input[type="file"].adm-input::file-selector-button:hover {
 
 /* ── Таблицы ──────────────────────────────────────────────────── */
 .adm-table-wrap {
-  background: var(--adm-card);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(13, 16, 26, 0.92));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
-  box-shadow: var(--adm-highlight), 0 8px 26px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--adm-highlight), 0 12px 32px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(14px);
   overflow: hidden;
 }
 .adm-table-scroll { overflow-x: auto; }
@@ -342,15 +343,15 @@ input[type="file"].adm-input::file-selector-button:hover {
   text-transform: uppercase;
   letter-spacing: 0.09em;
   color: var(--adm-mut);
-  border-bottom: 1px solid var(--adm-line-strong);
+  border-bottom: 1px solid var(--adm-line);
   white-space: nowrap;
-  background: rgba(12, 18, 33, 0.96);
-  backdrop-filter: blur(8px);
+  background: rgba(14, 17, 29, 0.94);
+  backdrop-filter: blur(10px);
 }
 .adm-table td {
   padding: 0.72rem 1.05rem;
   vertical-align: middle;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.075);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
 }
 .adm-table tbody tr:last-child td { border-bottom: none; }
 .adm-table tbody tr { transition: background-color 0.13s; }
@@ -392,9 +393,9 @@ input[type="file"].adm-input::file-selector-button:hover {
   display: inline-flex;
   gap: 0.25rem;
   padding: 0.28rem;
-  background: rgba(8, 12, 24, 0.85);
+  background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--adm-line);
-  border-radius: 12px;
+  border-radius: 13px;
   flex-wrap: wrap;
 }
 .adm-tab {
@@ -443,7 +444,7 @@ input[type="file"].adm-input::file-selector-button:hover {
   padding: 2.8rem 1.2rem;
   border: 1px dashed var(--adm-line-strong);
   border-radius: var(--adm-r);
-  background: rgba(13, 19, 34, 0.45);
+  background: rgba(255, 255, 255, 0.025);
   text-align: center;
 }
 .adm-empty__title { font-size: 0.9rem; font-weight: 800; color: var(--adm-text); }
@@ -474,10 +475,13 @@ input[type="file"].adm-input::file-selector-button:hover {
   max-width: 580px;
   max-height: 88vh;
   overflow-y: auto;
-  background: var(--adm-card-solid);
-  border: 1px solid var(--adm-line-strong);
-  border-radius: 18px;
-  box-shadow: var(--adm-highlight), 0 32px 90px rgba(0, 0, 0, 0.72);
+  background:
+    radial-gradient(340px 110px at 50% 0%, rgba(var(--adm-acc-rgb), 0.18), transparent 72%),
+    linear-gradient(180deg, rgba(18, 21, 34, 0.96), rgba(10, 12, 20, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 32px 90px rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(22px);
   padding: 1.4rem 1.5rem;
 }
 

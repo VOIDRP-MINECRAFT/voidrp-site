@@ -88,15 +88,15 @@ const grouped = computed(() => {
 </template>
 
 <style scoped>
-.fp-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(2, 4, 9, 0.45); display: flex; justify-content: flex-end; }
-.fp { width: min(420px, 100%); height: 100%; display: flex; flex-direction: column; background: var(--adm-card-2); border-left: 1px solid var(--adm-line-strong); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5); animation: fp-in 0.2s ease; }
+.fp-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(4, 5, 10, 0.65); backdrop-filter: blur(6px); display: flex; justify-content: flex-end; }
+.fp { width: min(420px, 100%); height: 100%; display: flex; flex-direction: column; background: radial-gradient(280px 110px at 50% 0%, rgba(var(--adm-acc-rgb), 0.16), transparent 72%), linear-gradient(180deg, rgba(18, 21, 34, 0.96), rgba(10, 12, 20, 0.98)); border-left: 1px solid rgba(255, 255, 255, 0.11); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65); backdrop-filter: blur(22px); animation: fp-in 0.2s ease; }
 @keyframes fp-in { from { transform: translateX(30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fp { animation: none; } }
-.fp-head { display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 1rem 0.6rem; color: var(--adm-text); }
-.fp-tabs { margin: 0 1rem 0.5rem; align-self: flex-start; }
+.fp-head { display: flex; justify-content: space-between; align-items: center; padding: 0.95rem 1.05rem 0.65rem; color: var(--adm-text); }
+.fp-tabs { margin: 0 1.05rem 0.55rem; align-self: flex-start; }
 .fp-n { opacity: 0.6; font-size: 0.75em; margin-left: 0.15rem; }
-.fp-list { flex: 1; overflow-y: auto; padding: 0 1rem 1rem; display: flex; flex-direction: column; }
-.fp-day { position: sticky; top: 0; background: var(--adm-card-2); padding: 0.6rem 0 0.35rem; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--adm-dim); }
+.fp-list { flex: 1; overflow-y: auto; padding: 0 1.05rem 1.1rem; display: flex; flex-direction: column; }
+.fp-day { position: sticky; top: 0; background: rgba(14, 17, 29, 0.94); backdrop-filter: blur(8px); padding: 0.6rem 0 0.35rem; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--adm-dim); }
 .fp-ev { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0; border-bottom: 1px solid var(--adm-line); font-size: 0.8rem; color: var(--adm-text); line-height: 1.4; }
 .fp-ev__mark { width: 7px; height: 7px; border-radius: 50%; margin-top: 0.4rem; background: var(--adm-acc); flex: none; }
 .fp-ev--audit .fp-ev__mark { background: var(--adm-line-strong); }
