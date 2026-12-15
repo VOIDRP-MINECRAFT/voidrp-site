@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { activeServer } from '../stores/serverStore.js'
+import { serverState, activeServer, setActiveServer } from '../stores/serverStore.js'
 import { getServerGuide } from '../data/serverGuides.js'
 import { usePageMeta } from '../composables/usePageMeta.js'
 import ExpertGuideView from './ExpertGuideView.vue'
@@ -10,6 +10,9 @@ const { t, locale } = useI18n()
 
 const guide = computed(() => getServerGuide(activeServer.value?.slug, locale.value))
 const serverName = computed(() => activeServer.value?.name || '')
+const serversWithGuides = computed(() =>
+  serverState.list.filter((s) => s.slug !== activeServer.value?.slug && (s.is_primary || getServerGuide(s.slug, locale.value))),
+)
 
 // The main server (is_primary) has no bespoke sections guide — it uses the rich
 // modpack/expert guide instead. Rendering it here (rather than at a fixed /guide
@@ -49,10 +52,24 @@ usePageMeta({
       <!-- Empty state -->
       <div v-if="!guide" class="surface-card sg-empty">
         <div class="sg-empty__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="28" height="28"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         </div>
         <h1 class="sg-empty__title">{{ t('serverGuide.emptyTitle') }}</h1>
         <p class="sg-empty__text">{{ t('serverGuide.emptyText') }}</p>
+        <div v-if="serversWithGuides.length" class="sg-empty__actions">
+          <button
+            v-for="s in serversWithGuides"
+            :key="s.slug"
+            type="button"
+            class="sg-empty__btn"
+            @click="setActiveServer(s.slug)"
+          >
+            {{ locale.startsWith('en') ? `Open ${s.name} guide` : `Открыть гайд · ${s.name}` }} →
+          </button>
+          <RouterLink to="/servers" class="sg-empty__btn sg-empty__btn--ghost">
+            {{ locale.startsWith('en') ? 'All servers' : 'Все серверы' }}
+          </RouterLink>
+        </div>
       </div>
 
       <template v-else>
@@ -384,8 +401,37 @@ usePageMeta({
 }
 
 /* Empty */
-.sg-empty { text-align: center; padding: 3.5rem 1rem; }
-.sg-empty__icon { font-size: 2.6rem; margin-bottom: .8rem; }
-.sg-empty__title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: .4rem; }
-.sg-empty__text { color: var(--site-text-muted); font-size: .88rem; }
+.sg-empty { text-align: center; padding: 3.5rem 1.5rem; display: flex; flex-direction: column; align-items: center; }
+.sg-empty__icon {
+  width: 3.8rem;
+  height: 3.8rem;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--acc-rgb), 0.14);
+  border: 1px solid rgba(var(--acc-rgb), 0.36);
+  color: var(--acc-pale);
+  margin-bottom: 1.1rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.sg-empty__title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0 0 .45rem; }
+.sg-empty__text { color: var(--site-text-muted); font-size: .9rem; margin: 0; max-width: 44ch; line-height: 1.55; }
+.sg-empty__actions { margin-top: 1.45rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.sg-empty__btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.62rem 1.15rem; border-radius: 12px;
+  border: 1px solid rgba(var(--acc-rgb), 0.45);
+  background: linear-gradient(135deg, var(--acc), var(--acc-deep));
+  color: var(--acc-contrast); font-size: 0.85rem; font-weight: 700;
+  cursor: pointer; text-decoration: none;
+  transition: filter 0.16s ease, transform 0.12s ease;
+}
+.sg-empty__btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.sg-empty__btn--ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--site-text-2);
+}
+.sg-empty__btn--ghost:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 </style>

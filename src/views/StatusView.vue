@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { apiRequest } from '../services/apiBase'
 import { setLocale } from '../i18n'
 import { worldBannerUrl, worldIconUrl } from '../data/worldVisuals'
+import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -25,7 +26,21 @@ async function load() {
   try {
     data.value = await apiRequest(`/status/${encodeURIComponent(slug.value)}`, { serverScope: false, toast: false })
     error.value = null
-    document.title = `${data.value.name} — ${t('statusPage.title')}`
+    if (!embed.value) {
+      const banner = worldBannerUrl({ slug: slug.value, name: data.value.name, banner_url: data.value.banner_url })
+      const ogImg = banner?.startsWith('http') ? banner : (banner ? `https://void-rp.ru${banner}` : 'https://void-rp.ru/og-cover.jpg')
+      usePageMeta({
+        title: `${data.value.name} — ${t('statusPage.title')}`,
+        description: data.value.description || `${data.value.name}: онлайн, TPS, аптайм за 30 дней и инциденты.`,
+        image: ogImg,
+        url: `https://void-rp.ru/status/${slug.value}`,
+        breadcrumbs: [
+          { name: locale.value === 'en' ? 'Home' : 'Главная', url: '/' },
+          { name: locale.value === 'en' ? 'Status' : 'Статус серверов', url: '/status' },
+          { name: data.value.name },
+        ],
+      })
+    }
   } catch (e) {
     error.value = e?.status === 404 || /не публичный/.test(e?.message || '') ? 'private' : 'failed'
   }

@@ -5,9 +5,22 @@ import { useI18n } from 'vue-i18n'
 import { apiRequest } from '../services/apiBase'
 import { setLocale } from '../i18n'
 import { worldBannerUrl, worldIconUrl } from '../data/worldVisuals'
+import { usePageMeta } from '../composables/usePageMeta'
 
 const { locale } = useI18n()
 const isEn = computed(() => String(locale.value || '').startsWith('en'))
+
+usePageMeta({
+  title: isEn.value ? 'Server Status' : 'Статус серверов',
+  description: isEn.value
+    ? 'Live status, 30-day uptime, 24h online activity and incidents across all VoidRP Minecraft worlds.'
+    : 'Мониторинг серверов VoidRP в реальном времени: статус миров, аптайм за 30 дней, онлайн за 24 часа и хроника инцидентов.',
+  url: 'https://void-rp.ru/status',
+  breadcrumbs: [
+    { name: isEn.value ? 'Home' : 'Главная', url: '/' },
+    { name: isEn.value ? 'Status' : 'Статус серверов' },
+  ],
+})
 
 const loading = ref(true)
 const error = ref(false)

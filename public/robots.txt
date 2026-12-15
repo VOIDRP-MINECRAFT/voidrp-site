@@ -1,15 +1,23 @@
 User-agent: *
 Allow: /
 
-# Закрываем личные и служебные страницы
+# Закрываем личные, служебные и игровые оверлеи
 Disallow: /admin
 Disallow: /internal-admin
 Disallow: /profile
 Disallow: /profile/
 Disallow: /nation/studio
+Disallow: /game-ui
+Disallow: /game-ui/
+Disallow: /royale/host
+Disallow: /royale/live
+Disallow: /login
+Disallow: /register
 
-# Разрешаем статику
+# Разрешаем статику и OG-превью
 Allow: /item-icons/
+Allow: /worlds/
 Allow: /logo.jpg
+Allow: /og-cover.jpg
 
 Sitemap: https://void-rp.ru/sitemap.xml

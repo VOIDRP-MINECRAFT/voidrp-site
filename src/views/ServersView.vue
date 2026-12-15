@@ -5,10 +5,21 @@ import { useRouter } from 'vue-router'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent } from '../data/worldVisuals'
 import { playXpChime } from '../services/voidSfx'
+import { usePageMeta } from '../composables/usePageMeta'
 
 const { t, locale } = useI18n()
 const router = useRouter()
 const copiedSlug = ref('')
+
+usePageMeta({
+  title: t('servers.pageTitle'),
+  description: t('servers.pageSubtitle'),
+  url: 'https://void-rp.ru/servers',
+  breadcrumbs: [
+    { name: t('nav.home'), url: '/' },
+    { name: t('servers.pageTitle') },
+  ],
+})
 
 onMounted(() => fetchServers())
 
@@ -34,7 +45,7 @@ function address(s) {
 }
 
 function fillPct(s) {
-  if (!s.status?.online) return 0
+  if (s.maintenance || !s.status?.online) return 0
   if (!s.status.players_online) return 8
   if (!s.status.players_max) return 12
   return Math.max(8, Math.min(100, Math.round((s.status.players_online / s.status.players_max) * 100)))
@@ -91,9 +102,10 @@ async function copyAddress(s) {
             />
             <div class="scard__banner-overlay" />
             <img :src="worldHeroUrl(s)" alt="" class="scard__hero" loading="lazy" decoding="async" />
-            <span class="scard__status" :class="statusMeta(s).cls">
+            <RouterLink :to="`/status/${s.slug}`" class="scard__status" :class="statusMeta(s).cls" :title="locale.startsWith('en') ? 'Status & uptime' : 'Статус и аптайм'">
               <span class="scard__status-dot" />{{ statusMeta(s).label }}
-            </span>
+              <span class="scard__status-arrow" aria-hidden="true">↗</span>
+            </RouterLink>
             <div class="scard__identity">
               <div class="scard__icon">
                 <img v-if="worldIconUrl(s)" :src="worldIconUrl(s)" :alt="s.name" />
@@ -126,8 +138,9 @@ async function copyAddress(s) {
             <div class="scard__players">
               <div class="scard__players-head">
                 <span>{{ t('servers.players') }}</span>
-                <span class="scard__players-count" :class="{ 'is-live': s.status?.online }">
-                  <template v-if="s.status?.online && s.status.players_online > 0">{{ s.status.players_online }} / {{ s.status.players_max }}</template>
+                <span class="scard__players-count" :class="{ 'is-live': s.status?.online && !s.maintenance, 'is-maint': s.maintenance }">
+                  <template v-if="s.maintenance">{{ t('servers.maintenance') }}</template>
+                  <template v-else-if="s.status?.online && s.status.players_online > 0">{{ s.status.players_online }} / {{ s.status.players_max }}</template>
                   <template v-else-if="s.status?.online">{{ t('servers.online') }}</template>
                   <template v-else>—</template>
                 </span>
@@ -143,14 +156,20 @@ async function copyAddress(s) {
               <svg class="ml-auto shrink-0 opacity-60" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
 
-            <button
-              type="button"
-              class="scard__cta"
-              :class="{ 'scard__cta--active': activeServer?.slug === s.slug }"
-              @click="choose(s)"
-            >
-              {{ activeServer?.slug === s.slug ? t('servers.play') : t('servers.select') }}
-            </button>
+            <div class="scard__actions">
+              <button
+                type="button"
+                class="scard__cta"
+                :class="{ 'scard__cta--active': activeServer?.slug === s.slug }"
+                @click="choose(s)"
+              >
+                {{ activeServer?.slug === s.slug ? t('servers.play') : t('servers.select') }}
+              </button>
+              <RouterLink :to="`/status/${s.slug}`" class="scard__status-btn" :title="locale.startsWith('en') ? 'Status & uptime' : 'Статус и аптайм'">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>{{ locale.startsWith('en') ? 'Status' : 'Статус' }}</span>
+              </RouterLink>
+            </div>
           </div>
         </article>
       </div>
@@ -247,7 +266,11 @@ async function copyAddress(s) {
   font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
   background: rgba(5, 6, 9, 0.8); backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.11);
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
 }
+.scard__status:hover { border-color: rgba(255, 255, 255, 0.32); transform: translateY(-1px); }
+.scard__status-arrow { opacity: 0.65; font-size: 0.68rem; }
 .scard__status-dot { width: 6px; height: 6px; border-radius: 50%; }
 .is-online { color: #6ee7b7; } .is-online .scard__status-dot { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.8); }
 .is-offline { color: #fca5a5; } .is-offline .scard__status-dot { background: #ef4444; }
@@ -305,6 +328,7 @@ async function copyAddress(s) {
 }
 .scard__players-count { font-size: 0.84rem; font-weight: 700; color: var(--site-text-muted); text-transform: none; letter-spacing: 0; }
 .scard__players-count.is-live { color: #6ee7b7; }
+.scard__players-count.is-maint { color: #fde047; }
 .scard__players-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
 .scard__players-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--w-acc, var(--acc)), #34d399); transition: width 0.5s ease; }
 
@@ -318,12 +342,34 @@ async function copyAddress(s) {
 .scard__address:hover { border-color: var(--w-acc, var(--acc)); background: rgba(255, 255, 255, 0.06); color: #fff; }
 .scard__address-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.scard__actions {
+  margin-top: auto;
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+}
 .scard__cta {
-  margin-top: auto; width: 100%; padding: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+  flex: 1; padding: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
   font-size: 0.9rem; font-weight: 700; cursor: pointer;
   color: #f0f2f8; background: rgba(255, 255, 255, 0.06);
   box-shadow: 0 4px 0 #04050a, inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transition: background 0.16s ease, transform 0.12s ease, filter 0.16s ease, border-color 0.16s ease;
+}
+.scard__status-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  padding: 0 1rem; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--site-text-2); font-size: 0.82rem; font-weight: 700;
+  text-decoration: none; white-space: nowrap;
+  box-shadow: 0 4px 0 #04050a;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.scard__status-btn:hover {
+  border-color: var(--w-acc, var(--acc));
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  transform: translateY(-1px);
 }
 .scard__cta:hover { background: rgba(255, 255, 255, 0.11); border-color: var(--w-acc, var(--acc)); transform: translateY(-1px); }
 .scard__cta:active { transform: translateY(2px); }

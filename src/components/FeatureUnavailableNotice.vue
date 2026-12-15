@@ -54,7 +54,8 @@ const serverName = computed(() => activeServer.value?.name || 'VoidRP')
 }
 .fgate__title {
   margin: 0;
-  font-size: 1.35rem; font-weight: 900; letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em;
   color: #f1f5ff;
 }
 .fgate__text {
@@ -75,11 +76,11 @@ const serverName = computed(() => activeServer.value?.name || 'VoidRP')
   color: #cdd8ef;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.fgate__btn:hover { border-color: rgba(139, 92, 246, 0.4); background: rgba(139, 92, 246, 0.12); color: #fff; }
+.fgate__btn:hover { border-color: rgba(var(--acc-rgb), 0.45); background: rgba(var(--acc-rgb), 0.14); color: #fff; }
 .fgate__btn--primary {
-  border: none;
-  background: linear-gradient(135deg, #7c3aed, #6366f1);
-  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(135deg, var(--acc), var(--acc-deep));
+  color: var(--acc-contrast);
 }
-.fgate__btn--primary:hover { background: linear-gradient(135deg, #6d28d9, #4f46e5); }
+.fgate__btn--primary:hover { filter: brightness(1.08); }
 </style>

@@ -59,10 +59,10 @@ const decline = () => setCookieChoice('declined')
   width: min(340px, calc(100vw - 2rem));
   padding: 1.1rem 1.15rem 1.15rem;
   border-radius: 18px;
-  background: rgba(20, 14, 34, 0.92);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(167, 139, 250, 0.22);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: rgba(13, 16, 28, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(var(--acc-rgb), 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.55);
   color: #e9e6f5;
 }
 
@@ -86,11 +86,11 @@ const decline = () => setCookieChoice('declined')
   margin-bottom: 0.9rem;
 }
 .cookie-banner__link {
-  color: #a78bfa;
+  color: var(--acc-pale);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.cookie-banner__link:hover { color: #c4b5fd; }
+.cookie-banner__link:hover { color: #fff; }
 
 .cookie-banner__actions {
   display: flex;
@@ -107,11 +107,11 @@ const decline = () => setCookieChoice('declined')
 }
 .cookie-banner__btn:active { transform: translateY(1px); }
 .cookie-banner__btn--primary {
-  background: linear-gradient(135deg, #7c3aed, #6d28d9);
-  color: #fff;
-  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--acc), var(--acc-deep));
+  color: var(--acc-contrast);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
-.cookie-banner__btn--primary:hover { background: linear-gradient(135deg, #8b4ff0, #7c3aed); }
+.cookie-banner__btn--primary:hover { filter: brightness(1.08); }
 .cookie-banner__btn--ghost {
   background: rgba(255, 255, 255, 0.06);
   color: #d6d2e6;

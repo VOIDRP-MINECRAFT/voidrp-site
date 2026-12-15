@@ -78,9 +78,11 @@ export function worldBannerUrl(server) {
 }
 
 export function worldIconUrl(server) {
-  if (server?.icon_url) return server.icon_url
   const preset = matchPreset(server)
-  return preset?.icon || null
+  if (preset?.icon) return preset.icon
+  const raw = server?.icon_url
+  if (!raw) return null
+  return String(raw).replace(/^https?:\/\/api\.void-rp\.ru(?=\/)/i, '')
 }
 
 export function worldHeroUrl(server) {
