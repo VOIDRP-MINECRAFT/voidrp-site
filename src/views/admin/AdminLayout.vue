@@ -181,12 +181,20 @@ function onDocKey(e) {
 
 // A moderator with permissions on some servers only sees those in the switcher (the
 // API refuses the others anyway); admins and anyone granted on every server see all.
+const TECH_SLUGS = new Set(['velocity', 'limbo', 'votifier', 'service', 'proxy', 'infra'])
+const isTechSrv = (s) =>
+  TECH_SLUGS.has(String(s?.server_core || '').toLowerCase())
+  || TECH_SLUGS.has(String(s?.loader || '').toLowerCase())
+  || TECH_SLUGS.has(String(s?.slug || '').toLowerCase())
+
 const sortedServers = computed(() => {
   const allowed = authState.user?.admin_servers
   return [...serverState.list]
     .filter((s) => !Array.isArray(allowed) || allowed.includes(s.slug))
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
 })
+const gameServers = computed(() => sortedServers.value.filter((s) => !isTechSrv(s)))
+const techServers = computed(() => sortedServers.value.filter((s) => isTechSrv(s)))
 
 // If the chosen server is not one of theirs, move them to the first that is.
 watch([sortedServers, () => serverState.activeSlug], ([list, slug]) => {
@@ -594,9 +602,9 @@ async function handleLogout() {
 
             <Transition name="adm-pop">
               <div v-if="serverMenuOpen" class="adm-srv__menu">
-                <div class="adm-srv__menu-label">Активный сервер</div>
+                <div class="adm-srv__menu-label">Игровые серверы</div>
                 <button
-                  v-for="s in sortedServers"
+                  v-for="s in gameServers"
                   :key="s.slug"
                   class="adm-srv__opt"
                   :class="{ 'is-active': s.slug === serverState.activeSlug }"
@@ -611,6 +619,25 @@ async function handleLogout() {
                   </span>
                   <svg v-if="s.slug === serverState.activeSlug" class="adm-srv__opt-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 </button>
+                <template v-if="techServers.length">
+                  <div class="adm-srv__menu-label" style="margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--adm-line)">Технические сервисы</div>
+                  <button
+                    v-for="s in techServers"
+                    :key="s.slug"
+                    class="adm-srv__opt"
+                    :class="{ 'is-active': s.slug === serverState.activeSlug }"
+                    @click="pickServer(s.slug)"
+                  >
+                    <span class="adm-dot" :class="s.status?.online ? 'adm-dot--ok' : 'adm-dot--err'" />
+                    <span class="adm-srv__opt-body">
+                      <span class="adm-srv__opt-name">{{ s.name }}</span>
+                      <span class="adm-srv__opt-meta adm-mono">
+                        {{ s.status?.online ? 'работает' : 'офлайн' }} · :{{ s.port }}
+                      </span>
+                    </span>
+                    <svg v-if="s.slug === serverState.activeSlug" class="adm-srv__opt-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </button>
+                </template>
                 <div class="adm-srv__menu-hint">Рынок, нации, БП, античит и дашборд — по этому серверу</div>
               </div>
             </Transition>

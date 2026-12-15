@@ -27,7 +27,15 @@ const status = ref({})
 const loading = ref(true)
 const busy = ref(null)
 const query = ref('')
+const category = ref('all') // 'all' | 'game' | 'tech'
 const editor = ref(null)
+
+const TECH_CORES = new Set(['velocity', 'limbo', 'votifier', 'service', 'proxy', 'infra'])
+function isTech(s) {
+  return TECH_CORES.has(String(s?.server_core || '').toLowerCase())
+    || TECH_CORES.has(String(s?.loader || '').toLowerCase())
+    || TECH_CORES.has(String(s?.slug || '').toLowerCase())
+}
 
 async function load() {
   try {
@@ -79,6 +87,10 @@ const shown = computed(() => {
   if (!q) return list
   return list.filter((s) => [s.name, s.slug, s.host].some((v) => (v || '').toLowerCase().includes(q)))
 })
+const gameServers = computed(() => shown.value.filter((s) => !isTech(s)))
+const techServers = computed(() => shown.value.filter((s) => isTech(s)))
+const gameTotal = computed(() => servers.value.filter((s) => !isTech(s)).length)
+const techTotal = computed(() => servers.value.filter((s) => isTech(s)).length)
 const totals = computed(() => {
   const vals = Object.values(status.value)
   return {
@@ -161,6 +173,18 @@ async function onCreated(server) {
         </div>
       </div>
 
+      <div v-if="techTotal > 0" class="sv-cats">
+        <button type="button" class="sv-cat" :class="{ 'is-on': category === 'all' }" @click="category = 'all'">
+          Все <span>{{ servers.length }}</span>
+        </button>
+        <button type="button" class="sv-cat" :class="{ 'is-on': category === 'game' }" @click="category = 'game'">
+          Игровые <span>{{ gameTotal }}</span>
+        </button>
+        <button type="button" class="sv-cat" :class="{ 'is-on': category === 'tech' }" @click="category = 'tech'">
+          Технические <span>{{ techTotal }}</span>
+        </button>
+      </div>
+
       <div v-if="loading" class="sv-grid">
         <div v-for="n in 3" :key="n" class="adm-skel" style="height: 330px" />
       </div>
@@ -169,16 +193,41 @@ async function onCreated(server) {
         <div class="adm-empty__sub">Добавьте первый — он появится на сайте и в лаунчере</div>
       </div>
       <div v-else-if="!shown.length" class="adm-empty"><div class="adm-empty__title">Ничего не нашлось</div></div>
-      <div v-else class="sv-grid">
-        <ServerCard v-for="s in shown" :key="s.id" :server="s" :status="status[s.id]" :platform="platform" :busy="busy === s.id"
-                    @edit="open(s.slug)" @visibility="setVisibility(s, $event)" @maintenance="setMaintenance(s, $event)" @delete="remove(s)" @copy="copy" />
-      </div>
+      <template v-else>
+        <section v-if="(category === 'all' || category === 'game') && gameServers.length" class="sv-sec">
+          <div v-if="techTotal > 0" class="adm-label">Игровые серверы ({{ gameServers.length }})</div>
+          <div class="sv-grid">
+            <ServerCard v-for="s in gameServers" :key="s.id" :server="s" :status="status[s.id]" :platform="platform" :busy="busy === s.id"
+                        @edit="open(s.slug)" @visibility="setVisibility(s, $event)" @maintenance="setMaintenance(s, $event)" @delete="remove(s)" @copy="copy" />
+          </div>
+        </section>
+
+        <section v-if="(category === 'all' || category === 'tech') && techServers.length" class="sv-sec">
+          <div class="adm-label">Технические сервисы ({{ techServers.length }})</div>
+          <div class="sv-grid">
+            <ServerCard v-for="s in techServers" :key="s.id" :server="s" :status="status[s.id]" :platform="platform" :busy="busy === s.id"
+                        @edit="open(s.slug)" @visibility="setVisibility(s, $event)" @maintenance="setMaintenance(s, $event)" @delete="remove(s)" @copy="copy" />
+          </div>
+        </section>
+      </template>
     </template>
   </div>
 </template>
 
 <style scoped>
 .sv-page { max-width: 1240px; }
-.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
+.sv-cats { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.sv-cat {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.44rem 0.85rem; border-radius: 11px;
+  border: 1px solid var(--adm-line); background: rgba(255, 255, 255, 0.04);
+  color: var(--adm-mut); font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.sv-cat:hover { border-color: var(--adm-line-strong); color: var(--adm-text); }
+.sv-cat.is-on { background: var(--adm-acc-soft); border-color: var(--adm-acc-line); color: #fff; }
+.sv-cat span { font-family: var(--adm-mono); font-size: 0.7rem; opacity: 0.75; }
+.sv-sec { display: flex; flex-direction: column; gap: 0.25rem; }
+.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 1rem; align-items: start; }
 .sv-search { width: 14rem; }
 </style>
