@@ -2,10 +2,11 @@
 // Публичный статус сервера: /status/<slug>. Без входа, RU/EN, обновляется каждые 30 с.
 // ?embed=1 — компактный виджет для iframe на сайте партнёра (?theme=light, ?lang=en).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiRequest } from '../services/apiBase'
 import { setLocale } from '../i18n'
+import { worldBannerUrl, worldIconUrl } from '../data/worldVisuals'
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -103,6 +104,11 @@ const ticks = computed(() => {
   return out
 })
 
+const isEn = computed(() => String(locale.value || '').startsWith('en'))
+const serverBanner = computed(() => data.value?.banner_url || (data.value ? worldBannerUrl(data.value) : ''))
+const serverIcon = computed(() => data.value?.icon_url || (data.value ? worldIconUrl(data.value) : ''))
+function toggleLang() { setLocale(isEn.value ? 'ru' : 'en') }
+
 async function copyAddress() {
   try {
     await navigator.clipboard.writeText(data.value.address)
@@ -139,13 +145,23 @@ async function copyAddress() {
       </div>
     </a>
 
-    <!-- Полная страница -->
+    <!-- Полная страница (Obsidian Bento v3 — единый стиль с /status) -->
     <main v-else class="st-page">
+      <nav class="st-top">
+        <RouterLink to="/status" class="st-pill-btn">
+          ← {{ isEn ? 'All servers' : 'Все серверы' }}
+        </RouterLink>
+        <div class="st-top__r">
+          <button type="button" class="st-pill-btn" @click="toggleLang">{{ isEn ? 'RU' : 'EN' }}</button>
+          <RouterLink to="/" class="st-pill-btn st-pill-btn--acc">{{ isEn ? 'Main site' : 'На сайт' }}</RouterLink>
+        </div>
+      </nav>
+
       <header class="st-hero">
-        <div class="st-hero__bg" :style="data.banner_url ? { backgroundImage: `url(${data.banner_url})` } : null" />
+        <div class="st-hero__bg" :style="serverBanner ? { backgroundImage: `url(${serverBanner})` } : null" />
         <div class="st-hero__shade" />
         <div class="st-hero__body">
-          <img v-if="data.icon_url" :src="data.icon_url" alt="" class="st-hero__icon" />
+          <img v-if="serverIcon" :src="serverIcon" alt="" class="st-hero__icon" />
           <div class="st-hero__text">
             <div class="st-kicker">{{ t('statusPage.title') }}</div>
             <h1 class="st-hero__name">{{ data.name }}</h1>
@@ -171,7 +187,7 @@ async function copyAddress() {
           <div class="st-fact__label">{{ t('statusPage.version') }}</div>
           <div class="st-fact__value">{{ data.mc_version || '—' }}</div>
         </div>
-        <div v-if="data.address" class="st-fact st-fact--addr">
+        <div v-if="data.address" class="st-fact">
           <div class="st-fact__label">{{ t('statusPage.address') }}</div>
           <button class="st-addr" :title="t('statusPage.copy')" @click="copyAddress">
             <code>{{ data.address }}</code><span>{{ copied ? t('statusPage.copied') : t('statusPage.copy') }}</span>
@@ -179,53 +195,55 @@ async function copyAddress() {
         </div>
       </section>
 
-      <section class="st-card">
-        <div class="st-card__head">
-          <h2>{{ t('statusPage.uptime') }}</h2>
-          <span v-if="data.grade" class="st-grade" :title="t('statusPage.grade')">{{ data.grade }}</span>
-        </div>
-        <div class="st-uptime">
-          <div v-for="u in [['day', data.uptime_24h], ['week', data.uptime_7d], ['month', data.uptime_30d]]" :key="u[0]" class="st-up">
-            <div class="st-up__value" :class="u[1] == null ? '' : `st-up--${barKind(u[1])}`">{{ pct(u[1]) }}</div>
-            <div class="st-muted">{{ t(`statusPage.${u[0]}`) }}</div>
+      <div class="st-bento" :class="{ 'st-bento--single': !hasSeries }">
+        <section class="st-card">
+          <div class="st-card__head">
+            <h2>{{ t('statusPage.uptime') }}</h2>
+            <span v-if="data.grade" class="st-grade" :title="t('statusPage.grade')">{{ data.grade }}</span>
           </div>
-        </div>
-        <div class="st-bars-head">
-          <span>{{ t('statusPage.bars') }}</span>
-          <span class="st-muted">{{ hoverBar ? `${fmtDay(hoverBar.day)} — ${hoverBar.uptime == null ? t('statusPage.noData') : pct(hoverBar.uptime)}` : t('statusPage.barsHint') }}</span>
-        </div>
-        <div class="st-bars" @mouseleave="hoverBar = null">
-          <span v-for="b in bars" :key="b.day" class="st-bar" :class="[`st-bar--${b.kind}`, { 'st-bar--hover': hoverBar?.day === b.day }]"
-                :title="`${fmtDay(b.day)}: ${b.uptime == null ? t('statusPage.noData') : pct(b.uptime)}`" @mouseenter="hoverBar = b" />
-        </div>
-        <div class="st-legend">
-          <span><i class="st-bar st-bar--good" />{{ t('statusPage.good') }}</span>
-          <span><i class="st-bar st-bar--partial" />{{ t('statusPage.partial') }}</span>
-          <span><i class="st-bar st-bar--bad" />{{ t('statusPage.bad') }}</span>
-          <span><i class="st-bar st-bar--empty" />{{ t('statusPage.empty') }}</span>
-        </div>
-      </section>
+          <div class="st-uptime">
+            <div v-for="u in [['day', data.uptime_24h], ['week', data.uptime_7d], ['month', data.uptime_30d]]" :key="u[0]" class="st-up">
+              <div class="st-up__value" :class="u[1] == null ? '' : `st-up--${barKind(u[1])}`">{{ pct(u[1]) }}</div>
+              <div class="st-muted">{{ t(`statusPage.${u[0]}`) }}</div>
+            </div>
+          </div>
+          <div class="st-bars-head">
+            <span>{{ t('statusPage.bars') }}</span>
+            <span class="st-muted">{{ hoverBar ? `${fmtDay(hoverBar.day)} — ${hoverBar.uptime == null ? t('statusPage.noData') : pct(hoverBar.uptime)}` : t('statusPage.barsHint') }}</span>
+          </div>
+          <div class="st-bars" @mouseleave="hoverBar = null">
+            <span v-for="b in bars" :key="b.day" class="st-bar" :class="[`st-bar--${b.kind}`, { 'st-bar--hover': hoverBar?.day === b.day }]"
+                  :title="`${fmtDay(b.day)}: ${b.uptime == null ? t('statusPage.noData') : pct(b.uptime)}`" @mouseenter="hoverBar = b" />
+          </div>
+          <div class="st-legend">
+            <span><i class="st-bar st-bar--good" />{{ t('statusPage.good') }}</span>
+            <span><i class="st-bar st-bar--partial" />{{ t('statusPage.partial') }}</span>
+            <span><i class="st-bar st-bar--bad" />{{ t('statusPage.bad') }}</span>
+            <span><i class="st-bar st-bar--empty" />{{ t('statusPage.empty') }}</span>
+          </div>
+        </section>
 
-      <section v-if="hasSeries" class="st-card">
-        <div class="st-card__head">
-          <h2>{{ t('statusPage.chart') }}</h2>
-          <span class="st-muted">
-            <template v-if="hp"><b class="st-strong">{{ fmtT(hp.t) }}</b> · {{ hp.online ?? '—' }}</template>
-            <template v-else-if="data.peak_24h != null">{{ t('statusPage.peak') }}: {{ data.peak_24h }}</template>
-          </span>
-        </div>
-        <svg :viewBox="`0 0 ${W} ${H}`" class="st-chart" @mousemove="move" @mouseleave="hover = null">
-          <line v-for="v in [0, maxY / 2, maxY]" :key="v" :x1="P.l" :x2="W - P.r" :y1="py(v)" :y2="py(v)" class="st-grid" />
-          <text v-for="v in [0, maxY / 2, maxY]" :key="`y${v}`" :x="P.l - 6" :y="py(v) + 3" text-anchor="end" class="st-axis">{{ Math.round(v) }}</text>
-          <text v-for="tk in ticks" :key="tk.x" :x="tk.x" :y="H - 5" text-anchor="middle" class="st-axis">{{ tk.label }}</text>
-          <path :d="areaPath" class="st-area" />
-          <path :d="linePath" class="st-line" />
-          <template v-if="hp">
-            <line :x1="px(hover)" :x2="px(hover)" :y1="P.t" :y2="H - P.b" class="st-cross" />
-            <circle v-if="hp.online != null" :cx="px(hover)" :cy="py(hp.online)" r="4" class="st-dot" />
-          </template>
-        </svg>
-      </section>
+        <section v-if="hasSeries" class="st-card">
+          <div class="st-card__head">
+            <h2>{{ t('statusPage.chart') }}</h2>
+            <span class="st-muted">
+              <template v-if="hp"><b class="st-strong">{{ fmtT(hp.t) }}</b> · {{ hp.online ?? '—' }}</template>
+              <template v-else-if="data.peak_24h != null">{{ t('statusPage.peak') }}: {{ data.peak_24h }}</template>
+            </span>
+          </div>
+          <svg :viewBox="`0 0 ${W} ${H}`" class="st-chart" @mousemove="move" @mouseleave="hover = null">
+            <line v-for="v in [0, maxY / 2, maxY]" :key="v" :x1="P.l" :x2="W - P.r" :y1="py(v)" :y2="py(v)" class="st-grid" />
+            <text v-for="v in [0, maxY / 2, maxY]" :key="`y${v}`" :x="P.l - 6" :y="py(v) + 3" text-anchor="end" class="st-axis">{{ Math.round(v) }}</text>
+            <text v-for="tk in ticks" :key="tk.x" :x="tk.x" :y="H - 5" text-anchor="middle" class="st-axis">{{ tk.label }}</text>
+            <path :d="areaPath" class="st-area" />
+            <path :d="linePath" class="st-line" />
+            <template v-if="hp">
+              <line :x1="px(hover)" :x2="px(hover)" :y1="P.t" :y2="H - P.b" class="st-cross" />
+              <circle v-if="hp.online != null" :cx="px(hover)" :cy="py(hp.online)" r="4" class="st-dot" />
+            </template>
+          </svg>
+        </section>
+      </div>
 
       <section class="st-card">
         <div class="st-card__head"><h2>{{ t('statusPage.incidents') }}</h2></div>
@@ -249,11 +267,17 @@ async function copyAddress() {
 
 <style scoped>
 .st {
-  --st-bg: #0a0d18; --st-card: rgba(19, 25, 43, 0.85); --st-line: rgba(148, 163, 184, 0.14);
-  --st-text: #eef2ff; --st-dim: #94a3c4; --st-faint: #66728f; --st-acc: #8b5cf6;
-  --st-good: #22c55e; --st-partial: #eab308; --st-bad: #ef4444; --st-empty: rgba(148, 163, 184, 0.22);
-  min-height: 100vh; background: radial-gradient(1200px 500px at 50% -10%, rgba(139, 92, 246, 0.16), transparent), var(--st-bg);
-  color: var(--st-text); font-family: inherit;
+  --st-bg: #040509;
+  --st-card: linear-gradient(180deg, rgba(24, 29, 46, 0.86), rgba(13, 16, 28, 0.94));
+  --st-line: rgba(255, 255, 255, 0.11);
+  --st-text: #f8fafc; --st-dim: #94a3b8; --st-faint: #64748b; --st-acc: #8b5cf6;
+  --st-good: #10b981; --st-partial: #f59e0b; --st-bad: #ef4444; --st-empty: rgba(148, 163, 184, 0.16);
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 460px at 50% -10%, color-mix(in srgb, var(--st-acc) 22%, transparent), transparent 64%),
+    var(--st-bg);
+  color: var(--st-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 .st--light {
   --st-bg: #f6f7fb; --st-card: #ffffff; --st-line: rgba(15, 23, 42, 0.1);
@@ -261,66 +285,85 @@ async function copyAddress() {
   background: var(--st-bg);
 }
 .st--embed { min-height: 0; background: transparent; }
-.st-muted { color: var(--st-dim); font-size: 0.85rem; }
+.st-muted { color: var(--st-dim); font-size: 0.84rem; }
 .st-strong { color: var(--st-text); }
 .st-warn { color: var(--st-partial); }
 .st-btn { margin-top: 0.8rem; padding: 0.5rem 1rem; border-radius: 10px; border: 1px solid var(--st-line); background: var(--st-card); color: var(--st-text); cursor: pointer; }
 .st-msg { max-width: 30rem; margin: 0 auto; padding: 6rem 1rem; text-align: center; }
 .st--embed .st-msg { padding: 1rem; }
 .st-msg__title { font-size: 1.2rem; font-weight: 800; margin-bottom: 0.4rem; }
-.st-skel { height: 320px; max-width: 880px; margin: 2rem auto; border-radius: 20px; background: var(--st-card); opacity: 0.5; animation: st-pulse 1.4s ease-in-out infinite; }
+.st-skel { height: 320px; max-width: 1180px; margin: 2rem auto; border-radius: 20px; background: var(--st-card); opacity: 0.5; animation: st-pulse 1.4s ease-in-out infinite; }
 .st--embed .st-skel { height: 96px; margin: 0; }
 @keyframes st-pulse { 50% { opacity: 0.25; } }
 
-.st-page { max-width: 880px; margin: 0 auto; padding: 1.5rem 16px 3rem; display: flex; flex-direction: column; gap: 1rem; }
+.st-page { max-width: 1180px; margin: 0 auto; padding: 1.4rem 1.25rem 3.5rem; display: flex; flex-direction: column; gap: 1.15rem; }
 
-.st-hero { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--st-line); min-height: 190px; display: flex; align-items: flex-end; }
+.st-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.st-top__r { display: flex; align-items: center; gap: 0.5rem; }
+.st-pill-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.48rem 0.92rem; border-radius: 11px;
+  border: 1px solid var(--st-line); background: rgba(255, 255, 255, 0.05);
+  color: var(--st-text); font-size: 0.8rem; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.st-pill-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.24); }
+.st-pill-btn--acc {
+  background: color-mix(in srgb, var(--st-acc) 20%, transparent);
+  border-color: color-mix(in srgb, var(--st-acc) 48%, transparent);
+  color: #fff;
+}
+
+.st-hero { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--st-line); min-height: 220px; display: flex; align-items: flex-end; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 46px rgba(0, 0, 0, 0.48); }
 .st-hero__bg { position: absolute; inset: 0; background: linear-gradient(135deg, #241a5c, #12152b 60%, #0b0e1c); background-size: cover; background-position: center; }
-.st-hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 13, 24, 0.1), rgba(10, 13, 24, 0.85)); }
-.st-hero__body { position: relative; display: flex; align-items: flex-end; gap: 1rem; padding: 1.3rem; width: 100%; flex-wrap: wrap; }
-.st-hero__icon { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.15); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-.st-hero__text { flex: 1; min-width: 12rem; }
-.st-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #c4b5fd; }
-.st-hero__name { margin: 0.15rem 0 0; font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 900; color: #fff; }
-.st-hero__desc { margin: 0.3rem 0 0; color: #cbd5f5; font-size: 0.9rem; }
-.st-state { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.9rem; border-radius: 999px; font-weight: 800; font-size: 0.9rem; background: rgba(6, 9, 17, 0.7); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.1); color: #fff; }
+.st-hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 8, 16, 0.25) 0%, rgba(10, 13, 24, 0.92) 100%); }
+.st-hero__body { position: relative; display: flex; align-items: flex-end; gap: 1.15rem; padding: 1.5rem 1.65rem; width: 100%; flex-wrap: wrap; }
+.st-hero__icon { width: 76px; height: 76px; border-radius: 18px; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.18); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); }
+.st-hero__text { flex: 1; min-width: 14rem; }
+.st-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-acc); }
+.st-hero__name { margin: 0.15rem 0 0; font-size: clamp(1.5rem, 3.6vw, 2.2rem); font-weight: 900; letter-spacing: -0.025em; color: #fff; }
+.st-hero__desc { margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.9rem; max-width: 62ch; line-height: 1.45; }
+.st-state { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.52rem 1rem; border-radius: 999px; font-weight: 800; font-size: 0.88rem; background: rgba(8, 10, 18, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; }
 .st-state__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st-faint); }
-.st-state--up .st-state__dot { background: var(--st-good); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: st-ping 2s infinite; }
+.st-state--up .st-state__dot { background: var(--st-good); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); animation: st-ping 2s infinite; }
 .st-state--down .st-state__dot { background: var(--st-bad); }
 .st-state--maint .st-state__dot { background: var(--st-partial); }
-@keyframes st-ping { 70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+@keyframes st-ping { 70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
 
-.st-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 0.7rem; }
-.st-fact { padding: 0.85rem 1rem; border-radius: 16px; background: var(--st-card); border: 1px solid var(--st-line); min-width: 0; }
-.st-fact--addr { grid-column: span 2; }
-@media (max-width: 520px) { .st-fact--addr { grid-column: 1 / -1; } }
-.st-fact__label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--st-faint); font-weight: 700; }
-.st-fact__value { font-size: 1.5rem; font-weight: 900; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
+.st-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
+@media (max-width: 820px) { .st-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.st-fact { padding: 1rem 1.15rem; border-radius: 16px; background: var(--st-card); border: 1px solid var(--st-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); min-width: 0; }
+.st-fact__label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--st-dim); font-weight: 800; }
+.st-fact__value { font-family: ui-monospace, monospace; font-size: 1.5rem; font-weight: 850; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
 .st-fact__value small { font-size: 0.85rem; color: var(--st-dim); font-weight: 600; }
-.st-addr { margin-top: 0.3rem; display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px dashed var(--st-line); background: transparent; color: var(--st-text); cursor: pointer; text-align: left; }
-.st-addr code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; font-weight: 700; }
-.st-addr span { font-size: 0.75rem; color: var(--st-acc); font-weight: 700; white-space: nowrap; }
+.st-addr { margin-top: 0.3rem; display: flex; align-items: center; gap: 0.55rem; width: 100%; padding: 0.42rem 0.62rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: var(--st-text); cursor: pointer; text-align: left; transition: border-color 0.15s; }
+.st-addr code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 700; }
+.st-addr span { font-size: 0.72rem; color: var(--st-acc); font-weight: 700; white-space: nowrap; }
 .st-addr:hover { border-color: var(--st-acc); }
 
-.st-card { padding: 1rem 1.1rem 1.1rem; border-radius: 18px; background: var(--st-card); border: 1px solid var(--st-line); }
-.st-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; }
-.st-card__head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
+.st-bento { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.1rem; align-items: stretch; }
+.st-bento--single { grid-template-columns: 1fr; }
+@media (max-width: 920px) { .st-bento { grid-template-columns: 1fr; } }
+
+.st-card { padding: 1.25rem 1.35rem; border-radius: 20px; background: var(--st-card); border: 1px solid var(--st-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 14px 36px rgba(0, 0, 0, 0.36); display: flex; flex-direction: column; }
+.st-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.9rem; }
+.st-card__head h2 { margin: 0; font-size: 1.02rem; font-weight: 850; letter-spacing: -0.015em; }
 .st-grade { font-weight: 900; font-size: 0.85rem; padding: 0.15rem 0.55rem; border-radius: 8px; color: var(--st-good); border: 1px solid color-mix(in srgb, var(--st-good) 45%, transparent); }
-.st-uptime { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-bottom: 1rem; }
-.st-up { text-align: center; padding: 0.6rem; border-radius: 12px; background: color-mix(in srgb, var(--st-text) 4%, transparent); }
-.st-up__value { font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.st-uptime { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65rem; margin-bottom: 1.1rem; }
+.st-up { text-align: center; padding: 0.7rem 0.6rem; border-radius: 13px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06); }
+.st-up__value { font-family: ui-monospace, monospace; font-size: 1.38rem; font-weight: 850; font-variant-numeric: tabular-nums; }
 .st-up--good { color: var(--st-good); }
 .st-up--partial { color: var(--st-partial); }
 .st-up--bad { color: var(--st-bad); }
-.st-bars-head { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.4rem; flex-wrap: wrap; }
+.st-bars-head { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.82rem; font-weight: 700; margin-bottom: 0.45rem; flex-wrap: wrap; }
 .st-bars, .sw-bars { display: flex; gap: 3px; }
 .st-bars { height: 38px; }
-.st-bar { flex: 1; border-radius: 3px; background: var(--st-empty); transition: transform 0.12s; display: inline-block; }
-.st-bars .st-bar:hover, .st-bar--hover { transform: scaleY(1.12); }
+.st-bar { flex: 1; border-radius: 4px; background: var(--st-empty); transition: transform 0.12s, filter 0.12s; display: inline-block; }
+.st-bars .st-bar:hover, .st-bar--hover { transform: scaleY(1.12); filter: brightness(1.18); }
 .st-bar--good { background: var(--st-good); }
 .st-bar--partial { background: var(--st-partial); }
 .st-bar--bad { background: var(--st-bad); }
-.st-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.7rem; font-size: 0.78rem; color: var(--st-dim); }
+.st-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.8rem; font-size: 0.76rem; color: var(--st-dim); }
 .st-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .st-legend .st-bar { flex: none; width: 10px; height: 10px; }
 
