@@ -178,8 +178,40 @@ function selectHotbarSlot(idx, withSound = false) {
   if (withSound) playSlotClick()
 }
 
-// ── Interactive Launcher Mockup state ──────────────────────────────────────
-const launcherOs = ref('win')
+// ── Interactive Launcher Mockup state & Smart Mobile/PC CTA ──────────────────
+const isLinuxDesktop = typeof navigator !== 'undefined' && /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent)
+const launcherOs = ref(isLinuxDesktop ? 'linux' : 'win')
+
+const isMobileDevice = ref(
+  typeof window !== 'undefined'
+    ? (window.innerWidth < 768 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''))
+    : false,
+)
+const pcLinkCopied = ref(false)
+function updateMobileFlag() {
+  if (typeof window === 'undefined') return
+  isMobileDevice.value = window.innerWidth < 768 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+}
+async function shareOrCopyPcLink() {
+  const url = `${window.location.origin}/#launcher`
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'VoidRP Launcher',
+        text: isEn.value ? 'Open on your PC to download the VoidRP Launcher' : 'Открой на компьютере, чтобы скачать лаунчер VoidRP',
+        url,
+      })
+      return
+    } catch {
+      // User cancelled or share unavailable — fallback to clipboard copy
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    pcLinkCopied.value = true
+    setTimeout(() => { pcLinkCopied.value = false }, 2200)
+  } catch { /* clipboard blocked */ }
+}
 
 // ── Interactive Battle Pass Preview tiers ──────────────────────────────────
 const activeBpTier = ref(2)
@@ -717,6 +749,7 @@ onMounted(async () => {
     initParallax()
   }
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('resize', updateMobileFlag)
 
   const slugAtStart = serverState.activeSlug
 
@@ -767,6 +800,7 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('voidrp:portal-breach', onPortalBreach)
   window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('resize', updateMobileFlag)
   fxCleanups.forEach((fn) => fn())
   fxCleanups = []
   statsObserver?.disconnect()
@@ -848,14 +882,24 @@ onUnmounted(() => {
 
           <p class="h-hero__desc h-in h-in-2">{{ t('hero.desc') }}</p>
 
-          <!-- Smart Auth-Aware Hero Actions -->
+          <!-- Smart Auth & Device-Aware Hero Actions -->
           <div class="h-hero__cta h-in h-in-3">
             <template v-if="!isAuthenticated">
               <RouterLink to="/register" class="h-btn-primary">
                 <span>{{ t('hero.createAccount') }}</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </RouterLink>
+              <button
+                v-if="isMobileDevice"
+                type="button"
+                class="h-btn-secondary"
+                @click="shareOrCopyPcLink"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>{{ pcLinkCopied ? (isEn ? 'Link copied ✓' : 'Ссылка скопирована ✓') : (isEn ? 'Send link to PC' : 'Ссылка для ПК') }}</span>
+              </button>
               <a
+                v-else
                 :href="siteConfig.launcherPortableUrl"
                 target="_blank"
                 rel="noreferrer"
@@ -867,7 +911,12 @@ onUnmounted(() => {
               </a>
             </template>
             <template v-else>
+              <RouterLink v-if="isMobileDevice" to="/profile" class="h-btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>{{ t('auth.profile') }}</span>
+              </RouterLink>
               <a
+                v-else
                 :href="siteConfig.launcherPortableUrl"
                 target="_blank"
                 rel="noreferrer"
@@ -877,7 +926,17 @@ onUnmounted(() => {
                 <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
                 <span>{{ t('hero.downloadLauncher') }}</span>
               </a>
-              <RouterLink to="/profile" class="h-btn-secondary">
+
+              <button
+                v-if="isMobileDevice"
+                type="button"
+                class="h-btn-secondary"
+                @click="shareOrCopyPcLink"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>{{ pcLinkCopied ? (isEn ? 'Link copied ✓' : 'Ссылка скопирована ✓') : (isEn ? 'Send link to PC' : 'Ссылка для ПК') }}</span>
+              </button>
+              <RouterLink v-else to="/profile" class="h-btn-secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 <span>{{ t('auth.profile') }}</span>
               </RouterLink>
@@ -1150,7 +1209,14 @@ onUnmounted(() => {
             </div>
             <h3 class="h-step__title">{{ t('steps.s2title') }}</h3>
             <p class="h-step__desc">{{ t('steps.s2desc') }}</p>
+            <button
+              v-if="isMobileDevice"
+              type="button"
+              class="h-step__link h-step__link--btn"
+              @click="shareOrCopyPcLink"
+            >{{ pcLinkCopied ? (isEn ? 'Link copied ✓' : 'Ссылка скопирована ✓') : (isEn ? 'Send link to PC →' : 'Отправить ссылку на ПК →') }}</button>
             <a
+              v-else
               :href="siteConfig.launcherPortableUrl"
               target="_blank"
               rel="noreferrer"
@@ -1224,7 +1290,7 @@ onUnmounted(() => {
     </section>
 
     <!-- ═══════════════════════ 6. INTERACTIVE LAUNCHER SHOWCASE ═══════════════════════ -->
-    <section class="h-sec">
+    <section id="launcher" class="h-sec">
       <div class="container-shell">
         <div class="h-launcher void-corners" data-reveal>
           <span class="vc-tl" aria-hidden="true" /><span class="vc-br" aria-hidden="true" />
@@ -1309,7 +1375,17 @@ onUnmounted(() => {
                   <div class="h-lwin__track"><div class="h-lwin__track-fill" /></div>
                 </div>
 
+                <button
+                  v-if="isMobileDevice"
+                  type="button"
+                  class="h-btn-primary h-launcher__btn"
+                  @click="shareOrCopyPcLink"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  <span>{{ pcLinkCopied ? (isEn ? 'Copied — open on PC ✓' : 'Скопировано — открой на ПК ✓') : (isEn ? 'Send download link to PC' : 'Отправить ссылку на ПК') }}</span>
+                </button>
                 <a
+                  v-else
                   :href="siteConfig.launcherPortableUrl"
                   target="_blank"
                   rel="noreferrer"
@@ -1317,8 +1393,11 @@ onUnmounted(() => {
                   @click="trackLauncherDownload"
                 >
                   <svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                  <span>{{ t('launcher.download') }}</span>
+                  <span>{{ t('launcher.download') }} ({{ launcherOs === 'win' ? 'Windows' : 'Linux' }})</span>
                 </a>
+                <p v-if="isMobileDevice" class="h-launcher__note" style="margin-top:0.4rem">
+                  {{ isEn ? 'PC launcher for Windows & Linux. Open this link on your computer to play.' : 'Лаунчер работает только на ПК (Windows / Linux). Отправь ссылку себе, чтобы открыть на компьютере.' }}
+                </p>
 
                 <p v-if="!isAuthenticated" class="h-launcher__note">
                   {{ t('launcher.needAccount') }}
@@ -2314,7 +2393,19 @@ onUnmounted(() => {
   font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--acc-pale);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  max-width: calc(100vw - 2rem);
 }
+@media (max-width: 640px) {
+  .h-hero__eyebrow {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    padding: 0.34rem 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.h-step__link--btn { background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-align: left; }
 
 .h-news-flash {
   display: inline-flex; align-items: center; gap: 0.45rem;
