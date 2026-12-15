@@ -32,6 +32,33 @@ let methodChart = null
 // ── Helpers ────────────────────────────────────────────────────
 function fmt(n) { return Number(n).toLocaleString('ru') }
 
+function colorWithAlpha(color, alpha) {
+  const c = (color || '').trim()
+  const mHex = /^#([0-9a-f]{6})$/i.exec(c)
+  if (mHex) {
+    const n = parseInt(mHex[1], 16)
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+  }
+  const mRgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c)
+  if (mRgb) {
+    return `rgba(${mRgb[1]}, ${mRgb[2]}, ${mRgb[3]}, ${alpha})`
+  }
+  return `rgba(124, 58, 237, ${alpha})`
+}
+
+const avgCheck = computed(() => {
+  if (!stats.value?.total_payments) return 0
+  return Math.round((stats.value.total_revenue || 0) / stats.value.total_payments)
+})
+const monthShare = computed(() => {
+  if (!stats.value?.total_revenue) return 0
+  return Math.round(((stats.value.month_revenue || 0) / stats.value.total_revenue) * 100)
+})
+const paysPerBuyer = computed(() => {
+  if (!stats.value?.unique_buyers) return '0'
+  return ((stats.value.total_payments || 0) / stats.value.unique_buyers).toFixed(1)
+})
+
 // Акцент активного сервера — чтобы графики перекрашивались вместе с админкой
 function accColor() {
   const shell = document.querySelector('.adm-shell')
@@ -105,11 +132,11 @@ const CHART_DEFAULTS = {
   scales: {
     x: {
       grid: { color: 'rgba(255,255,255,0.04)' },
-      ticks: { color: '#475569', font: { size: 11 } },
+      ticks: { color: '#64748b', font: { size: 11 } },
     },
     y: {
       grid: { color: 'rgba(255,255,255,0.04)' },
-      ticks: { color: '#475569', font: { size: 11 } },
+      ticks: { color: '#64748b', font: { size: 11 } },
       beginAtZero: true,
     },
   },
@@ -177,10 +204,10 @@ async function renderCharts(pays) {
           {
             label: 'Выручка ₽',
             data: revData.revenue,
-            backgroundColor: acc + 'b3',
+            backgroundColor: colorWithAlpha(acc, 0.72),
             borderColor: acc,
             borderWidth: 1,
-            borderRadius: 5,
+            borderRadius: 6,
             hoverBackgroundColor: acc,
           },
           {
@@ -349,6 +376,7 @@ onUnmounted(destroyCharts)
           <div>
             <div class="adm-kpi__val">{{ fmt(stats.total_revenue) }} ₽</div>
             <div class="adm-kpi__label">Общая выручка</div>
+            <div v-if="avgCheck" class="adm-kpi__sub">ср. чек ≈ {{ fmt(avgCheck) }} ₽</div>
           </div>
         </div>
         <div class="adm-kpi">
@@ -358,6 +386,7 @@ onUnmounted(destroyCharts)
           <div>
             <div class="adm-kpi__val">{{ fmt(stats.month_revenue) }} ₽</div>
             <div class="adm-kpi__label">Выручка за месяц</div>
+            <div v-if="monthShare" class="adm-kpi__sub">{{ monthShare }}% от общей</div>
           </div>
         </div>
         <div class="adm-kpi">
@@ -385,6 +414,7 @@ onUnmounted(destroyCharts)
           <div>
             <div class="adm-kpi__val">{{ fmt(stats.unique_buyers) }}</div>
             <div class="adm-kpi__label">Уникальных покупателей</div>
+            <div v-if="stats.unique_buyers" class="adm-kpi__sub">{{ paysPerBuyer }} плат. / чел.</div>
           </div>
         </div>
         <div class="adm-kpi">
@@ -414,7 +444,7 @@ onUnmounted(destroyCharts)
           <h2 class="adm-label !mb-0">Выручка по дням</h2>
           <span class="text-xs d-faint">последние 100 платежей</span>
         </div>
-        <div class="relative h-52">
+        <div class="relative h-64">
           <canvas ref="revenueCanvas" />
           <div v-if="!allPayments.length" class="absolute inset-0 flex items-center justify-center text-xs d-faint">Нет данных</div>
         </div>
@@ -423,7 +453,7 @@ onUnmounted(destroyCharts)
       <!-- Method doughnut (1/3) -->
       <div class="adm-card p-4">
         <h2 class="adm-label mb-3">Методы оплаты</h2>
-        <div class="relative h-52">
+        <div class="relative h-64">
           <canvas ref="methodCanvas" />
           <div v-if="!allPayments.length" class="absolute inset-0 flex items-center justify-center text-xs d-faint">Нет данных</div>
         </div>
@@ -434,21 +464,19 @@ onUnmounted(destroyCharts)
     <!-- Products -->
     <div v-if="!overviewLoading && products.length">
       <h2 class="adm-label">Товары</h2>
-      <div class="adm-card overflow-hidden p-0">
-        <div class="d-divide">
-          <div v-for="p in products" :key="p.id" class="flex items-center gap-3 px-4 py-3 d-row">
-            <img v-if="p.image" :src="p.image" :alt="p.name" class="h-10 w-10 rounded-lg object-cover shrink-0 d-ph" />
-            <div v-else class="h-10 w-10 rounded-lg d-ph shrink-0 flex items-center justify-center">
-              <svg class="h-5 w-5 d-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold d-strong truncate">{{ p.name }}</p>
-              <p class="text-xs d-dim">ID: {{ p.id }}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="text-sm font-black d-strong">{{ fmt(p.price) }} ₽</div>
-              <div v-if="p.old_price && Number(p.old_price) > Number(p.price)" class="text-xs d-faint line-through">{{ fmt(p.old_price) }} ₽</div>
-            </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div v-for="p in products" :key="p.id" class="adm-card adm-card--hover flex items-center gap-3 px-4 py-3">
+          <img v-if="p.image" :src="p.image" :alt="p.name" class="h-11 w-11 rounded-xl object-cover shrink-0 d-ph" />
+          <div v-else class="h-11 w-11 rounded-xl d-ph shrink-0 flex items-center justify-center">
+            <svg class="h-5 w-5 d-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-bold d-strong truncate">{{ p.name }}</p>
+            <p class="text-xs d-dim adm-mono">ID: {{ p.id }}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-black adm-num" style="color: var(--adm-acc-text)">{{ fmt(p.price) }} ₽</div>
+            <div v-if="p.old_price && Number(p.old_price) > Number(p.price)" class="text-xs d-faint line-through adm-num">{{ fmt(p.old_price) }} ₽</div>
           </div>
         </div>
       </div>
