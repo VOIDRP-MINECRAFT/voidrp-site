@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
 import { Chart, registerables } from 'chart.js'
 import { authState } from '../../stores/authStore'
 import { getMetrikaFull } from '../../services/adminApi'
@@ -12,6 +12,7 @@ const days = ref(30)
 const loading = ref(true)
 const error = ref(null)
 const data = ref(null)
+const chartMetric = ref('all') // 'all' | 'visits' | 'users' | 'pageviews'
 
 let lineChart = null
 let devicesChart = null
@@ -31,6 +32,120 @@ async function load() {
   if (data.value) await nextTick(() => renderCharts())
 }
 
+const kpis = computed(() => {
+  if (!data.value) return null
+  const t = data.value.totals || {}
+  const byDay = data.value.by_day || []
+  const nDays = Math.max(byDay.length, 1)
+  const visits = t.visits || 0
+  const users = t.users || 0
+  const pageviews = t.pageviews || 0
+  const bounce = t.bounce_rate ?? 0
+
+  const avgVisitsDay = (visits / nDays).toFixed(1)
+  const visitsPerUser = users > 0 ? (visits / users).toFixed(2) : '0'
+  const depth = visits > 0 ? (pageviews / visits).toFixed(2) : '0'
+
+  let peak = null
+  for (const d of byDay) {
+    if (!peak || d.visits > peak.visits) peak = d
+  }
+  const peakLabel = peak
+    ? `${peak.date.split('-').reverse().slice(0, 2).join('.')}`
+    : '—'
+
+  return {
+    visits,
+    users,
+    pageviews,
+    bounce,
+    avgVisitsDay,
+    visitsPerUser,
+    depth,
+    peakVisits: peak ? peak.visits : 0,
+    peakLabel,
+  }
+})
+
+const totalSourceVisits = computed(() => {
+  if (!data.value?.sources?.length) return 0
+  return data.value.sources.reduce((s, x) => s + (x.visits || 0), 0)
+})
+
+const totalDeviceVisits = computed(() => {
+  if (!data.value?.devices?.length) return 0
+  return data.value.devices.reduce((s, x) => s + (x.visits || 0), 0)
+})
+
+const maxPageviews = computed(() => {
+  if (!data.value?.top_pages?.length) return 1
+  return Math.max(...data.value.top_pages.map(p => p.pageviews || 0), 1)
+})
+
+const insights = computed(() => {
+  if (!data.value || !kpis.value) return []
+  const list = []
+  const { bounce, depth, visits } = kpis.value
+
+  if (visits === 0) {
+    list.push({
+      level: 'info',
+      title: 'Нет трафика за выбранный период',
+      text: 'Проверь, что счётчик Метрики установлен на всех страницах и не блокируется.',
+    })
+    return list
+  }
+
+  if (bounce > 45) {
+    list.push({
+      level: 'high',
+      title: `Высокий показатель отказов (${bounce}%)`,
+      text: 'Почти половина посетителей уходит после первого экрана. Проверь скорость загрузки и первый экран главной.',
+    })
+  } else if (bounce < 25) {
+    list.push({
+      level: 'ok',
+      title: `Отличная вовлечённость (отказы ${bounce}%)`,
+      text: 'Посетители остаются на сайте и изучают контент.',
+    })
+  }
+
+  const mobile = (data.value.devices || []).find(d =>
+    /смартфон|mobile|телефон/i.test(d.name || d.key || '')
+  )
+  if (mobile && totalDeviceVisits.value > 0) {
+    const pct = Math.round((mobile.visits / totalDeviceVisits.value) * 100)
+    if (pct >= 40) {
+      list.push({
+        level: 'med',
+        title: `${pct}% трафика приходит со смартфонов`,
+        text: 'Убедись, что кнопка «Скачать лаунчер» и гайды удобно читаются на мобильных экранах.',
+      })
+    }
+  }
+
+  const topSrc = data.value.sources?.[0]
+  if (topSrc && totalSourceVisits.value > 0) {
+    const pct = Math.round((topSrc.visits / totalSourceVisits.value) * 100)
+    list.push({
+      level: 'info',
+      title: `Главный канал: ${topSrc.name} (${pct}%)`,
+      text: `За период принесло ${topSrc.visits.toLocaleString('ru')} визитов. Глубина просмотра — ${depth} стр./визит.`,
+    })
+  }
+
+  const badPage = (data.value.top_pages || []).find(p => p.pageviews >= 10 && p.bounce_rate >= 60)
+  if (badPage) {
+    list.push({
+      level: 'high',
+      title: `Проблемная страница: ${badPage.path}`,
+      text: `Отказы ${badPage.bounce_rate}% при ${badPage.pageviews} просмотрах — стоит проверить контент и CTA на этой странице.`,
+    })
+  }
+
+  return list.slice(0, 4)
+})
+
 function destroyCharts() {
   if (lineChart) { lineChart.destroy(); lineChart = null }
   if (devicesChart) { devicesChart.destroy(); devicesChart = null }
@@ -43,86 +158,101 @@ function renderCharts() {
   renderDevices()
 }
 
-// Акцент активного сервера — графики перекрашиваются вместе с админкой
 function accColor() {
   const shell = document.querySelector('.adm-shell')
   const v = shell ? getComputedStyle(shell).getPropertyValue('--adm-acc').trim() : ''
   return v || '#7c3aed'
 }
 
+function makeGradient(ctx, hex, alphaTop = 0.28) {
+  const g = ctx.createLinearGradient(0, 0, 0, 260)
+  g.addColorStop(0, hex + Math.round(alphaTop * 255).toString(16).padStart(2, '0'))
+  g.addColorStop(1, hex + '00')
+  return g
+}
+
 function renderLine() {
-  if (!lineCanvas.value) return
+  if (!lineCanvas.value || !data.value) return
+  if (lineChart) { lineChart.destroy(); lineChart = null }
   const acc = accColor()
-  const byDay = data.value.by_day
+  const byDay = data.value.by_day || []
   const labels = byDay.map(d => {
     const [, m, day] = d.date.split('-')
     return `${day}.${m}`
   })
+  const ctx = lineCanvas.value.getContext('2d')
+
+  const allSets = [
+    {
+      key: 'visits',
+      label: 'Визиты',
+      data: byDay.map(d => d.visits),
+      borderColor: acc,
+      backgroundColor: makeGradient(ctx, acc, 0.25),
+      borderWidth: 2.5,
+      pointRadius: byDay.length > 45 ? 0 : 3,
+      pointHoverRadius: 5,
+      tension: 0.35,
+      fill: true,
+    },
+    {
+      key: 'users',
+      label: 'Посетители',
+      data: byDay.map(d => d.users),
+      borderColor: '#06b6d4',
+      backgroundColor: makeGradient(ctx, '#06b6d4', 0.16),
+      borderWidth: 2,
+      pointRadius: byDay.length > 45 ? 0 : 3,
+      pointHoverRadius: 5,
+      tension: 0.35,
+      fill: true,
+    },
+    {
+      key: 'pageviews',
+      label: 'Просмотры',
+      data: byDay.map(d => d.pageviews),
+      borderColor: '#22c55e',
+      backgroundColor: makeGradient(ctx, '#22c55e', 0.12),
+      borderWidth: 2,
+      pointRadius: byDay.length > 45 ? 0 : 3,
+      pointHoverRadius: 5,
+      tension: 0.35,
+      fill: true,
+    },
+  ]
+
+  const datasets = chartMetric.value === 'all'
+    ? allSets
+    : allSets.filter(s => s.key === chartMetric.value)
+
   lineChart = new Chart(lineCanvas.value, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: 'Визиты',
-          data: byDay.map(d => d.visits),
-          borderColor: acc,
-          backgroundColor: acc + '14',
-          borderWidth: 2,
-          pointRadius: byDay.length > 60 ? 0 : 3,
-          pointHoverRadius: 5,
-          tension: 0.4,
-          fill: true,
-        },
-        {
-          label: 'Посетители',
-          data: byDay.map(d => d.users),
-          borderColor: '#06b6d4',
-          backgroundColor: 'rgba(6,182,212,0.06)',
-          borderWidth: 2,
-          pointRadius: byDay.length > 60 ? 0 : 3,
-          pointHoverRadius: 5,
-          tension: 0.4,
-          fill: true,
-        },
-        {
-          label: 'Просмотры',
-          data: byDay.map(d => d.pageviews),
-          borderColor: '#22c55e',
-          backgroundColor: 'rgba(34,197,94,0.05)',
-          borderWidth: 2,
-          pointRadius: byDay.length > 60 ? 0 : 3,
-          pointHoverRadius: 5,
-          tension: 0.4,
-          fill: true,
-        },
-      ],
-    },
+    data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
-          labels: { color: '#64748b', font: { size: 12, weight: '700' }, boxWidth: 12, padding: 20 },
+          labels: { color: '#94a3b8', font: { size: 12, weight: '700' }, boxWidth: 12, padding: 18 },
         },
         tooltip: {
           backgroundColor: '#0d1422',
-          borderColor: 'rgba(255,255,255,0.08)',
+          borderColor: 'rgba(255,255,255,0.1)',
           borderWidth: 1,
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
+          titleColor: '#f1f5f9',
+          bodyColor: '#cbd5e1',
           padding: 12,
         },
       },
       scales: {
         x: {
           grid: { color: 'rgba(255,255,255,0.04)' },
-          ticks: { color: '#334155', font: { size: 11 }, maxTicksLimit: 15 },
+          ticks: { color: '#64748b', font: { size: 11 }, maxTicksLimit: 15 },
         },
         y: {
           grid: { color: 'rgba(255,255,255,0.04)' },
-          ticks: { color: '#334155', font: { size: 11 } },
+          ticks: { color: '#64748b', font: { size: 11 } },
           beginAtZero: true,
         },
       },
@@ -131,7 +261,7 @@ function renderLine() {
 }
 
 function renderDevices() {
-  if (!devicesCanvas.value || !data.value.devices.length) return
+  if (!devicesCanvas.value || !data.value?.devices?.length) return
   const COLORS = [accColor(), '#06b6d4', '#22c55e', '#f97316']
   devicesChart = new Chart(devicesCanvas.value, {
     type: 'doughnut',
@@ -140,7 +270,7 @@ function renderDevices() {
       datasets: [{
         data: data.value.devices.map(d => d.visits),
         backgroundColor: COLORS,
-        borderColor: '#070b14',
+        borderColor: '#0b101d',
         borderWidth: 3,
         hoverOffset: 6,
       }],
@@ -150,17 +280,14 @@ function renderDevices() {
       maintainAspectRatio: false,
       cutout: '72%',
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { color: '#64748b', font: { size: 12, weight: '700' }, boxWidth: 12, padding: 16 },
-        },
+        legend: { display: false },
         tooltip: {
           backgroundColor: '#0d1422',
-          borderColor: 'rgba(255,255,255,0.08)',
+          borderColor: 'rgba(255,255,255,0.1)',
           borderWidth: 1,
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
-          padding: 12,
+          titleColor: '#f1f5f9',
+          bodyColor: '#cbd5e1',
+          padding: 10,
           callbacks: {
             label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString('ru')} визитов`,
           },
@@ -177,6 +304,11 @@ function formatDuration(secs) {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+function pctOf(val, total) {
+  if (!total) return '0%'
+  return Math.round((val / total) * 100) + '%'
+}
+
 function sourceIcon(key) {
   const icons = {
     organic: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
@@ -190,7 +322,6 @@ function sourceIcon(key) {
 
 const SOURCE_COLORS = {
   organic: '#22c55e',
-  // «Прямые заходы» — цветом сервера, как и основной график
   get direct() { return accColor() },
   referral: '#06b6d4',
   social: '#f97316',
@@ -201,6 +332,7 @@ const SOURCE_COLORS = {
 }
 
 watch(days, load)
+watch(chartMetric, () => nextTick(renderLine))
 onMounted(load)
 onUnmounted(destroyCharts)
 </script>
@@ -211,7 +343,7 @@ onUnmounted(destroyCharts)
     <div class="adm-page__head">
       <div>
         <h1 class="adm-title">Яндекс.Метрика</h1>
-        <p class="adm-sub" v-if="data">{{ data.period.date1 }} — {{ data.period.date2 }}</p>
+        <p class="adm-sub" v-if="data">Период: {{ data.period.date1 }} — {{ data.period.date2 }}</p>
       </div>
       <div class="adm-head-actions">
         <div class="adm-tabs">
@@ -235,43 +367,63 @@ onUnmounted(destroyCharts)
       <div class="adm-skel skel--bottom" />
     </template>
 
-    <template v-else-if="data">
-      <!-- Totals -->
+    <template v-else-if="data && kpis">
+      <!-- KPI strip -->
       <div class="totals">
         <div class="total-card">
           <div class="total-card__label">Визиты</div>
-          <div class="total-card__value">{{ data.totals.visits.toLocaleString('ru') }}</div>
+          <div class="total-card__value">{{ kpis.visits.toLocaleString('ru') }}</div>
+          <div class="total-card__sub">≈ {{ kpis.avgVisitsDay }} в день</div>
           <div class="total-card__icon total-card__icon--violet">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           </div>
         </div>
         <div class="total-card">
           <div class="total-card__label">Посетители</div>
-          <div class="total-card__value">{{ data.totals.users.toLocaleString('ru') }}</div>
+          <div class="total-card__value">{{ kpis.users.toLocaleString('ru') }}</div>
+          <div class="total-card__sub">{{ kpis.visitsPerUser }} визита / чел.</div>
           <div class="total-card__icon total-card__icon--cyan">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
           </div>
         </div>
         <div class="total-card">
-          <div class="total-card__label">Просмотры страниц</div>
-          <div class="total-card__value">{{ data.totals.pageviews.toLocaleString('ru') }}</div>
+          <div class="total-card__label">Просмотры</div>
+          <div class="total-card__value">{{ kpis.pageviews.toLocaleString('ru') }}</div>
+          <div class="total-card__sub">глубина {{ kpis.depth }} стр.</div>
           <div class="total-card__icon total-card__icon--green">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           </div>
         </div>
         <div class="total-card">
           <div class="total-card__label">Отказы</div>
-          <div class="total-card__value">{{ data.totals.bounce_rate }}%</div>
+          <div class="total-card__value" :class="kpis.bounce > 50 ? 'val--bad' : kpis.bounce < 25 ? 'val--good' : ''">
+            {{ kpis.bounce }}%
+          </div>
+          <div class="total-card__sub">{{ kpis.bounce > 50 ? 'выше нормы' : kpis.bounce < 25 ? 'отлично' : 'в норме' }}</div>
           <div class="total-card__icon total-card__icon--orange">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+          </div>
+        </div>
+        <div class="total-card">
+          <div class="total-card__label">Пиковый день</div>
+          <div class="total-card__value">{{ kpis.peakVisits.toLocaleString('ru') }}</div>
+          <div class="total-card__sub">дата: {{ kpis.peakLabel }}</div>
+          <div class="total-card__icon total-card__icon--pink">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </div>
         </div>
       </div>
 
       <!-- Line chart -->
       <div class="panel">
-        <div class="panel__head">
+        <div class="panel__head panel__head--between">
           <span class="panel__title">Динамика посещаемости</span>
+          <div class="adm-tabs adm-tabs--sm">
+            <button class="adm-tab" :class="{ 'adm-tab--active': chartMetric === 'all' }" @click="chartMetric = 'all'">Все</button>
+            <button class="adm-tab" :class="{ 'adm-tab--active': chartMetric === 'visits' }" @click="chartMetric = 'visits'">Визиты</button>
+            <button class="adm-tab" :class="{ 'adm-tab--active': chartMetric === 'users' }" @click="chartMetric = 'users'">Посетители</button>
+            <button class="adm-tab" :class="{ 'adm-tab--active': chartMetric === 'pageviews' }" @click="chartMetric = 'pageviews'">Просмотры</button>
+          </div>
         </div>
         <div class="chart-wrap">
           <canvas ref="lineCanvas" />
@@ -284,6 +436,7 @@ onUnmounted(destroyCharts)
         <div class="panel">
           <div class="panel__head">
             <span class="panel__title">Источники трафика</span>
+            <span class="panel__badge" v-if="totalSourceVisits">{{ totalSourceVisits.toLocaleString('ru') }}</span>
           </div>
           <div class="sources">
             <div v-for="src in data.sources" :key="src.key" class="source-row">
@@ -298,6 +451,7 @@ onUnmounted(destroyCharts)
                   }"
                 />
               </div>
+              <div class="source-row__pct">{{ pctOf(src.visits, totalSourceVisits) }}</div>
               <div class="source-row__visits">{{ src.visits.toLocaleString('ru') }}</div>
             </div>
             <div v-if="!data.sources.length" class="no-data">Нет данных</div>
@@ -312,15 +466,33 @@ onUnmounted(destroyCharts)
           <div class="devices-wrap">
             <div class="devices-chart">
               <canvas ref="devicesCanvas" />
+              <div class="devices-chart__center" v-if="totalDeviceVisits">
+                <div class="devices-chart__num">{{ totalDeviceVisits.toLocaleString('ru') }}</div>
+                <div class="devices-chart__lbl">визитов</div>
+              </div>
             </div>
             <div class="devices-list">
               <div v-for="(dev, i) in data.devices" :key="dev.key" class="devices-list__row">
                 <span class="devices-list__dot" :style="{ background: [accColor(),'#06b6d4','#22c55e','#f97316'][i] }" />
                 <span class="devices-list__name">{{ dev.name }}</span>
+                <span class="devices-list__pct">{{ pctOf(dev.visits, totalDeviceVisits) }}</span>
                 <span class="devices-list__val">{{ dev.visits.toLocaleString('ru') }}</span>
               </div>
               <div v-if="!data.devices.length" class="no-data">Нет данных</div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Insights -->
+      <div class="panel" v-if="insights.length">
+        <div class="panel__head">
+          <span class="panel__title">Выводы и рекомендации</span>
+        </div>
+        <div class="insights-grid">
+          <div v-for="(ins, idx) in insights" :key="idx" class="insight-card" :class="'insight-card--' + ins.level">
+            <div class="insight-card__title">{{ ins.title }}</div>
+            <div class="insight-card__text">{{ ins.text }}</div>
           </div>
         </div>
       </div>
@@ -345,8 +517,13 @@ onUnmounted(destroyCharts)
             <tbody>
               <tr v-for="(page, i) in data.top_pages" :key="page.path">
                 <td class="tbl__num">{{ i + 1 }}</td>
-                <td class="tbl__path">{{ page.path }}</td>
-                <td class="tbl__views">{{ page.pageviews.toLocaleString('ru') }}</td>
+                <td class="tbl__path" :title="page.path">{{ page.path }}</td>
+                <td class="tbl__views">
+                  <div class="views-cell">
+                    <span>{{ page.pageviews.toLocaleString('ru') }}</span>
+                    <div class="views-bar"><div class="views-bar__fill" :style="{ width: (page.pageviews / maxPageviews * 100) + '%' }" /></div>
+                  </div>
+                </td>
                 <td class="tbl__dur">{{ formatDuration(page.avg_duration) }}</td>
                 <td>
                   <span class="adm-badge" :class="page.bounce_rate > 60 ? 'adm-badge--err' : page.bounce_rate > 35 ? 'adm-badge--warn' : 'adm-badge--ok'">
@@ -366,8 +543,6 @@ onUnmounted(destroyCharts)
 <style scoped>
 *, *::before, *::after { box-sizing: border-box; }
 
-
-
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.8s linear infinite; }
 
@@ -384,15 +559,17 @@ onUnmounted(destroyCharts)
 /* Totals */
 .totals {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.75rem;
 }
+@media (max-width: 1100px) { .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .total-card {
   background: var(--adm-card);
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
-  padding: 1.2rem 1.2rem 1rem;
+  padding: 1.15rem 1.15rem 0.95rem;
   position: relative;
   overflow: hidden;
   transition: transform 0.15s, border-color 0.15s;
@@ -400,30 +577,36 @@ onUnmounted(destroyCharts)
 .total-card:hover { transform: translateY(-2px); border-color: var(--adm-acc-line); }
 
 .total-card__label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: var(--adm-dim);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 .total-card__value {
-  /* Числа в панели набираются моноширинным — как .adm-kpi__val в admin.css */
   font-family: var(--adm-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  font-size: 1.72rem;
+  font-size: 1.65rem;
   font-weight: 700;
   color: var(--adm-text);
-  line-height: 1;
+  line-height: 1.05;
+}
+.val--good { color: #86efac; }
+.val--bad { color: #fca5a5; }
+.total-card__sub {
+  margin-top: 0.35rem;
+  font-size: 0.73rem;
+  color: var(--adm-faint);
 }
 
 .total-card__icon {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  width: 2.2rem;
-  height: 2.2rem;
+  top: 0.95rem;
+  right: 0.95rem;
+  width: 2.1rem;
+  height: 2.1rem;
   border-radius: var(--adm-r-sm);
   display: flex;
   align-items: center;
@@ -433,6 +616,7 @@ onUnmounted(destroyCharts)
 .total-card__icon--cyan { background: rgba(6,182,212,0.12); color: #67e8f9; }
 .total-card__icon--green { background: rgba(34,197,94,0.12); color: #86efac; }
 .total-card__icon--orange { background: rgba(249,115,22,0.12); color: #fdba74; }
+.total-card__icon--pink { background: rgba(236,72,153,0.12); color: #f9a8d4; }
 
 /* Panel */
 .panel {
@@ -446,9 +630,10 @@ onUnmounted(destroyCharts)
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 1rem 1.25rem 0.85rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--adm-line);
 }
+.panel__head--between { justify-content: space-between; flex-wrap: wrap; }
 .panel__title { font-size: 0.85rem; font-weight: 800; color: var(--adm-mut); }
 .panel__badge {
   font-size: 0.7rem;
@@ -460,45 +645,87 @@ onUnmounted(destroyCharts)
 }
 
 /* Line chart */
-.chart-wrap { padding: 1.25rem 1rem 1rem; height: 280px; }
+.chart-wrap { padding: 1.1rem 1rem 0.9rem; height: 290px; }
 
 /* Two col */
 .two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.25rem;
+  gap: 1rem;
 }
-@media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
 
 /* Sources */
-.sources { padding: 0.75rem 1.25rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.sources { padding: 0.9rem 1.25rem 1.1rem; display: flex; flex-direction: column; gap: 0.65rem; }
 
 .source-row {
   display: grid;
-  grid-template-columns: 18px 1fr 120px 60px;
+  grid-template-columns: 18px 1fr 110px 42px 54px;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 .source-row__icon { display: flex; align-items: center; justify-content: center; }
-.source-row__name { font-size: 0.8rem; font-weight: 600; color: var(--adm-mut); }
+.source-row__name { font-size: 0.82rem; font-weight: 600; color: var(--adm-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .source-row__bar-wrap {
-  height: 5px;
+  height: 6px;
   background: var(--adm-line);
   border-radius: 999px;
   overflow: hidden;
 }
-.source-row__bar { height: 100%; border-radius: 999px; transition: width 0.4s ease; opacity: 0.6; }
-.source-row__visits { font-size: 0.8rem; font-weight: 800; color: var(--adm-mut); text-align: right; }
+.source-row__bar { height: 100%; border-radius: 999px; transition: width 0.4s ease; opacity: 0.85; }
+.source-row__pct { font-family: var(--adm-mono); font-size: 0.75rem; color: var(--adm-faint); text-align: right; }
+.source-row__visits { font-family: var(--adm-mono); font-size: 0.82rem; font-weight: 800; color: var(--adm-text); text-align: right; }
 
 /* Devices */
-.devices-wrap { padding: 1rem 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-.devices-chart { width: 180px; height: 180px; flex-shrink: 0; }
+.devices-wrap {
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+@media (max-width: 520px) { .devices-wrap { flex-direction: column; } }
 
-.devices-list { width: 100%; display: flex; flex-direction: column; gap: 0.45rem; }
+.devices-chart { width: 164px; height: 164px; flex-shrink: 0; position: relative; }
+.devices-chart__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.devices-chart__num { font-family: var(--adm-mono); font-size: 1.25rem; font-weight: 800; color: var(--adm-text); line-height: 1.1; }
+.devices-chart__lbl { font-size: 0.68rem; color: var(--adm-faint); text-transform: uppercase; letter-spacing: 0.05em; }
+
+.devices-list { flex: 1; width: 100%; display: flex; flex-direction: column; gap: 0.6rem; }
 .devices-list__row { display: flex; align-items: center; gap: 0.6rem; }
 .devices-list__dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.devices-list__name { font-size: 0.8rem; color: var(--adm-mut); flex: 1; }
-.devices-list__val { font-size: 0.8rem; font-weight: 700; color: var(--adm-mut); }
+.devices-list__name { font-size: 0.82rem; color: var(--adm-mut); flex: 1; }
+.devices-list__pct { font-family: var(--adm-mono); font-size: 0.75rem; color: var(--adm-faint); }
+.devices-list__val { font-family: var(--adm-mono); font-size: 0.82rem; font-weight: 700; color: var(--adm-text); min-width: 3rem; text-align: right; }
+
+/* Insights */
+.insights-grid {
+  padding: 1rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (max-width: 780px) { .insights-grid { grid-template-columns: 1fr; } }
+
+.insight-card {
+  border-radius: var(--adm-r-sm);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--adm-line);
+  background: rgba(255,255,255,0.02);
+}
+.insight-card--high { border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.05); }
+.insight-card--med { border-color: rgba(251,191,36,0.28); background: rgba(251,191,36,0.04); }
+.insight-card--ok { border-color: rgba(34,197,94,0.28); background: rgba(34,197,94,0.05); }
+.insight-card--info { border-color: var(--adm-acc-line); background: var(--adm-acc-soft); }
+.insight-card__title { font-size: 0.82rem; font-weight: 700; color: var(--adm-text); margin-bottom: 0.25rem; }
+.insight-card__text { font-size: 0.78rem; color: var(--adm-dim); line-height: 1.45; }
 
 /* Table */
 .table-wrap { overflow-x: auto; }
@@ -520,17 +747,18 @@ onUnmounted(destroyCharts)
 .tbl td { padding: 0.6rem 1rem; color: var(--adm-dim); vertical-align: middle; }
 
 .tbl__num { color: var(--adm-faint) !important; font-weight: 700; width: 2.5rem; }
-.tbl__path { font-family: monospace; font-size: 0.78rem; color: var(--adm-acc-text) !important; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.tbl__views { font-weight: 800; color: var(--adm-mut) !important; }
-.tbl__dur { color: var(--adm-dim) !important; }
+.tbl__path { font-family: var(--adm-mono); font-size: 0.78rem; color: var(--adm-acc-text) !important; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.tbl__views { font-family: var(--adm-mono); font-weight: 800; color: var(--adm-mut) !important; }
+.tbl__dur { font-family: var(--adm-mono); color: var(--adm-dim) !important; }
 
-/* Размеры скелетонов; сама анимация — из .adm-skel */
+.views-cell { display: flex; align-items: center; gap: 0.6rem; }
+.views-bar { width: 72px; height: 5px; background: var(--adm-line); border-radius: 999px; overflow: hidden; }
+.views-bar__fill { height: 100%; background: var(--adm-acc); border-radius: 999px; opacity: 0.8; }
+
 .skel--totals { height: 96px; }
 .skel--chart { height: 340px; }
 .skel--bottom { height: 260px; }
 
 .no-data { color: var(--adm-faint); font-size: 0.82rem; padding: 1rem 0; text-align: center; }
 .no-data--pad { padding: 1.5rem; }
-
-@media (max-width: 600px) { .mk { padding: 1rem 0.75rem 2rem; } }
 </style>
