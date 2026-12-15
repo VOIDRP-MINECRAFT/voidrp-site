@@ -376,7 +376,27 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
       <div class="adm-label">Последние регистрации</div>
       <div v-if="loading" class="adm-skel h-48" />
       <div v-else-if="recentUsers.length" class="adm-table-wrap">
-        <div class="adm-table-scroll">
+        <!-- Мобильный компактный список (без горизонтального скролла) -->
+        <div class="reg-mobile">
+          <div v-for="u in recentUsers" :key="'m-' + u.id" class="reg-m__row">
+            <div class="adm-avatar reg-m__ava">{{ (u.site_login || '?')[0].toUpperCase() }}</div>
+            <div class="reg-m__info">
+              <div class="reg-m__top">
+                <span class="reg-m__login">{{ u.site_login }}</span>
+                <span v-if="u.minecraft_nickname && u.minecraft_nickname !== u.site_login" class="reg-m__nick adm-mono">{{ u.minecraft_nickname }}</span>
+              </div>
+              <div class="reg-m__email">{{ u.email }}</div>
+            </div>
+            <div class="reg-m__right">
+              <span class="adm-badge" :class="u.email_verified ? 'adm-badge--ok' : 'adm-badge--warn'">
+                {{ u.email_verified ? 'Ок' : 'Ждёт' }}
+              </span>
+              <span class="reg-m__ago">{{ timeAgo(u.created_at) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="adm-table-scroll reg-desktop">
           <table class="adm-table">
             <thead>
               <tr>
@@ -475,6 +495,45 @@ a.att:hover { border-color: var(--adm-acc-line); transform: translateX(2px); }
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 0.85rem;
 }
+@media (max-width: 760px) {
+  .adm-hub__grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 0.7rem;
+    padding-bottom: 0.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .adm-hub__grid::-webkit-scrollbar { display: none; }
+  .adm-hub__card {
+    flex: 0 0 84%;
+    scroll-snap-align: start;
+  }
+}
+
+/* Мобильный список последних регистраций вместо обрезанной таблицы */
+.reg-mobile { display: none; }
+@media (max-width: 640px) {
+  .reg-desktop { display: none; }
+  .reg-mobile { display: flex; flex-direction: column; }
+}
+.reg-m__row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+}
+.reg-m__row:last-child { border-bottom: none; }
+.reg-m__ava { width: 2rem; height: 2rem; font-size: 0.76rem; flex-shrink: 0; }
+.reg-m__info { flex: 1; min-width: 0; }
+.reg-m__top { display: flex; align-items: baseline; gap: 0.4rem; }
+.reg-m__login { font-size: 0.84rem; font-weight: 800; color: var(--adm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reg-m__nick { font-size: 0.7rem; color: var(--adm-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reg-m__email { font-size: 0.72rem; color: var(--adm-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.reg-m__right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; flex-shrink: 0; }
+.reg-m__ago { font-size: 0.66rem; color: var(--adm-faint); white-space: nowrap; }
 .adm-hub__card {
   display: flex;
   flex-direction: column;

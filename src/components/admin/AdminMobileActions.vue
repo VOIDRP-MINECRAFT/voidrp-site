@@ -132,18 +132,18 @@ function go(to) { open.value = false; router.push(to) }
 
 .mqa__fab {
   position: fixed;
-  right: 1rem;
+  right: 0.85rem;
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   z-index: 44;
-  width: 3.25rem;
-  height: 3.25rem;
-  border-radius: 16px;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: linear-gradient(145deg, rgba(var(--adm-acc-rgb), 1), rgba(var(--adm-acc-rgb), 0.78));
+  background: linear-gradient(145deg, rgba(var(--adm-acc-rgb), 0.94), rgba(var(--adm-acc-rgb), 0.76));
   color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 30px rgba(var(--adm-acc-rgb), 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 22px rgba(var(--adm-acc-rgb), 0.38);
   cursor: pointer;
 }
 

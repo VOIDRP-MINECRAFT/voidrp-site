@@ -615,19 +615,23 @@ input[type="file"].adm-input::file-selector-button:hover {
     gap: 0.95rem;
   }
 
-  /* Шапка страницы: заголовок сверху, действия ровно под ним */
+  /* Шапка страницы: компактно (одиночная кнопка справа, табы — на всю ширину ниже) */
   .adm-page__head,
   .adm-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.65rem;
-    padding-bottom: 0.75rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-bottom: 0.7rem;
   }
+  .adm-page__head > div:first-child,
+  .adm-head > div:first-child { flex: 1 1 60%; min-width: 0; }
   .adm-title { font-size: 1.24rem; }
   .adm-sub { font-size: 0.78rem; }
   .adm-head-actions {
-    width: 100%;
-    justify-content: flex-start;
+    width: auto;
+    justify-content: flex-end;
     gap: 0.45rem;
   }
 
