@@ -83,6 +83,7 @@ function copyIp() {
             <div class="vfoot__col-h">Community</div>
             <a :href="siteConfig.discordUrl" target="_blank" rel="noreferrer" class="vfoot__link">Discord ↗</a>
             <a :href="siteConfig.telegramUrl" target="_blank" rel="noreferrer" class="vfoot__link">Telegram ↗</a>
+            <a href="https://monitoring.void-rp.ru" target="_blank" rel="noopener" class="vfoot__link">{{ currentLang === 'en' ? 'VoidTop Monitoring' : 'Мониторинг VoidTop' }} ↗</a>
             <a v-if="feat('map')" :href="mapUrl" target="_blank" rel="noreferrer" class="vfoot__link">{{ t('footer.map') }} ↗</a>
             <a :href="siteConfig.siteUrl" target="_blank" rel="noreferrer" class="vfoot__link">{{ t('footer.site') }} ↗</a>
           </div>
