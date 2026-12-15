@@ -500,7 +500,33 @@ onUnmounted(destroyCharts)
       </div>
 
       <div v-else class="adm-card overflow-hidden p-0">
-        <div class="overflow-x-auto">
+        <!-- Мобильные карточки платежей -->
+        <div class="adm-mcards">
+          <div v-for="pay in payments" :key="'m-' + pay.id" class="adm-mcard">
+            <div class="adm-mcard__top">
+              <div class="adm-mcard__who">
+                <div class="adm-avatar" style="width:1.95rem;height:1.95rem;font-size:0.75rem">
+                  {{ (pay.customer || '?')[0].toUpperCase() }}
+                </div>
+                <div style="min-width:0">
+                  <div class="adm-mcard__title">{{ pay.customer }}</div>
+                  <div class="adm-mcard__sub">#{{ pay.id }} · {{ timeAgo(pay.created_at) }}</div>
+                </div>
+              </div>
+              <span class="font-black adm-num" style="color: var(--adm-acc-text); font-size: 0.96rem">{{ fmt(pay.cost) }} ₽</span>
+            </div>
+            <div class="adm-mcard__sub" style="white-space:normal">
+              {{ (pay.products || []).map(p => p.name).join(', ') || '—' }}
+            </div>
+            <div class="adm-mcard__tags">
+              <span v-if="pay.payment_type" class="rounded-full border px-2 py-0.5 text-xs font-semibold" :class="pmClass(pay.payment_type)">{{ pmLabel(pay.payment_type) }}</span>
+              <span class="rounded-full border px-2 py-0.5 text-xs font-semibold" :class="statusClass(pay.status)">{{ statusLabel(pay.status) }}</span>
+              <span class="adm-mcard__sub" style="margin-left:auto">{{ fmtDate(pay.created_at) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto adm-desktop-tbl">
           <table class="w-full text-sm">
             <thead>
               <tr class="d-bord-bot">

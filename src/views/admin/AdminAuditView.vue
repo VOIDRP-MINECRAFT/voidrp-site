@@ -117,7 +117,28 @@ onBeforeUnmount(() => { clearInterval(poll); document.removeEventListener('visib
     </div>
 
     <div v-else class="adm-table-wrap">
-      <div class="adm-table-scroll">
+      <!-- Мобильные карточки журнала -->
+      <div class="adm-mcards">
+        <div v-for="it in items" :key="'m-' + it.id" class="adm-mcard">
+          <div class="adm-mcard__top">
+            <span class="adm-badge" :class="cat(it.category).cls">{{ cat(it.category).label }}</span>
+            <span class="adm-num aud-time">{{ fmtTime(it.created_at) }}</span>
+          </div>
+          <div class="adm-mcard__title" style="white-space:normal">
+            <button type="button" class="aud-who" @click="actor = it.actor_name; page = 1; load()">{{ it.actor_name }}</button>
+            <span style="color:var(--adm-mut);font-weight:600"> · {{ actionLabel(it.action) }}</span>
+          </div>
+          <div v-if="it.target_label || it.target_id" class="adm-mcard__sub">
+            Цель: <b style="color:var(--adm-text)">{{ it.target_label || it.target_id }}</b>
+          </div>
+          <div class="adm-mcard__foot">
+            <span>{{ it.server_name || 'Платформа' }}</span>
+            <span v-if="metaSummary(it.meta)" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%">{{ metaSummary(it.meta) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="adm-table-scroll adm-desktop-tbl">
         <table class="adm-table">
           <thead>
             <tr>

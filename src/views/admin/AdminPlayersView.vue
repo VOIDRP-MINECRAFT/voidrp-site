@@ -244,7 +244,44 @@ onMounted(load)
     <!-- Table -->
     <div v-if="loading" class="adm-skel" style="height: 260px" />
     <div v-else-if="items.length" class="adm-table-wrap">
-      <div class="adm-table-scroll">
+      <!-- Мобильные карточки игроков -->
+      <div class="adm-mcards">
+        <div
+          v-for="item in items"
+          :key="'m-' + item.player_account.id"
+          class="adm-mcard adm-mcard--tap"
+          :class="{ 'row--blocked': !item.user.is_active }"
+          @click="openModal(item)"
+        >
+          <div class="adm-mcard__top">
+            <div class="adm-mcard__who">
+              <div class="adm-avatar" style="width:2.05rem;height:2.05rem;font-size:0.78rem">
+                {{ (item.player_account.minecraft_nickname || '?')[0].toUpperCase() }}
+              </div>
+              <div style="min-width:0">
+                <div class="adm-mcard__title adm-mono">{{ item.player_account.minecraft_nickname }}</div>
+                <div class="adm-mcard__sub">
+                  <span class="pl-mail__dot" :class="item.user.email_verified ? 'is-ok' : 'is-warn'" />{{ item.user.email }}
+                </div>
+              </div>
+            </div>
+            <span class="adm-badge" :class="item.user.is_active ? 'adm-badge--ok' : 'adm-badge--err'">
+              {{ item.user.is_active ? 'Активен' : 'Бан' }}
+            </span>
+          </div>
+          <div class="adm-mcard__tags">
+            <span v-for="srv in item.servers" :key="srv.server_slug" class="adm-badge">{{ srv.server_slug }}</span>
+            <span v-if="item.servers.length" class="adm-badge" :class="clientBadge(item)">{{ clientLabel(item) }}</span>
+            <span v-if="item.player_account.legacy_auth_enabled" class="adm-badge adm-badge--acc">legacy</span>
+          </div>
+          <div class="adm-mcard__foot">
+            <span class="adm-num">{{ formatDate(item.user.created_at) }}</span>
+            <span style="color: var(--adm-acc-text); font-weight: 700">Управление ›</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="adm-table-scroll adm-desktop-tbl">
         <table class="adm-table pl-table">
           <thead>
             <tr>

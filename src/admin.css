@@ -692,3 +692,72 @@ input[type="file"].adm-input::file-selector-button:hover {
 
   .adm-pager { flex-wrap: wrap; gap: 0.5rem; }
 }
+
+/* ── Единые мобильные карточки вместо широких таблиц (< 640px) ── */
+.adm-mcards { display: none; }
+@media (max-width: 640px) {
+  .adm-desktop-tbl { display: none !important; }
+  .adm-mcards {
+    display: flex;
+    flex-direction: column;
+  }
+}
+.adm-mcard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  padding: 0.85rem 0.95rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 0.14s;
+}
+.adm-mcard:last-child { border-bottom: none; }
+.adm-mcard--tap { cursor: pointer; }
+.adm-mcard--tap:active { background: rgba(var(--adm-acc-rgb), 0.1); }
+.adm-mcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.adm-mcard__who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  flex: 1;
+}
+.adm-mcard__title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--adm-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-mcard__sub {
+  font-size: 0.74rem;
+  color: var(--adm-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-mcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.adm-mcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--adm-faint);
+}
+.adm-mcard__acts {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+.adm-mcard__acts > .adm-btn { flex: 1; }

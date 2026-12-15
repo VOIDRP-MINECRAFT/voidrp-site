@@ -305,7 +305,44 @@ const RESTORE_STATUS = {
           <div class="adm-empty__sub">Создайте первый кнопкой выше или включите расписание</div>
         </div>
         <div v-else class="adm-table-wrap">
-          <div class="adm-table-scroll">
+          <!-- Мобильные карточки бэкапов -->
+          <div class="adm-mcards">
+            <div v-for="b in items" :key="'m-' + b.id" class="adm-mcard">
+              <div class="adm-mcard__top">
+                <div>
+                  <div class="adm-mcard__title">{{ dt(madeAt(b)) }}</div>
+                  <div class="adm-mcard__sub">{{ ago(madeAt(b)) }} · {{ b.created_by || '—' }}</div>
+                </div>
+                <span v-if="b.status === 'done' && b.file_present" class="adm-badge adm-badge--ok">готов</span>
+                <span v-else-if="b.status === 'done'" class="adm-badge adm-badge--err">файл пропал</span>
+                <span v-else-if="b.status === 'pending' || b.status === 'running'" class="adm-badge adm-badge--warn">{{ b.status === 'pending' ? 'в очереди' : 'создаётся' }}</span>
+                <span v-else class="adm-badge adm-badge--err">ошибка</span>
+              </div>
+              <div class="adm-mcard__tags">
+                <span class="adm-badge" :class="KIND_CLS[b.kind]">{{ KIND[b.kind] || b.kind }}</span>
+                <span v-if="b.size_bytes != null" class="adm-badge adm-num">{{ size(b.size_bytes) }}</span>
+                <span v-if="b.note" class="adm-mcard__sub" style="white-space:normal">{{ b.note }}</span>
+              </div>
+              <div v-if="b.progress" class="bk-meta">{{ b.progress }}</div>
+              <div v-if="b.error" class="bk-err">{{ b.error }}</div>
+              <div v-if="(canRestore && b.status === 'done' && b.file_present) || canDelete" class="adm-mcard__acts">
+                <button
+                  v-if="canRestore && b.status === 'done' && b.file_present"
+                  class="adm-btn adm-btn--sm"
+                  :disabled="!!activeRestore || busyId === b.id"
+                  @click="restore(b)"
+                >Откатиться</button>
+                <button
+                  v-if="canDelete"
+                  class="adm-btn adm-btn--sm adm-btn--danger"
+                  :disabled="b.status === 'pending' || b.status === 'running' || busyId === b.id"
+                  @click="remove(b)"
+                >Удалить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-table-scroll adm-desktop-tbl">
             <table class="adm-table">
               <thead>
                 <tr>
