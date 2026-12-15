@@ -686,20 +686,25 @@ function toggleLang() {
 }
 
 /* 30d Uptime Bars */
-.st-bars-wrap { display: flex; flex-direction: column; gap: 0.38rem; }
+.st-bars-wrap { display: flex; flex-direction: column; gap: 0.38rem; position: relative; z-index: 5; }
 .st-bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; height: 32px; }
 .st-bar {
   position: relative;
+  cursor: pointer;
+}
+.st-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 4px;
   background: rgba(148, 163, 184, 0.16);
   transition: transform 0.12s, filter 0.12s;
-  cursor: pointer;
 }
-.st-bar:hover { transform: scaleY(1.12); filter: brightness(1.18); }
-.st-bar.is-good { background: #10b981; }
-.st-bar.is-partial { background: #f59e0b; }
-.st-bar.is-bad { background: #ef4444; }
-.st-bar.is-empty { background: rgba(148, 163, 184, 0.15); }
+.st-bar:hover::after { transform: scaleY(1.14); filter: brightness(1.18); }
+.st-bar.is-good::after { background: #10b981; }
+.st-bar.is-partial::after { background: #f59e0b; }
+.st-bar.is-bad::after { background: #ef4444; }
+.st-bar.is-empty::after { background: rgba(148, 163, 184, 0.15); }
 
 .st-tip {
   position: absolute;
