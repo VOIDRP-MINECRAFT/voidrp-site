@@ -606,34 +606,32 @@ async function handleLogout() {
             <Transition name="adm-pop">
               <div v-if="notifOpen" class="adm-bell__menu">
                 <div class="adm-bell__head">
-                  <span class="adm-bell__head-title">Здоровье сети</span>
-                  <span
-                    v-if="sortedServers.length"
-                    class="adm-health__pill"
-                    :class="onlineServersCount === sortedServers.length ? 'is-ok' : onlineServersCount > 0 ? 'is-warn' : 'is-err'"
-                  >{{ onlineServersCount }}/{{ sortedServers.length }} онлайн</span>
+                  <span class="adm-bell__head-title">Уведомления</span>
+                  <div class="adm-bell__head-right">
+                    <span
+                      v-if="sortedServers.length"
+                      class="adm-health__pill"
+                      :class="onlineServersCount === sortedServers.length ? 'is-ok' : onlineServersCount > 0 ? 'is-warn' : 'is-err'"
+                      title="Серверов онлайн"
+                    >{{ onlineServersCount }}/{{ sortedServers.length }} онлайн</span>
+                    <button v-if="notifications.length" class="adm-bell__clear" @click="dismissAll">Скрыть все</button>
+                  </div>
                 </div>
 
-                <div v-if="sortedServers.length" class="adm-health__list">
+                <div v-if="sortedServers.length" class="adm-health__chips">
                   <button
                     v-for="srv in sortedServers"
                     :key="srv.slug"
                     type="button"
-                    class="adm-health__row"
+                    class="adm-health__chip"
+                    :class="{ 'is-off': !srv.online }"
+                    :title="`${srv.name} — открыть мониторинг`"
                     @click="openServerOps(srv.slug)"
                   >
                     <span class="adm-health__dot" :class="srv.online ? 'is-on' : 'is-off'" />
-                    <span class="adm-health__name">{{ srv.name }}</span>
-                    <span class="adm-health__meta">
-                      {{ srv.online ? `${srv.players_online ?? 0} игр.` : 'оффлайн' }}
-                    </span>
-                    <span class="adm-health__go">→</span>
+                    <span class="adm-health__chip-name">{{ srv.name.replace(/^VoidRP:\s*/i, '') }}</span>
+                    <span v-if="srv.online" class="adm-health__chip-num">{{ srv.players_online ?? 0 }}</span>
                   </button>
-                </div>
-
-                <div class="adm-bell__head adm-bell__head--sub">
-                  <span class="adm-bell__head-title">Уведомления</span>
-                  <button v-if="notifications.length" class="adm-bell__clear" @click="dismissAll">Скрыть все</button>
                 </div>
 
                 <div v-if="notifications.length" class="adm-bell__list">
@@ -1048,46 +1046,44 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
 
 /* ── Колокольчик уведомлений ──────────────────────────────────── */
 .adm-bell { position: relative; }
+.adm-bell__head-right { display: flex; align-items: center; gap: 0.45rem; }
 .adm-health__pill {
   font-family: var(--adm-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  padding: 0.12rem 0.48rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
 }
 .adm-health__pill.is-ok { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
 .adm-health__pill.is-warn { background: rgba(251, 191, 36, 0.14); color: #fcd34d; }
 .adm-health__pill.is-err { background: rgba(248, 113, 113, 0.14); color: #fca5a5; }
-.adm-health__list {
+.adm-health__chips {
   display: flex;
-  flex-direction: column;
-  padding: 0.35rem 0.5rem 0.5rem;
-  gap: 0.2rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.45rem 0.45rem 0.55rem;
   border-bottom: 1px solid var(--adm-line);
 }
-.adm-health__row {
-  display: flex;
+.adm-health__chip {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.42rem 0.55rem;
-  border: none;
-  border-radius: var(--adm-r-sm);
-  background: transparent;
+  gap: 0.38rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--adm-line);
+  background: rgba(148, 163, 184, 0.05);
   color: var(--adm-text);
-  font-size: 0.78rem;
-  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background 0.12s, border-color 0.12s;
 }
-.adm-health__row:hover { background: rgba(148, 163, 184, 0.08); }
-.adm-health__dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.adm-health__dot.is-on { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
+.adm-health__chip:hover { background: rgba(148, 163, 184, 0.12); border-color: var(--adm-acc-line); }
+.adm-health__chip.is-off { opacity: 0.65; }
+.adm-health__dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.adm-health__dot.is-on { background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.7); }
 .adm-health__dot.is-off { background: #f87171; }
-.adm-health__name { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adm-health__meta { font-family: var(--adm-mono); font-size: 0.72rem; color: var(--adm-faint); }
-.adm-health__go { color: var(--adm-faint); font-size: 0.75rem; }
-.adm-bell__head--sub { border-top: none; }
+.adm-health__chip-num { font-family: var(--adm-mono); font-size: 0.68rem; color: var(--adm-faint); }
 .adm-bell__btn {
   position: relative;
   display: flex;
