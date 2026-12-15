@@ -18,6 +18,7 @@ const routes = [
   { path: '/royale/leaderboard', name: 'royale-leaderboard', component: () => import('../views/RoyaleLeaderboardView.vue'), meta: { title: 'Лидеры — Королевская битва', hidePublicShell: true } },
   { path: '/royale/host', name: 'royale-host', component: () => import('../views/RoyaleHostView.vue'), meta: { title: 'Шпаргалка ведущего', hidePublicShell: true } },
   { path: '/royale/live', name: 'royale-live', component: () => import('../views/RoyaleLiveView.vue'), meta: { title: 'Королевская битва', hidePublicShell: true } },
+  { path: '/status', name: 'status-all', component: () => import('../views/StatusAllView.vue'), meta: { title: 'Статус серверов', hidePublicShell: true } },
   { path: '/status/:slug', name: 'server-status', component: () => import('../views/StatusView.vue'), meta: { title: 'Статус сервера', hidePublicShell: true } },
   { path: '/partners', name: 'partners', component: () => import('../views/PartnersView.vue'), meta: { title: 'Партнёрам' } },
   { path: '/servers', name: 'servers', component: () => import('../views/ServersView.vue'), meta: { title: 'Серверы' } },
