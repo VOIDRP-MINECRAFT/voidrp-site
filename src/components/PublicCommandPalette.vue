@@ -127,6 +127,8 @@ const navPages = computed(() => {
   const pages = [
     { to: '/', title: t('nav.home'), hint: isEn.value ? 'Main landing' : 'Главная страница' },
     { to: '/servers', title: t('servers.pageTitle'), hint: isEn.value ? 'All worlds & status' : 'Все миры и онлайн' },
+    { to: '/status', title: isEn.value ? 'Server Status' : 'Статус серверов', hint: isEn.value ? 'Live uptime & incidents' : 'Мониторинг и аптайм 30 дн.' },
+    { to: '/vote', title: isEn.value ? 'Vote for VoidRP' : 'Голосование за сервер', hint: isEn.value ? 'Daily in-game rewards' : 'Ежедневные награды в игре' },
     feat('news') && { to: '/news', title: t('nav.news'), hint: isEn.value ? 'Updates & patches' : 'Патчи и анонсы' },
     { to: '/server-guide', title: t('nav.serverGuide'), hint: isEn.value ? 'Epochs & commands' : 'Эпохи, гайды и крафты' },
     activeServer.value?.is_primary && { to: '/mods', title: t('nav.mods'), hint: isEn.value ? '320+ modpack list' : 'Сборка 320+ модов' },

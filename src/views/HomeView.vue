@@ -1947,6 +1947,22 @@ onUnmounted(() => {
       </div>
     </section>
 
+    <!-- ═══════════════════════ 15.5. DAILY VOTE STRIP ═══════════════════════ -->
+    <section class="h-sec h-sec--vote">
+      <div class="container-shell">
+        <div class="h-vote" data-reveal>
+          <div class="h-vote__text">
+            <span class="section-kicker section-kicker--light">✦ {{ locale.startsWith('en') ? 'DAILY REWARDS' : 'ЕЖЕДНЕВНЫЕ БОНУСЫ' }}</span>
+            <h2 class="h-vote__title">{{ locale.startsWith('en') ? 'Vote for VoidRP & claim in-game rewards' : 'Голосуй за VoidRP каждый день — забирай награды в игре' }}</h2>
+            <p class="h-vote__desc">{{ locale.startsWith('en') ? 'Takes 30 seconds once a day. Rewards are delivered automatically on your next login.' : 'Занимает 30 секунд раз в день. Бонус начисляется автоматически при входе на сервер.' }}</p>
+          </div>
+          <RouterLink to="/vote" class="h-btn-primary h-vote__cta">
+            {{ locale.startsWith('en') ? 'Vote now →' : 'Голосовать за награды →' }}
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
     <!-- ═══════════════════════ 16. FINAL CTA ═══════════════════════ -->
     <section class="h-sec h-sec--cta">
       <div class="container-shell">
@@ -1972,6 +1988,10 @@ onUnmounted(() => {
             </div>
             <div class="h-cta__links">
               <RouterLink to="/servers">{{ t('nav.servers') }}</RouterLink>
+              <span>·</span>
+              <RouterLink to="/vote">{{ locale.startsWith('en') ? 'Vote' : 'Голосовать' }}</RouterLink>
+              <span>·</span>
+              <RouterLink to="/status">{{ locale.startsWith('en') ? 'Status' : 'Статус' }}</RouterLink>
               <template v-if="feat('nations')">
                 <span>·</span>
                 <RouterLink to="/nations">{{ t('cta.nations') }}</RouterLink>
@@ -4054,6 +4074,36 @@ onUnmounted(() => {
   .h-stat { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
   .h-cta { padding: 2.4rem 1.3rem; }
   .h-pulse { padding: 1.2rem; }
+}
+
+.h-sec--vote { padding-top: 0; padding-bottom: 1.5rem; }
+.h-vote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 1.65rem 1.9rem;
+  border-radius: 22px;
+  border: 1px solid rgba(var(--acc-rgb), 0.34);
+  background:
+    radial-gradient(500px 200px at 0% 50%, rgba(var(--acc-rgb), 0.2), transparent 72%),
+    linear-gradient(180deg, rgba(22, 26, 42, 0.88), rgba(11, 13, 22, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+.h-vote__title {
+  margin: 0.3rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+.h-vote__desc { margin: 0.45rem 0 0; font-size: 0.9rem; color: var(--site-text-2); max-width: 56ch; line-height: 1.55; }
+.h-vote__cta { white-space: nowrap; }
+@media (max-width: 640px) {
+  .h-vote { padding: 1.35rem 1.2rem; }
+  .h-vote__cta { width: 100%; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
