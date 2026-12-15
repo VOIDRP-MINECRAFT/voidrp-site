@@ -728,6 +728,10 @@ async function handleLogout() {
   .adm-sidebar--collapsed ~ .adm-main { margin-left: 68px; }
 }
 .adm-sidebar--open { transform: translateX(0); box-shadow: 8px 0 50px rgba(0,0,0,0.55); }
+@media (max-width: 899px) {
+  .adm-sidebar { width: min(300px, 85vw); }
+  .adm-nav__item { padding: 0.6rem 0.85rem; font-size: 0.88rem; }
+}
 
 /* Бренд */
 .adm-brand {
