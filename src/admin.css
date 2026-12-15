@@ -503,10 +503,22 @@ input[type="file"].adm-input::file-selector-button:hover {
 .adm-pager__info { font-size: 0.76rem; color: var(--adm-mut); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ── Скроллбар внутри админки ─────────────────────────────────── */
-.adm-shell ::-webkit-scrollbar { width: 8px; height: 8px; }
+.adm-shell * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.2) transparent; }
+.adm-shell .adm-sidebar,
+.adm-shell .adm-sidebar * { scrollbar-width: none; -ms-overflow-style: none; }
+.adm-shell .adm-sidebar::-webkit-scrollbar,
+.adm-shell .adm-sidebar *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.adm-shell ::-webkit-scrollbar { width: 6px; height: 6px; }
+.adm-shell ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.adm-shell ::-webkit-scrollbar-corner { background: transparent; }
 .adm-shell ::-webkit-scrollbar-track { background: transparent; }
-.adm-shell ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
-.adm-shell ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.36); background-clip: content-box; }
+.adm-shell ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+}
+.adm-shell ::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--adm-acc-rgb), 0.55);
+}
 
 /* ── Фокус с клавиатуры ───────────────────────────────────────── */
 .adm-shell :focus-visible {

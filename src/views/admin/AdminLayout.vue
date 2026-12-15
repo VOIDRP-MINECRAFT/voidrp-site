@@ -779,6 +779,13 @@ async function handleLogout() {
   transform: translateX(-100%);
   transition: transform 0.22s cubic-bezier(.4,0,.2,1);
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.adm-sidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 @media (min-width: 900px) {
   .adm-sidebar {
@@ -825,7 +832,7 @@ async function handleLogout() {
   transition: background 0.4s, box-shadow 0.4s;
 }
 .adm-brand__text { display: flex; align-items: baseline; gap: 0.35rem; }
-.adm-brand__name { font-size: 0.95rem; font-weight: 900; letter-spacing: -0.01em; color: var(--adm-text); }
+.adm-brand__name { font-family: var(--font-display); font-size: 0.92rem; font-weight: 800; letter-spacing: -0.02em; color: var(--adm-text); }
 .adm-brand__tag {
   font-family: var(--adm-mono);
   font-size: 0.62rem;
