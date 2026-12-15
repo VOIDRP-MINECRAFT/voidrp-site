@@ -58,12 +58,12 @@
 /* ── Страница ─────────────────────────────────────────────────── */
 .adm-page {
   width: 100%;
-  max-width: 1600px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 1.45rem 1.7rem 3.5rem;
+  padding: 1.25rem 1.55rem 3rem;
   display: flex;
   flex-direction: column;
-  gap: 1.45rem;
+  gap: 1.15rem;
   animation: adm-fade-in 0.18s ease-out;
 }
 @keyframes adm-fade-in {

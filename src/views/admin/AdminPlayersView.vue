@@ -457,10 +457,20 @@ onMounted(load)
 </template>
 
 <style scoped>
-/* Фильтры */
-.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.filters__search { flex: 1; min-width: 180px; }
-.filters__sel { width: auto; flex-shrink: 0; }
+/* Фильтры (Bento-бар) */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border-radius: var(--adm-r);
+  border: 1px solid var(--adm-line);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.78), rgba(13, 16, 26, 0.88));
+  box-shadow: var(--adm-highlight);
+}
+.filters__search { flex: 1; min-width: 200px; }
+.filters__sel { width: auto; min-width: 150px; flex-shrink: 0; }
+@media (max-width: 640px) { .filters__sel { flex: 1 1 calc(50% - 0.3rem); min-width: 0; } }
 
 /* Пагинация */
 .pager-btns { display: flex; align-items: center; gap: 0.6rem; }

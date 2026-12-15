@@ -534,7 +534,7 @@ tr.is-selected { background: var(--adm-acc-soft, rgba(99, 102, 241, 0.08)); }
 /* Настройки */
 .ac-config-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 0.85rem;
   margin-bottom: 1.5rem;
 }

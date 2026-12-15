@@ -1195,7 +1195,7 @@ onBeforeUnmount(() => {
 /* ── Рассылка ── */
 .nw-bc { padding: 0.2rem 0 0.4rem; }
 .nw-bc__lead { margin: 0 0 1rem; }
-.nw-bc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.nw-bc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1rem; }
 .nw-bc__card { border: 1px solid var(--adm-line); border-radius: var(--adm-r); overflow: hidden; }
 .nw-bc__head {
   display: flex;

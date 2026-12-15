@@ -1133,12 +1133,14 @@ onBeforeUnmount(() => {
 .ops-updated { font-size: 0.68rem; color: var(--adm-dim); font-weight: 600; white-space: nowrap; }
 @media (max-width: 560px) { .ops-updated { display: none; } }
 
-/* ── Метрики ─────────────────────────────────────────────────────── */
+/* ── Метрики (симметричная Bento-сетка без сиротских карточек) ────── */
 .ops-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
 }
+@media (max-width: 1380px) { .ops-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .ops-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ops-metric { display: flex; flex-direction: column; gap: 0.55rem; }
 .ops-metric--accent { border-color: var(--adm-acc-line); background: linear-gradient(150deg, var(--adm-acc-soft), var(--adm-card) 60%); }
 .ops-metric__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
@@ -1195,7 +1197,7 @@ onBeforeUnmount(() => {
   max-height: 340px;
   overflow-y: auto;
   padding: 0.8rem 1rem;
-  background: #05070d;
+  background: rgba(5, 6, 11, 0.78);
   font-size: 0.76rem;
 }
 .ops-console__empty { color: var(--adm-faint); font-size: 0.78rem; text-align: center; padding: 1.5rem 0; }
@@ -1232,7 +1234,7 @@ onBeforeUnmount(() => {
   max-height: 420px;
   overflow: auto;
   padding: 0.6rem 1rem;
-  background: #05070d;
+  background: rgba(5, 6, 11, 0.78);
   font-family: var(--adm-mono);
   font-size: 0.72rem;
   line-height: 1.5;
@@ -1248,7 +1250,7 @@ onBeforeUnmount(() => {
   max-height: 420px;
   overflow: auto;
   padding: 0.5rem 0.9rem;
-  background: #05070d;
+  background: rgba(5, 6, 11, 0.78);
   font-size: 0.8rem;
   line-height: 1.55;
 }

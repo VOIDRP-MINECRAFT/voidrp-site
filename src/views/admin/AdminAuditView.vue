@@ -151,9 +151,18 @@ onBeforeUnmount(() => { clearInterval(poll); document.removeEventListener('visib
 </template>
 
 <style scoped>
-.aud-filters { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.aud-filters .adm-input { max-width: 320px; }
-.aud-filters .adm-select { max-width: 170px; }
+.aud-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, 1fr));
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: var(--adm-r);
+  border: 1px solid var(--adm-line);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.78), rgba(13, 16, 26, 0.88));
+  box-shadow: var(--adm-highlight);
+}
+@media (max-width: 960px) { .aud-filters { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .aud-filters { grid-template-columns: 1fr; } }
 .aud-time { color: var(--adm-dim); white-space: nowrap; font-size: 0.76rem; }
 .aud-actor { font-weight: 700; color: var(--adm-text); }
 .aud-action { color: var(--adm-mut); }

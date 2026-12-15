@@ -671,7 +671,7 @@ onMounted(() => load(false))
 .rl-search { max-width: 280px; }
 .rl-note { font-size: 0.74rem; color: var(--adm-dim); }
 .rl-note--pad { padding: 0.5rem 0; }
-.rl-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.1rem 1.6rem; }
+.rl-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1.1rem 1.6rem; }
 .rl-group__title { margin-bottom: 0.3rem; }
 .rl-perm {
   display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; width: 100%;
