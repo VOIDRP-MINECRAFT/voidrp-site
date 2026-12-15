@@ -20,6 +20,7 @@ const routes = [
   { path: '/royale/live', name: 'royale-live', component: () => import('../views/RoyaleLiveView.vue'), meta: { title: 'Королевская битва', hidePublicShell: true } },
   { path: '/status', name: 'status-all', component: () => import('../views/StatusAllView.vue'), meta: { title: 'Статус серверов', hidePublicShell: true } },
   { path: '/status/:slug', name: 'server-status', component: () => import('../views/StatusView.vue'), meta: { title: 'Статус сервера', hidePublicShell: true } },
+  { path: '/vote', name: 'vote', component: () => import('../views/VoteView.vue'), meta: { title: 'Голосование за сервер' } },
   { path: '/partners', name: 'partners', component: () => import('../views/PartnersView.vue'), meta: { title: 'Партнёрам' } },
   { path: '/servers', name: 'servers', component: () => import('../views/ServersView.vue'), meta: { title: 'Серверы' } },
   { path: '/skyblock', name: 'skyblock-live', component: () => import('../views/SkyblockLiveView.vue'), meta: { title: 'Острова и Аукцион — SkyBlock' } },

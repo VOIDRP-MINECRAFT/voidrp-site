@@ -29,6 +29,10 @@ const serverKey = computed(() => {
 })
 
 const initialMeta = router.resolve(window.location.pathname + window.location.search).meta
+try {
+  const refParam = new URLSearchParams(window.location.search).get('ref')?.trim()
+  if (refParam && refParam.length <= 64) localStorage.setItem('voidrp_ref_code', refParam)
+} catch { /* storage blocked */ }
 const hidePublicShell = computed(() =>
   Boolean((route.matched.length ? route.meta : initialMeta)?.hidePublicShell),
 )

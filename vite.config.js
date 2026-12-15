@@ -16,6 +16,7 @@ export default defineConfig({
         '/status',
         '/status/desert',
         '/status/skyblock',
+        '/vote',
         '/news',
         '/guide',
         '/server-guide',

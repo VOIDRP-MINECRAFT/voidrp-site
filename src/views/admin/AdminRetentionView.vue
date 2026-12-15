@@ -77,7 +77,7 @@ const voteUrl = computed(() => data.value?.votes?.url || '')
 const voteStats = computed(() => data.value?.votes?.stats || [])
 const providerName = (k) => form.value?.votes?.providers?.find((p) => p.key === k)?.name || k
 function addProvider() {
-  form.value.votes.providers.push({ key: '', name: '', secret: '', nick_field: 'nick', time_field: 'time', sign_field: 'sign', algo: 'sha1', formula: '{nick}{time}{secret}', ok_text: 'ok', max_skew_minutes: 60 })
+  form.value.votes.providers.push({ key: '', name: '', vote_url: '', secret: '', nick_field: 'nick', time_field: 'time', sign_field: 'sign', algo: 'sha1', formula: '{nick}{time}{secret}', ok_text: 'ok', max_skew_minutes: 60 })
 }
 function applyPreset(p, key) {
   const pr = presets.value[key]
@@ -265,6 +265,7 @@ const preview = (t) => (t || '').replaceAll('{player}', 'Steve').replaceAll('{se
               <label class="adm-field rt-grow"><span>Название</span><input v-model="p.name" class="adm-input" placeholder="HotMC" :disabled="!canManage" /></label>
               <button v-if="canManage" type="button" class="adm-btn adm-btn--sm adm-btn--danger rt-del" aria-label="Убрать мониторинг" @click="form.votes.providers.splice(i, 1)">✕</button>
             </div>
+            <label class="adm-field"><span>Ссылка для голосования (кнопка на /vote)</span><input v-model.trim="p.vote_url" class="adm-input rt-mono" placeholder="https://hotmc.ru/vote-..." :disabled="!canManage" /></label>
             <div v-if="p.key" class="fn-link"><span class="rt-note">Ссылка для мониторинга</span><code class="rt-url">{{ voteUrl }}{{ p.key }}</code><button type="button" class="adm-btn adm-btn--sm" @click="copy(voteUrl + p.key)">Копировать</button></div>
             <div class="rt-grid">
               <label class="adm-field"><span>Секрет</span><input v-model="p.secret" type="password" autocomplete="new-password" class="adm-input rt-mono" :disabled="!canManage" /></label>

@@ -151,9 +151,13 @@ onMounted(async () => {
       ? route.query.ref.trim()
       : ''
 
-  if (refFromQuery) {
-    form.referral_code = refFromQuery
-    await resolveReferralCode(refFromQuery)
+  let refCode = refFromQuery
+  if (!refCode) {
+    try { refCode = (localStorage.getItem('voidrp_ref_code') || '').trim() } catch { /* ignore */ }
+  }
+  if (refCode) {
+    form.referral_code = refCode
+    await resolveReferralCode(refCode)
   }
 })
 watch(errorMessage, (value) => { if (value) toastError(value) })

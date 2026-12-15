@@ -62,6 +62,7 @@ function copyIp() {
             <div class="vfoot__col-h">{{ t('nav.servers') }}</div>
             <RouterLink to="/servers" class="vfoot__link">{{ t('servers.pageTitle') }}</RouterLink>
             <RouterLink to="/status" class="vfoot__link">{{ currentLang === 'en' ? 'Status' : 'Статус серверов' }}</RouterLink>
+            <RouterLink to="/vote" class="vfoot__link">{{ currentLang === 'en' ? 'Vote' : 'Голосование' }}</RouterLink>
             <RouterLink v-if="feat('news')" to="/news" class="vfoot__link">{{ t('nav.news') }}</RouterLink>
             <RouterLink to="/server-guide" class="vfoot__link">{{ t('nav.guide') }}</RouterLink>
             <RouterLink to="/download-launcher" class="vfoot__link">{{ t('footer.launcher') }}</RouterLink>
