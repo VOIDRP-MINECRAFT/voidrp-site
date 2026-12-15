@@ -24,6 +24,10 @@ export async function backupsDelete(token, backupId) {
   return apiRequest(`/admin/backups/${encodeURIComponent(backupId)}`, { method: 'DELETE', ...ah(token) })
 }
 
+export async function backupsDeleteFailed(token) {
+  return apiRequest('/admin/backups/failed', { method: 'DELETE', ...ah(token) })
+}
+
 export async function backupsSaveSettings(token, settings) {
   return apiRequest('/admin/backups/settings', { method: 'PUT', body: JSON.stringify(settings), ...ah(token) })
 }

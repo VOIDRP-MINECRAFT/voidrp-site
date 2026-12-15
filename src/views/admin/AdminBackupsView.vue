@@ -7,7 +7,7 @@ import { toastError, toastSuccess } from '../../services/toast'
 import AdminSaveBar from '../../components/admin/AdminSaveBar.vue'
 import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import {
-  backupsCreate, backupsDelete, backupsList, backupsRestore, backupsSaveSettings,
+  backupsCreate, backupsDelete, backupsDeleteFailed, backupsList, backupsRestore, backupsSaveSettings,
 } from '../../services/backupsAdminApi'
 
 const token = () => authState.accessToken
@@ -57,6 +57,8 @@ const restores = computed(() => data.value?.restores || [])
 const activeRestore = computed(() => restores.value.find(r => r.status === 'pending' || r.status === 'running'))
 const working = computed(() => items.value.some(b => b.status === 'pending' || b.status === 'running') || !!activeRestore.value)
 const doneCount = computed(() => items.value.filter(b => b.status === 'done').length)
+const failedCount = computed(() => items.value.filter(b => b.status === 'failed' || b.status === 'error').length)
+const clearingFailed = ref(false)
 const totalSize = computed(() => items.value.reduce((s, b) => s + (b.status === 'done' ? b.size_bytes || 0 : 0), 0))
 const byId = computed(() => Object.fromEntries(items.value.map(b => [b.id, b])))
 const problems = computed(() => data.value?.server?.problems || [])
@@ -97,6 +99,26 @@ onUnmounted(() => {
 })
 
 // ── Actions ──────────────────────────────────────────────────────────────
+async function clearFailed() {
+  const ok = await confirmDialog({
+    title: `Удалить все ошибочные бэкапы (${failedCount.value})?`,
+    message: 'Будут удалены только записи со статусом «ошибка». Готовые бэкапы не затронутся.',
+    confirmLabel: 'Удалить ошибочные',
+    danger: true,
+  })
+  if (!ok) return
+  clearingFailed.value = true
+  try {
+    const res = await backupsDeleteFailed(token())
+    toastSuccess(`Удалено ошибочных записей: ${res?.deleted ?? failedCount.value}`)
+    await load()
+  } catch (e) {
+    toastError(e.message || 'Не удалось удалить ошибочные бэкапы')
+  } finally {
+    clearingFailed.value = false
+  }
+}
+
 async function create() {
   creating.value = true
   try {
@@ -272,6 +294,12 @@ const RESTORE_STATUS = {
       </div>
 
       <div class="adm-card bk-list">
+        <div v-if="canDelete && failedCount > 0" class="bk-list__bar">
+          <span class="bk-meta">Найдено ошибочных попыток: <b>{{ failedCount }}</b></span>
+          <button class="adm-btn adm-btn--sm adm-btn--err" :disabled="clearingFailed" @click="clearFailed">
+            {{ clearingFailed ? 'Удаляю…' : `Удалить все ошибочные (${failedCount})` }}
+          </button>
+        </div>
         <div v-if="!items.length" class="adm-empty">
           <div class="adm-empty__title">Бэкапов пока нет</div>
           <div class="adm-empty__sub">Создайте первый кнопкой выше или включите расписание</div>
@@ -380,6 +408,15 @@ const RESTORE_STATUS = {
 .bk-err { font-size: 0.74rem; color: #f87171; max-width: 26rem; white-space: normal; }
 
 .bk-list { margin-bottom: 1rem; overflow: hidden; }
+.bk-list__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--adm-line);
+  background: rgba(248, 113, 113, 0.05);
+}
 .bk-when { white-space: nowrap; }
 .bk-note-cell { max-width: 18rem; white-space: normal; color: var(--adm-dim); }
 .bk-num-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
