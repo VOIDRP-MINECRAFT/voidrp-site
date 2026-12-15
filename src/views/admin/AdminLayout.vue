@@ -1380,7 +1380,7 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   padding: 0.32rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--adm-line);
-  background: rgba(15, 23, 42, 0.65);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--adm-mut);
   font-size: 0.74rem;
   font-weight: 700;
@@ -1392,7 +1392,7 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
 .adm-srv-pill.is-active {
   color: #fff;
   border-color: var(--pill-acc, var(--adm-acc));
-  background: color-mix(in srgb, var(--pill-acc, var(--adm-acc)) 18%, rgba(15, 23, 42, 0.9));
+  background: color-mix(in srgb, var(--pill-acc, var(--adm-acc)) 18%, rgba(16, 19, 31, 0.92));
   box-shadow: 0 0 14px color-mix(in srgb, var(--pill-acc, var(--adm-acc)) 28%, transparent);
 }
 .adm-srv-pill__cnt {
@@ -1411,7 +1411,7 @@ button.adm-nav__label:hover { color: var(--adm-mut); }
   padding: 0.2rem;
   border-radius: 10px;
   border: 1px solid var(--adm-line);
-  background: rgba(8, 12, 24, 0.75);
+  background: rgba(255, 255, 255, 0.035);
 }
 @media (min-width: 1040px) { .adm-quick-bar { display: flex; } }
 .adm-quick-btn {

@@ -580,13 +580,15 @@ onUnmounted(destroyCharts)
 @media (max-width: 680px) { .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .total-card {
-  background: var(--adm-card);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.84), rgba(13, 16, 26, 0.92));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
+  box-shadow: var(--adm-highlight), 0 10px 26px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px);
   padding: 1.15rem 1.15rem 0.95rem;
   position: relative;
   overflow: hidden;
-  transition: transform 0.15s, border-color 0.15s;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 .total-card:hover { transform: translateY(-2px); border-color: var(--adm-acc-line); }
 
@@ -634,9 +636,11 @@ onUnmounted(destroyCharts)
 
 /* Panel */
 .panel {
-  background: var(--adm-card);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.84), rgba(13, 16, 26, 0.92));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
+  box-shadow: var(--adm-highlight), 0 12px 32px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(14px);
   overflow: hidden;
 }
 

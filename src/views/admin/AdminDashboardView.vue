@@ -318,12 +318,15 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
 
       <!-- Metrika -->
       <div v-if="canMetrika">
-        <div class="adm-label">Яндекс.Метрика — 30 дней</div>
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="adm-label !mb-0">Яндекс.Метрика — 30 дней</div>
+          <RouterLink to="/admin/metrika" class="text-xs font-bold srv-strip__more">Подробнее →</RouterLink>
+        </div>
         <div v-if="metrikaLoading" class="grid grid-cols-2 gap-2">
           <div v-for="i in 4" :key="i" class="adm-skel h-20" />
         </div>
-        <div v-else-if="metrika" class="grid grid-cols-2 gap-2">
-          <div class="adm-kpi">
+        <div v-else-if="metrika" class="grid grid-cols-2 gap-2.5">
+          <RouterLink to="/admin/metrika" class="adm-kpi adm-kpi--hover">
             <div class="adm-kpi__icon bg-blue-500/10 text-blue-400">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
             </div>
@@ -331,8 +334,8 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
               <div class="adm-kpi__val">{{ fmt(metrika.visits) }}</div>
               <div class="adm-kpi__label">Визиты</div>
             </div>
-          </div>
-          <div class="adm-kpi">
+          </RouterLink>
+          <RouterLink to="/admin/metrika" class="adm-kpi adm-kpi--hover">
             <div class="adm-kpi__icon bg-emerald-500/10 text-emerald-400">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
             </div>
@@ -340,8 +343,8 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
               <div class="adm-kpi__val">{{ fmt(metrika.users) }}</div>
               <div class="adm-kpi__label">Посетители</div>
             </div>
-          </div>
-          <div class="adm-kpi">
+          </RouterLink>
+          <RouterLink to="/admin/metrika" class="adm-kpi adm-kpi--hover">
             <div class="adm-kpi__icon bg-cyan-500/10 text-cyan-400">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
             </div>
@@ -349,8 +352,8 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
               <div class="adm-kpi__val">{{ fmt(metrika.pageviews) }}</div>
               <div class="adm-kpi__label">Просмотры</div>
             </div>
-          </div>
-          <div class="adm-kpi">
+          </RouterLink>
+          <RouterLink to="/admin/metrika" class="adm-kpi adm-kpi--hover">
             <div class="adm-kpi__icon bg-red-500/10 text-red-400">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
             </div>
@@ -358,7 +361,7 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
               <div class="adm-kpi__val">{{ metrika.bounce_rate }}%</div>
               <div class="adm-kpi__label">Отказы</div>
             </div>
-          </div>
+          </RouterLink>
         </div>
         <div v-else class="adm-empty">
           <div class="adm-empty__title">Метрика недоступна</div>
@@ -427,20 +430,22 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
 .srv-strip__more { color: var(--adm-dim); }
 .srv-strip__more:hover { color: var(--adm-mut); }
 
-/* Мини-KPI (вертикальная карточка-ссылка) */
+/* Мини-KPI (вертикальная карточка-ссылка в Bento-стиле) */
 .mini-kpi {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.8rem;
-  background: var(--adm-card);
+  padding: 0.85rem;
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(13, 16, 26, 0.9));
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r);
+  box-shadow: var(--adm-highlight), 0 8px 22px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(12px);
   text-decoration: none;
-  transition: border-color 0.16s, transform 0.16s;
+  transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
 }
-.mini-kpi:hover { transform: translateY(-1px); border-color: var(--adm-acc-line); }
+.mini-kpi:hover { transform: translateY(-2px); border-color: var(--adm-acc-line); box-shadow: var(--adm-highlight), 0 12px 28px rgba(0, 0, 0, 0.36); }
 .mini-kpi__icon {
   width: 1.75rem; height: 1.75rem; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
@@ -449,13 +454,13 @@ const attention = computed(() => [...notifications.value].sort((a, b) => (LEVEL_
 .mini-kpi__val { font-size: 1.2rem; font-weight: 700; color: var(--adm-text); line-height: 1; }
 .mini-kpi__label { font-size: 0.68rem; font-weight: 700; color: var(--adm-mut); }
 
-.att-calm { display: flex; gap: 0.8rem; align-items: center; padding: 0.9rem 1rem; border-radius: var(--adm-r); background: var(--adm-card); border: 1px solid var(--adm-line); }
+.att-calm { display: flex; gap: 0.8rem; align-items: center; padding: 0.95rem 1.05rem; border-radius: var(--adm-r); background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(13, 16, 26, 0.9)); border: 1px solid var(--adm-line); box-shadow: var(--adm-highlight); backdrop-filter: blur(12px); }
 .att-calm__icon { width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: var(--adm-ok); background: color-mix(in srgb, var(--adm-ok) 15%, transparent); flex: none; }
 .att-calm b { display: block; color: var(--adm-text); font-size: 0.88rem; }
 .att-calm span { font-size: 0.76rem; color: var(--adm-dim); }
 .att-list { display: flex; flex-direction: column; gap: 0.45rem; }
-.att { display: flex; gap: 0.75rem; align-items: center; padding: 0.65rem 0.8rem; border-radius: var(--adm-r-sm); background: var(--adm-card); border: 1px solid var(--adm-line); border-left: 3px solid var(--adm-acc); text-decoration: none; transition: border-color 0.14s; }
-a.att:hover { border-color: var(--adm-acc-line); }
+.att { display: flex; gap: 0.75rem; align-items: center; padding: 0.65rem 0.8rem; border-radius: var(--adm-r-sm); background: linear-gradient(180deg, rgba(22, 26, 42, 0.82), rgba(13, 16, 26, 0.9)); border: 1px solid var(--adm-line); border-left: 3px solid var(--adm-acc); box-shadow: var(--adm-highlight); text-decoration: none; transition: border-color 0.14s, transform 0.14s; }
+a.att:hover { border-color: var(--adm-acc-line); transform: translateX(2px); }
 .att--error { border-left-color: var(--adm-err); }
 .att--warning { border-left-color: var(--adm-warn); }
 .att__count { min-width: 2rem; height: 2rem; border-radius: 9px; display: grid; place-items: center; font-weight: 900; font-size: 0.82rem; background: var(--adm-card-2); color: var(--adm-text); font-variant-numeric: tabular-nums; flex: none; }
@@ -467,18 +472,19 @@ a.att:hover { border-color: var(--adm-acc-line); }
 .att__arrow { width: 1rem; height: 1rem; color: var(--adm-faint); flex: none; }
 .adm-hub__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 0.85rem;
 }
 .adm-hub__card {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.95rem 1.05rem;
+  gap: 0.65rem;
+  padding: 1rem 1.1rem;
   border-radius: var(--adm-r);
   border: 1px solid var(--adm-line);
-  background: var(--adm-card);
-  box-shadow: var(--adm-highlight);
+  background: linear-gradient(180deg, rgba(22, 26, 42, 0.84), rgba(13, 16, 26, 0.92));
+  box-shadow: var(--adm-highlight), 0 10px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px);
   cursor: pointer;
   transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
 }
@@ -488,18 +494,23 @@ a.att:hover { border-color: var(--adm-acc-line); }
 }
 .adm-hub__card.is-active {
   border-color: var(--hub-acc, var(--adm-acc));
-  background: linear-gradient(155deg, color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 14%, transparent), var(--adm-card) 65%);
-  box-shadow: var(--adm-highlight), 0 0 22px color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 22%, transparent);
+  background:
+    radial-gradient(240px 90px at 50% 0%, color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 20%, transparent), transparent 72%),
+    linear-gradient(180deg, rgba(22, 26, 42, 0.9), rgba(13, 16, 26, 0.95));
+  box-shadow: var(--adm-highlight), 0 12px 32px rgba(0, 0, 0, 0.36), 0 0 22px color-mix(in srgb, var(--hub-acc, var(--adm-acc)) 22%, transparent);
 }
 .adm-hub__top { display: flex; align-items: center; gap: 0.55rem; }
-.adm-hub__name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 800; color: var(--adm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-hub__name { flex: 1; min-width: 0; font-size: 0.94rem; font-weight: 800; color: var(--adm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm-hub__meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; color: var(--adm-mut); }
 .adm-hub__actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.35rem;
-  padding-top: 0.45rem;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--adm-line);
+}
+@media (max-width: 420px) {
+  .adm-hub__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .adm-hub__actions .adm-btn--sm {
   padding: 0.36rem 0.35rem;
