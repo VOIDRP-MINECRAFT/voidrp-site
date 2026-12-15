@@ -91,6 +91,24 @@ function dismissAll() {
 
 // Активный сервер скоупит per-server разделы (рынок, нации, БП, античит)
 // через X-Server-Slug; смена ремаунтит их страницы (RouterView :key ниже).
+let tableLabelObs = null
+function syncMobileTableLabels() {
+  const root = document.querySelector('.adm-main')
+  if (!root) return
+  root.querySelectorAll('table.adm-table').forEach((tbl) => {
+    if (tbl.closest('.adm-desktop-tbl') || tbl.classList.contains('adm-table--keep')) return
+    const headers = [...tbl.querySelectorAll('thead th')].map((th) => th.textContent.trim())
+    if (!headers.length) return
+    tbl.querySelectorAll('tbody tr').forEach((tr) => {
+      ;[...tr.children].forEach((td, i) => {
+        if (td.tagName !== 'TD') return
+        const lbl = headers[i] ?? ''
+        if (td.getAttribute('data-label') !== lbl) td.setAttribute('data-label', lbl)
+      })
+    })
+  })
+}
+
 onMounted(() => {
   // Права могли поменяться с прошлого входа (роли, админство серверов) — берём свежие,
   // иначе меню и переключатель серверов строятся по сохранённому в браузере профилю.
@@ -100,11 +118,25 @@ onMounted(() => {
   startNotifs()
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onDocKey)
+  syncMobileTableLabels()
+  const mainEl = document.querySelector('.adm-main')
+  if (mainEl && typeof MutationObserver !== 'undefined') {
+    let raf = 0
+    tableLabelObs = new MutationObserver(() => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        syncMobileTableLabels()
+      })
+    })
+    tableLabelObs.observe(mainEl, { childList: true, subtree: true })
+  }
 })
 onBeforeUnmount(() => {
   stopNotifs()
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onDocKey)
+  if (tableLabelObs) { tableLabelObs.disconnect(); tableLabelObs = null }
 })
 
 // 2FA: без неё админка не открывается; код на устройстве спрашивается раз в 12 часов.

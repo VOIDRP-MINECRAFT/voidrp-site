@@ -761,3 +761,56 @@ input[type="file"].adm-input::file-selector-button:hover {
   margin-top: 0.2rem;
 }
 .adm-mcard__acts > .adm-btn { flex: 1; }
+
+/* ── Автоматические мобильные карточки для ВСЕХ остальных .adm-table ── */
+@media (max-width: 640px) {
+  .adm-table-scroll:not(.adm-desktop-tbl) { overflow-x: visible; }
+  .adm-table:not(.adm-table--keep) thead { display: none; }
+  .adm-table:not(.adm-table--keep),
+  .adm-table:not(.adm-table--keep) tbody {
+    display: block;
+    width: 100%;
+  }
+  .adm-table:not(.adm-table--keep) tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.34rem;
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .adm-table:not(.adm-table--keep) tbody tr:last-child { border-bottom: none; }
+  .adm-table:not(.adm-table--keep) tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    padding: 0.14rem 0;
+    border: none;
+    text-align: right;
+    min-width: 0;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .adm-table:not(.adm-table--keep) tbody td::before {
+    content: attr(data-label);
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--adm-faint);
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .adm-table:not(.adm-table--keep) tbody td[data-label=""]::before,
+  .adm-table:not(.adm-table--keep) tbody td:not([data-label])::before {
+    display: none;
+  }
+  .adm-table:not(.adm-table--keep) tbody td[data-label=""]:last-child {
+    justify-content: flex-end;
+    padding-top: 0.35rem;
+    margin-top: 0.15rem;
+    border-top: 1px dashed rgba(255, 255, 255, 0.07);
+    gap: 0.45rem;
+  }
+}

@@ -292,14 +292,23 @@ onMounted(() => { load(); loadCatalog() })
 </template>
 
 <style scoped>
-.up-cfg { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.up-cfg { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .up-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .up-search-in { flex: 1; min-width: 200px; max-width: 360px; }
 .up-tier-chips { display: flex; gap: 5px; flex-wrap: wrap; }
-.up-chip { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.03); color: #aeb9d6; font-size: 0.74rem; font-weight: 800; cursor: pointer; }
+.up-chip { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.03); color: #aeb9d6; font-size: 0.74rem; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .up-chip:hover { background: rgba(139,123,255,0.14); }
 .up-chip.on { background: rgba(139,123,255,0.16); border-color: rgba(167,139,250,0.5); color: #eef2ff; }
 .up-count { margin-left: auto; font-size: 0.78rem; color: #8a90a8; font-weight: 700; }
+@media (max-width: 640px) {
+  .up-cfg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .up-cfg::-webkit-scrollbar { display: none; }
+  .up-cfg > * { flex-shrink: 0; }
+  .up-toolbar { gap: 8px; }
+  .up-search-in { flex: 1 1 100%; max-width: 100%; }
+  .up-tier-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .up-tier-chips::-webkit-scrollbar { display: none; }
+}
 .ar { text-align: right; }
 .up-ic { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); }
 .up-ic--lg { width: 52px; height: 52px; }
