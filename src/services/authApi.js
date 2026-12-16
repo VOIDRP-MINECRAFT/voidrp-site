@@ -83,3 +83,21 @@ export function resetPassword(payload, requestOptions = {}) {
     ...requestOptions,
   })
 }
+
+export function issueVoidTopSsoTicket(accessToken, requestOptions = {}) {
+  return apiRequest('/auth/sso/voidtop-ticket', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    ...requestOptions,
+  })
+}
+
+export function exchangeVoidTopSsoTicket(ticket, requestOptions = {}) {
+  return apiRequest('/auth/sso/voidtop-exchange', {
+    method: 'POST',
+    body: JSON.stringify({ ticket }),
+    ...requestOptions,
+  })
+}

@@ -58,6 +58,7 @@ const routes = [
   { path: '/consent', name: 'personal-data-consent', component: () => import('../views/PersonalDataConsentView.vue'), meta: { title: 'Согласие на обработку персональных данных' } },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: 'Вход', guestOnly: true } },
   { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue'), meta: { title: 'Регистрация', guestOnly: true } },
+  { path: '/sso/voidtop', name: 'sso-voidtop', component: () => import('../views/SsoVoidTopView.vue'), meta: { title: 'Вход на VoidTop' } },
   { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue'), meta: { title: 'Восстановление пароля', guestOnly: true } },
   { path: '/reset-password', name: 'reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { title: 'Смена пароля', guestOnly: true } },
   { path: '/verify-email', name: 'verify-email', component: () => import('../views/VerifyEmailView.vue'), meta: { title: 'Подтверждение почты' } },

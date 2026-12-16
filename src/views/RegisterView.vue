@@ -4,10 +4,12 @@ import {computed, onMounted, reactive, ref, watch} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { previewReferralCode } from '../services/referralApi'
+import { exchangeVoidTopSsoTicket } from '../services/authApi'
 import { registerAndOptionallyStay } from '../stores/authStore'
 import { toastError, toastInfo } from '../services/toast'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isEn = computed(() => locale.value === 'en')
 const route = useRoute()
 const router = useRouter()
 
@@ -27,12 +29,54 @@ const agreedToConsent = ref(false)
 // Consent to make data public (152-FZ art. 10.1): optional, each category chosen explicitly.
 const distribution = reactive({ profile: false, map: false, purchases: false })
 const isCheckingReferral = ref(false)
+const showReferral = ref(false)
+const showDistribution = ref(false)
 const showPassword = ref(false)
 const showPasswordRepeat = ref(false)
 const errorMessage = ref('')
 const referralMessage = ref('')
 const referralError = ref('')
 const referralPreview = ref(null)
+const voidTopBanner = ref('')
+const voidTopNeedRfEmail = ref(false)
+const voidTopLoading = ref(false)
+
+function goVoidTopBridge() {
+  window.location.href = 'https://monitoring.void-rp.ru/sso-bridge?target=register'
+}
+
+async function applyVoidTopPrefill(data) {
+  if (!data) return
+  if (data.exists) {
+    try {
+      sessionStorage.setItem('voidtop_sso_prefill_login', JSON.stringify(data))
+    } catch { /* ignore */ }
+    await router.replace('/login')
+    return
+  }
+
+  if (data.username && !form.site_login) form.site_login = data.username
+  if ((data.mc_nickname || data.username) && !form.minecraft_nickname) {
+    form.minecraft_nickname = data.mc_nickname || data.username
+  }
+  if (data.email_allowed_rf && data.email) {
+    form.email = data.email
+    voidTopNeedRfEmail.value = false
+    voidTopBanner.value = isEn.value
+      ? 'Prefilled from VoidTop! Just set a password and accept the agreements.'
+      : 'Данные из VoidTop подставлены! Осталось придумать пароль и отметить согласия.'
+  } else {
+    voidTopNeedRfEmail.value = true
+    voidTopBanner.value = isEn.value
+      ? 'Login & nickname prefilled from VoidTop! Enter a Russian email (@mail.ru, @yandex.ru, etc.), password and accept the agreements.'
+      : 'Логин и ник подставлены из VoidTop! Укажите российскую почту (@mail.ru, @yandex.ru и др.), пароль и отметьте согласия.'
+  }
+  toastInfo(voidTopBanner.value, 'VoidTop')
+}
+
+const distributionSelectedCount = computed(
+  () => Number(distribution.profile) + Number(distribution.map) + Number(distribution.purchases),
+)
 
 // Регистрация разрешена только с российских почтовых сервисов.
 // Основание: Федеральный закон от 31.07.2023 № 406-ФЗ (изменения в ст. 10
@@ -157,8 +201,34 @@ onMounted(async () => {
   }
   if (refCode) {
     form.referral_code = refCode
+    showReferral.value = true
     await resolveReferralCode(refCode)
   }
+
+  const ticket = typeof route.query.voidtop_ticket === 'string' ? route.query.voidtop_ticket.trim() : ''
+  if (ticket) {
+    voidTopLoading.value = true
+    const cleanQuery = { ...route.query }
+    delete cleanQuery.voidtop_ticket
+    router.replace({ query: cleanQuery })
+    try {
+      const data = await exchangeVoidTopSsoTicket(ticket)
+      await applyVoidTopPrefill(data)
+    } catch (err) {
+      errorMessage.value = err?.message || 'Не удалось получить данные из VoidTop.'
+    } finally {
+      voidTopLoading.value = false
+    }
+    return
+  }
+
+  try {
+    const raw = sessionStorage.getItem('voidtop_sso_prefill')
+    if (raw) {
+      sessionStorage.removeItem('voidtop_sso_prefill')
+      await applyVoidTopPrefill(JSON.parse(raw))
+    }
+  } catch { /* ignore */ }
 })
 watch(errorMessage, (value) => { if (value) toastError(value) })
 watch(referralError, (value) => { if (value) toastError(value, t('register.referralTitle')) })
@@ -176,7 +246,26 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
             {{ t('register.subtitle') }}
           </p>
 
-          <form class="mt-8 grid gap-4 md:grid-cols-2" @submit.prevent="submit">
+          <div v-if="voidTopBanner" class="vt-sso-banner mt-4" :class="{ 'is-warn': voidTopNeedRfEmail }">
+            <span class="vt-sso-banner__badge"><img src="/voidtop-logo.png" alt="" width="28" height="28" /></span>
+            <span>{{ voidTopBanner }}</span>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="vt-sso-strip mt-4"
+            :disabled="voidTopLoading"
+            @click="goVoidTopBridge"
+          >
+            <span class="vt-sso-strip__badge"><img src="/voidtop-logo.png" alt="" width="28" height="28" /></span>
+            <span class="vt-sso-strip__txt">
+              <strong>{{ isEn ? 'Have a VoidTop account?' : 'Есть аккаунт на VoidTop?' }}</strong>
+              <span>{{ isEn ? 'Prefill login & nickname' : 'Подставить логин и ник — останется пароль и согласия' }}</span>
+            </span>
+            <span class="vt-sso-strip__arr">→</span>
+          </button>
+
+          <form class="mt-5 grid gap-4 md:grid-cols-2" @submit.prevent="submit">
             <label>
               <span class="field-label">{{ t('register.loginLabel') }}</span>
               <input v-model="form.site_login" class="input" required />
@@ -239,61 +328,92 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
               </div>
             </label>
 
-            <div class="md:col-span-2 rounded-[1.5rem] border border-white/10 bg-slate-950/65 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <div class="flex flex-col gap-3 md:flex-row md:items-end">
-                <label class="flex-1">
-                  <span class="field-label">{{ t('register.referralLabel') }}</span>
+            <!-- Collapsible Referral Code -->
+            <div class="md:col-span-2 reg-fold">
+              <button
+                type="button"
+                class="reg-fold__head"
+                :aria-expanded="showReferral"
+                @click="showReferral = !showReferral"
+              >
+                <span class="reg-fold__title">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                  <span>{{ t('register.referralLabel') }}</span>
+                  <span v-if="referralPreviewLabel" class="reg-fold__badge reg-fold__badge--ok">✓ {{ referralPreviewLabel }}</span>
+                  <span v-else-if="form.referral_code.trim()" class="reg-fold__badge">{{ form.referral_code.trim() }}</span>
+                  <span v-else class="reg-fold__opt">{{ isEn ? 'optional' : 'необязательно' }}</span>
+                </span>
+                <svg class="reg-fold__chev" :class="{ 'is-open': showReferral }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+
+              <div v-if="showReferral" class="reg-fold__body">
+                <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                   <input
                     v-model="form.referral_code"
-                    class="input"
+                    class="input flex-1"
                     :placeholder="t('register.referralPlaceholder')"
                   />
-                </label>
-
-                <button
-                  type="button"
-                  class="btn btn-outline md:min-w-[12.5rem]"
-                  :disabled="isCheckingReferral || !form.referral_code.trim()"
-                  @click="resolveReferralCode(form.referral_code)"
-                >
-                  <span v-if="isCheckingReferral" class="spinner"></span>
-                  <span>{{ isCheckingReferral ? t('register.checkingReferral') : t('register.checkReferral') }}</span>
-                </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline sm:min-w-[10.5rem]"
+                    :disabled="isCheckingReferral || !form.referral_code.trim()"
+                    @click="resolveReferralCode(form.referral_code)"
+                  >
+                    <span v-if="isCheckingReferral" class="spinner"></span>
+                    <span>{{ isCheckingReferral ? t('register.checkingReferral') : t('register.checkReferral') }}</span>
+                  </button>
+                </div>
+                <p class="helper-text mt-2">{{ t('register.referralHelper') }}</p>
               </div>
-
-              <p class="helper-text mt-3">
-                {{ t('register.referralHelper') }}
-              </p>
             </div>
 
-            <div class="md:col-span-2 grid gap-2">
-              <label class="flex cursor-pointer items-start gap-3 rounded-[1.1rem] border border-white/10 bg-slate-950/45 px-4 py-3">
+            <!-- Compact Legal Consents + Collapsible Optional Publicity -->
+            <div class="md:col-span-2 reg-legal">
+              <label class="reg-chk">
                 <input v-model="agreedToTerms" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-violet-500" />
-                <span class="text-xs leading-5 text-slate-400">
+                <span class="text-xs leading-5 text-slate-300">
                   {{ t('register.agreeOfferPre') }}
                   <RouterLink to="/offer" target="_blank" class="font-bold text-violet-300 transition hover:text-violet-200">{{ t('register.offerGen') }}</RouterLink>
                 </span>
               </label>
-              <label class="flex cursor-pointer items-start gap-3 rounded-[1.1rem] border border-white/10 bg-slate-950/45 px-4 py-3">
+
+              <label class="reg-chk reg-chk--sep">
                 <input v-model="agreedToConsent" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-violet-500" />
-                <span class="text-xs leading-5 text-slate-400">
+                <span class="text-xs leading-5 text-slate-300">
                   {{ t('register.agreeConsentPre') }}
                   <RouterLink to="/consent" target="_blank" class="font-bold text-violet-300 transition hover:text-violet-200">{{ t('register.consentDoc') }}</RouterLink>
                   {{ t('register.agreeConsentMid') }}
                   <RouterLink to="/privacy" target="_blank" class="font-bold text-violet-300 transition hover:text-violet-200">{{ t('register.privacy') }}</RouterLink>
                 </span>
               </label>
-              <fieldset class="rounded-[1.1rem] border border-white/10 bg-slate-950/45 px-4 py-3">
-                <legend class="px-1 text-xs font-bold text-slate-300">{{ t('register.distributionTitle') }}</legend>
-                <p class="text-xs leading-5 text-slate-500">
-                  {{ t('register.distributionHint') }}
-                  <RouterLink to="/distribution" target="_blank" class="font-bold text-violet-300 transition hover:text-violet-200">{{ t('register.distributionDoc') }}</RouterLink>
-                </p>
-                <label v-for="key in ['profile', 'map', 'purchases']" :key="key" class="mt-2 flex cursor-pointer items-start gap-3">
-                  <input v-model="distribution[key]" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-violet-500" />
-                  <span class="text-xs leading-5 text-slate-400">{{ t(`register.distribution.${key}`) }}</span>
-                </label>
-              </fieldset>
+
+              <div class="reg-pub">
+                <button
+                  type="button"
+                  class="reg-fold__head reg-fold__head--inner"
+                  :aria-expanded="showDistribution"
+                  @click="showDistribution = !showDistribution"
+                >
+                  <span class="reg-fold__title">
+                    <span>{{ t('register.distributionTitle') }}</span>
+                    <span class="reg-fold__badge" :class="{ 'reg-fold__badge--ok': distributionSelectedCount > 0 }">
+                      {{ distributionSelectedCount }}/3
+                    </span>
+                  </span>
+                  <svg class="reg-fold__chev" :class="{ 'is-open': showDistribution }" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+
+                <div v-if="showDistribution" class="reg-pub__body">
+                  <p class="text-xs leading-5 text-slate-500">
+                    {{ t('register.distributionHint') }}
+                    <RouterLink to="/distribution" target="_blank" class="font-bold text-violet-300 transition hover:text-violet-200">{{ t('register.distributionDoc') }}</RouterLink>
+                  </p>
+                  <label v-for="key in ['profile', 'map', 'purchases']" :key="key" class="mt-2 flex cursor-pointer items-start gap-2.5">
+                    <input v-model="distribution[key]" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-violet-500" />
+                    <span class="text-xs leading-5 text-slate-400">{{ t(`register.distribution.${key}`) }}</span>
+                  </label>
+                </div>
+              </div>
             </div>
 
             <div class="md:col-span-2 flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
@@ -450,6 +570,168 @@ watch(referralMessage, (value) => { if (value) toastInfo(value, t('register.refe
   position: relative;
   border-color: rgba(167, 139, 250, 0.18);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.reg-fold,
+.reg-legal {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 9, 18, 0.55);
+  overflow: hidden;
+}
+.reg-fold__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.7rem 0.95rem;
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.reg-fold__head:hover {
+  background: rgba(255, 255, 255, 0.035);
+  color: #fff;
+}
+.reg-fold__head--inner {
+  padding: 0.62rem 0.95rem;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+.reg-fold__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.reg-fold__opt {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #64748b;
+}
+.reg-fold__badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.07);
+  color: #94a3b8;
+}
+.reg-fold__badge--ok {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+.reg-fold__chev {
+  flex-shrink: 0;
+  color: #64748b;
+  transition: transform 0.18s ease;
+}
+.reg-fold__chev.is-open {
+  transform: rotate(180deg);
+  color: #c4b5fd;
+}
+.reg-fold__body {
+  padding: 0.1rem 0.95rem 0.9rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 0.75rem;
+}
+.reg-chk {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.95rem;
+  cursor: pointer;
+}
+.reg-chk--sep,
+.reg-pub {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.reg-pub__body {
+  padding: 0 0.95rem 0.8rem;
+}
+.vt-sso-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.58rem 0.82rem;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  background: rgba(139, 92, 246, 0.08);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, transform 0.16s;
+}
+.vt-sso-strip:hover {
+  border-color: rgba(167, 139, 250, 0.58);
+  background: rgba(139, 92, 246, 0.14);
+  transform: translateY(-1px);
+}
+.vt-sso-strip__badge,
+.vt-sso-banner__badge {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.vt-sso-strip__badge img,
+.vt-sso-banner__badge img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.45));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.vt-sso-strip:hover .vt-sso-strip__badge img {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 14px rgba(192, 132, 252, 0.68));
+}
+.vt-sso-strip__txt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.55rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.vt-sso-strip__txt strong {
+  font-weight: 800;
+  color: #f8fafc;
+}
+.vt-sso-strip__txt span {
+  font-size: 0.76rem;
+  color: rgba(203, 213, 225, 0.78);
+}
+.vt-sso-strip__arr {
+  color: #c4b5fd;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.vt-sso-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.88rem;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.38);
+  background: rgba(139, 92, 246, 0.12);
+  color: #e9d5ff;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.vt-sso-banner.is-warn {
+  border-color: rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fde68a;
 }
 @media (max-width: 520px) {
   .auth-portal__golem {

@@ -25,6 +25,30 @@ const FALLBACK_PROVIDERS = [
   { key: 'monitoringminecraft', name: 'MonitoringMinecraft', vote_url: '', voted_today: false, placeholder: true },
 ]
 
+const PROVIDER_VISUALS = {
+  voidtop: { img: '/vote-cards/voidtop.webp', acc: '#8b5cf6', rgb: '139, 92, 246' },
+  minecraftrating: { img: '/vote-cards/minecraftrating.webp', acc: '#f5b942', rgb: '245, 185, 66' },
+  millida: { img: '/vote-cards/millida.webp', acc: '#06b6d4', rgb: '6, 182, 212' },
+  hotmc: { img: '/vote-cards/hotmc.webp', acc: '#f97316', rgb: '249, 115, 22' },
+  'minecraft-statistic': { img: '/vote-cards/minecraft-statistic.webp', acc: '#38bdf8', rgb: '56, 189, 248' },
+  mcsl: { img: '/vote-cards/mcsl.webp', acc: '#22c55e', rgb: '34, 197, 94' },
+  tmonitoring: { img: '/vote-cards/tmonitoring.webp', acc: '#10b981', rgb: '16, 185, 129' },
+}
+
+function providerVisual(p) {
+  const k = String(p?.key || '').toLowerCase()
+  if (PROVIDER_VISUALS[k]) return PROVIDER_VISUALS[k]
+  const n = String(p?.name || '').toLowerCase()
+  if (n.includes('voidtop')) return PROVIDER_VISUALS.voidtop
+  if (n.includes('rating')) return PROVIDER_VISUALS.minecraftrating
+  if (n.includes('millida')) return PROVIDER_VISUALS.millida
+  if (n.includes('hotmc')) return PROVIDER_VISUALS.hotmc
+  if (n.includes('statistic')) return PROVIDER_VISUALS['minecraft-statistic']
+  if (n.includes('server-list') || n.includes('mcsl')) return PROVIDER_VISUALS.mcsl
+  if (n.includes('tmonitoring')) return PROVIDER_VISUALS.tmonitoring
+  return PROVIDER_VISUALS.voidtop
+}
+
 usePageMeta({
   title: isEn.value ? 'Vote for VoidRP' : 'Голосование за сервер',
   description: isEn.value
@@ -170,9 +194,25 @@ async function copyIp() {
           :key="p.key"
           class="vt-card"
           :class="{ 'is-done': p.voted_today, 'is-soon': !p.vote_url }"
+          :style="{ '--p-acc': providerVisual(p).acc, '--p-rgb': providerVisual(p).rgb }"
         >
+          <div class="vt-card__media" aria-hidden="true">
+            <img :src="providerVisual(p).img" alt="" class="vt-card__img" loading="lazy" decoding="async" />
+            <div class="vt-card__veil" />
+          </div>
+
           <div class="vt-card__top">
-            <div class="vt-card__num">{{ String(idx + 1).padStart(2, '0') }}</div>
+            <div class="vt-card__num" :class="{ 'vt-card__num--crystal': p.key === 'voidtop' }">
+              <img
+                v-if="p.key === 'voidtop'"
+                src="/voidtop-logo.png"
+                alt="VoidTop"
+                class="vt-card__crystal"
+                width="28"
+                height="28"
+              />
+              <template v-else>{{ String(idx + 1).padStart(2, '0') }}</template>
+            </div>
             <div class="vt-card__info">
               <h3 class="vt-card__name">{{ p.name }}</h3>
               <span class="vt-card__meta">
@@ -199,7 +239,8 @@ async function copyIp() {
             class="vt-btn"
             :class="{ 'vt-btn--done': p.voted_today }"
           >
-            {{ p.voted_today ? (isEn ? 'Open site ↗' : 'Открыть сайт ↗') : (isEn ? 'Vote now ↗' : 'Голосовать ↗') }}
+            <span>{{ p.voted_today ? (isEn ? 'Open site' : 'Открыть сайт') : (isEn ? 'Vote now' : 'Голосовать') }}</span>
+            <span class="vt-btn__arrow">↗</span>
           </a>
           <div v-else class="vt-btn vt-btn--disabled">
             {{ isEn ? 'Link will appear soon' : 'Ссылка скоро появится' }}
@@ -355,24 +396,75 @@ async function copyIp() {
 @media (max-width: 760px) { .vt-grid { grid-template-columns: 1fr; } }
 
 .vt-card {
-  padding: 1.2rem 1.3rem;
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem 1.35rem;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  background: linear-gradient(180deg, rgba(24, 29, 46, 0.82), rgba(13, 16, 28, 0.94));
+  background: #0d101b;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 14px 36px rgba(0, 0, 0, 0.36);
-  display: flex; flex-direction: column; gap: 1rem;
-  transition: border-color 0.18s, transform 0.18s;
+  display: flex; flex-direction: column; gap: 1.05rem;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
-.vt-card:hover { border-color: rgba(var(--acc-rgb), 0.48); transform: translateY(-2px); }
-.vt-card.is-done { border-color: rgba(52, 211, 153, 0.38); }
-.vt-card--skel { height: 142px; opacity: 0.45; }
+.vt-card:hover {
+  border-color: rgba(var(--p-rgb, var(--acc-rgb)), 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 42px rgba(0, 0, 0, 0.48);
+  transform: translateY(-2px);
+}
+.vt-card.is-done { border-color: rgba(52, 211, 153, 0.42); }
+.vt-card--skel { height: 152px; opacity: 0.45; }
 
+.vt-card__media {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.vt-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: 0.68;
+  transition: transform 0.38s ease, opacity 0.25s ease;
+}
+.vt-card:hover .vt-card__img {
+  transform: scale(1.045);
+  opacity: 0.82;
+}
+.vt-card__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(96deg, rgba(10, 12, 21, 0.96) 0%, rgba(10, 12, 21, 0.84) 46%, rgba(10, 12, 21, 0.28) 100%),
+    linear-gradient(180deg, rgba(10, 12, 21, 0.12) 0%, rgba(10, 12, 21, 0.72) 100%);
+}
+
+.vt-card__top, .vt-btn { position: relative; z-index: 1; }
 .vt-card__top { display: flex; align-items: center; gap: 0.85rem; }
 .vt-card__num {
   width: 2.6rem; height: 2.6rem; border-radius: 12px; flex-shrink: 0;
   display: grid; place-items: center;
   font-family: var(--font-mono); font-size: 0.9rem; font-weight: 800;
-  background: rgba(var(--acc-rgb), 0.16); border: 1px solid rgba(var(--acc-rgb), 0.38); color: var(--acc-pale);
+  background: rgba(var(--p-rgb, var(--acc-rgb)), 0.18);
+  border: 1px solid rgba(var(--p-rgb, var(--acc-rgb)), 0.42);
+  color: var(--p-acc, var(--acc-pale));
+  backdrop-filter: blur(8px);
+}
+.vt-card__num--crystal {
+  background: radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.24), rgba(15, 17, 26, 0.88));
+  border-color: rgba(192, 132, 252, 0.44);
+}
+.vt-card__crystal {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.55));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.vt-card:hover .vt-card__crystal {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 12px rgba(192, 132, 252, 0.78));
 }
 .vt-card__info { flex: 1; min-width: 0; }
 .vt-card__name { margin: 0; font-family: var(--font-display); font-size: 1.02rem; font-weight: 800; color: #fff; }
@@ -387,17 +479,51 @@ async function copyIp() {
 .vt-badge.is-dim { background: rgba(255, 255, 255, 0.06); color: var(--site-text-muted); border: 1px solid rgba(255, 255, 255, 0.1); }
 
 .vt-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 100%; padding: 0.72rem 1rem; border-radius: 12px;
-  font-size: 0.88rem; font-weight: 800; text-decoration: none;
-  background: linear-gradient(135deg, var(--acc), var(--acc-deep));
-  color: var(--acc-contrast); border: 1px solid rgba(255, 255, 255, 0.18);
-  transition: filter 0.15s, transform 0.12s;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  width: 100%; padding: 0.66rem 0.95rem; border-radius: 11px;
+  font-size: 0.85rem; font-weight: 700; text-decoration: none;
+  background: rgba(12, 15, 25, 0.78);
+  backdrop-filter: blur(10px);
+  color: #f1f5f9;
+  border: 1px solid rgba(var(--p-rgb, var(--acc-rgb)), 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s, transform 0.14s;
 }
-.vt-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.vt-btn--done { background: rgba(255, 255, 255, 0.07); color: var(--site-text-2); border-color: rgba(255, 255, 255, 0.12); }
-.vt-btn--disabled { background: rgba(255, 255, 255, 0.04); color: var(--site-text-dim); border-color: rgba(255, 255, 255, 0.08); cursor: default; }
-.vt-btn--disabled:hover { filter: none; transform: none; }
+.vt-btn__arrow {
+  width: 24px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center;
+  font-size: 0.82rem; font-weight: 800;
+  background: rgba(var(--p-rgb, var(--acc-rgb)), 0.16);
+  color: var(--p-acc, var(--acc-pale));
+  transition: background-color 0.18s, color 0.18s, transform 0.16s;
+}
+.vt-card:hover .vt-btn:not(.vt-btn--disabled) {
+  background: rgba(var(--p-rgb, var(--acc-rgb)), 0.16);
+  border-color: rgba(var(--p-rgb, var(--acc-rgb)), 0.68);
+  color: #fff;
+}
+.vt-card:hover .vt-btn__arrow {
+  background: var(--p-acc, var(--acc));
+  color: #090b12;
+  transform: translate(1px, -1px);
+}
+.vt-btn--done {
+  background: rgba(15, 20, 32, 0.65);
+  color: var(--site-text-2);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+.vt-btn--done .vt-btn__arrow {
+  background: rgba(52, 211, 153, 0.14);
+  color: #6ee7b7;
+}
+.vt-btn--disabled {
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--site-text-dim);
+  border-color: rgba(255, 255, 255, 0.08);
+  cursor: default;
+}
+.vt-btn--disabled:hover { transform: none; }
 
 .vt-bento { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1rem; }
 @media (max-width: 900px) { .vt-bento { grid-template-columns: 1fr; } }

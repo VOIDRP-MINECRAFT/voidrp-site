@@ -1,11 +1,13 @@
 <script setup>
-import {computed, reactive, ref, watch} from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { loginWithPassword } from '../stores/authStore'
-import { toastError, toastSuccess } from '../services/toast'
+import { exchangeVoidTopSsoTicket } from '../services/authApi'
+import { toastError, toastInfo, toastSuccess } from '../services/toast'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isEn = computed(() => locale.value === 'en')
 
 const route = useRoute()
 const router = useRouter()
@@ -19,12 +21,66 @@ const form = reactive({
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const showPassword = ref(false)
+const voidTopNotice = ref('')
+const voidTopLoading = ref(false)
+
+const isFromVoidTop = computed(() =>
+  route.query.from === 'voidtop' ||
+  (typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/sso/voidtop')),
+)
 
 const redirectTarget = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.length > 0
     ? route.query.redirect
     : '/profile',
 )
+
+function goVoidTopBridge() {
+  window.location.href = 'https://monitoring.void-rp.ru/sso-bridge?target=login'
+}
+
+async function applyVoidTopData(data) {
+  if (!data) return
+  if (data.exists) {
+    form.login = data.existing_login || data.email || data.username || ''
+    voidTopNotice.value = isEn.value
+      ? `VoidRP account found via VoidTop (${form.login}). Enter your VoidRP password to sign in.`
+      : `Аккаунт найден через VoidTop (${form.login}). Введите пароль от VoidRP для подтверждения входа.`
+    toastInfo(voidTopNotice.value, 'VoidTop')
+  } else {
+    try {
+      sessionStorage.setItem('voidtop_sso_prefill', JSON.stringify(data))
+    } catch { /* ignore */ }
+    await router.replace('/register')
+  }
+}
+
+onMounted(async () => {
+  const ticket = typeof route.query.voidtop_ticket === 'string' ? route.query.voidtop_ticket.trim() : ''
+  if (ticket) {
+    voidTopLoading.value = true
+    const cleanQuery = { ...route.query }
+    delete cleanQuery.voidtop_ticket
+    router.replace({ query: cleanQuery })
+    try {
+      const data = await exchangeVoidTopSsoTicket(ticket)
+      await applyVoidTopData(data)
+    } catch (err) {
+      errorMessage.value = err?.message || 'Не удалось получить данные из VoidTop.'
+    } finally {
+      voidTopLoading.value = false
+    }
+    return
+  }
+
+  try {
+    const raw = sessionStorage.getItem('voidtop_sso_prefill_login')
+    if (raw) {
+      sessionStorage.removeItem('voidtop_sso_prefill_login')
+      await applyVoidTopData(JSON.parse(raw))
+    }
+  } catch { /* ignore */ }
+})
 
 async function submit() {
   errorMessage.value = ''
@@ -100,11 +156,23 @@ watch(errorMessage, (value) => { if (value) toastError(value) })
           <h2 class="section-title">{{ t('login.formTitle') }}</h2>
           <p class="section-subtitle">{{ t('login.formSubtitle') }}</p>
 
-          <div v-if="route.query.redirect" class="alert alert-info mt-6">
+          <div v-if="isFromVoidTop" class="alert alert-info mt-6">
+            {{
+              isEn
+                ? 'Sign in to VoidRP to automatically authorize on VoidTop monitoring.'
+                : 'Войдите в VoidRP, чтобы автоматически авторизоваться на мониторинге VoidTop.'
+            }}
+          </div>
+          <div v-else-if="route.query.redirect" class="alert alert-info mt-6">
             {{ t('login.redirectHint') }}
           </div>
 
-          <form class="mt-8 grid gap-4" @submit.prevent="submit">
+          <div v-if="voidTopNotice" class="vt-sso-notice mt-5">
+            <span class="vt-sso-notice__dot"><img src="/voidtop-logo.png" alt="" width="28" height="28" /></span>
+            <span>{{ voidTopNotice }}</span>
+          </div>
+
+          <form class="mt-6 grid gap-4" @submit.prevent="submit">
             <label>
               <span class="field-label">{{ t('login.loginLabel') }}</span>
               <input v-model="form.login" class="input" autocomplete="username" required />
@@ -140,6 +208,21 @@ watch(errorMessage, (value) => { if (value) toastError(value) })
               <span>{{ isSubmitting ? t('login.submitting') : t('login.submit') }}</span>
             </button>
           </form>
+
+          <button
+            v-if="!isFromVoidTop"
+            type="button"
+            class="vt-sso-btn mt-4"
+            :disabled="voidTopLoading"
+            @click="goVoidTopBridge"
+          >
+            <span class="vt-sso-btn__badge"><img src="/voidtop-logo.png" alt="" width="28" height="28" /></span>
+            <span class="vt-sso-btn__copy">
+              <strong>{{ isEn ? 'Continue with VoidTop account' : 'Есть аккаунт на VoidTop?' }}</strong>
+              <small>{{ isEn ? 'Prefill login or switch to registration' : 'Подставит логин — останется ввести пароль VoidRP' }}</small>
+            </span>
+            <span class="vt-sso-btn__arr">→</span>
+          </button>
 
           <div class="mt-6 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <RouterLink to="/forgot-password" class="text-slate-300 transition hover:text-white">
@@ -241,6 +324,78 @@ watch(errorMessage, (value) => { if (value) toastError(value) })
   position: relative;
   border-color: rgba(167, 139, 250, 0.18);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.vt-sso-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  background: rgba(139, 92, 246, 0.08);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, transform 0.16s;
+}
+.vt-sso-btn:hover {
+  border-color: rgba(167, 139, 250, 0.56);
+  background: rgba(139, 92, 246, 0.14);
+  transform: translateY(-1px);
+}
+.vt-sso-btn__badge,
+.vt-sso-notice__dot {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.vt-sso-btn__badge img,
+.vt-sso-notice__dot img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.45));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.vt-sso-btn:hover .vt-sso-btn__badge img {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 14px rgba(192, 132, 252, 0.68));
+}
+.vt-sso-btn__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  min-width: 0;
+}
+.vt-sso-btn__copy strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.vt-sso-btn__copy small {
+  font-size: 0.74rem;
+  color: rgba(203, 213, 225, 0.75);
+}
+.vt-sso-btn__arr {
+  color: #c4b5fd;
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+.vt-sso-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.88rem;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  background: rgba(139, 92, 246, 0.12);
+  color: #e9d5ff;
+  font-size: 0.83rem;
+  line-height: 1.45;
 }
 @media (max-width: 520px) {
   .auth-portal__golem {
