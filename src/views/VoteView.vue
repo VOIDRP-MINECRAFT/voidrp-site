@@ -88,6 +88,10 @@ const providers = computed(() => {
 const hasConfiguredProviders = computed(() => (summary.value?.providers || []).length > 0)
 const votedCount = computed(() => providers.value.filter((p) => p.voted_today).length)
 const leaderboard = computed(() => summary.value?.leaderboard_30d || [])
+const streakMilestones = computed(() => summary.value?.streak_milestones || [])
+const myStreak = computed(() => Number(summary.value?.my_streak || 0))
+const rewardText = computed(() => summary.value?.reward_text || '')
+const rewardsServerName = computed(() => summary.value?.rewards_server?.name || 'VoidRP: SkyBlock')
 const playerNick = computed(() => auth.user?.minecraft_nickname || auth.user?.site_login || '')
 const isStaff = computed(() => Boolean(auth.user?.is_staff || auth.user?.is_superuser))
 
@@ -248,6 +252,42 @@ async function copyIp() {
         </article>
       </div>
 
+      <!-- Rewards & Login Streak Showcase -->
+      <section v-if="rewardText || streakMilestones.length" class="vt-rewards">
+        <div class="vt-rewards__head">
+          <div>
+            <div class="vt-kicker">✦ {{ isEn ? 'IN-GAME REWARDS' : 'НАГРАДЫ В ИГРЕ' }} · {{ rewardsServerName }}</div>
+            <h2 class="vt-rewards__title">
+              {{ isEn ? 'Vote daily & keep your login streak' : 'Награда за каждый голос и серию входов' }}
+            </h2>
+          </div>
+          <div v-if="playerNick && myStreak > 0" class="vt-streak-pill">
+            🔥 {{ isEn ? `Your streak: ${myStreak}d` : `Твоя серия: ${myStreak} дн.` }}
+          </div>
+        </div>
+
+        <div v-if="rewardText" class="vt-pervote">
+          <span class="vt-pervote__tag">{{ isEn ? 'PER VOTE' : 'ЗА КАЖДЫЙ ГОЛОС' }}</span>
+          <b class="vt-pervote__val">{{ rewardText }}</b>
+          <span class="vt-pervote__mul">× {{ providers.length }} {{ isEn ? 'sites/day' : 'площадок/день' }}</span>
+        </div>
+
+        <div v-if="streakMilestones.length" class="vt-streak-grid">
+          <div
+            v-for="m in streakMilestones"
+            :key="m.day"
+            class="vt-ms"
+            :class="{ 'is-reached': myStreak >= m.day }"
+          >
+            <div class="vt-ms__top">
+              <span class="vt-ms__day">{{ isEn ? `Day ${m.day}` : `День ${m.day}` }}</span>
+              <span v-if="myStreak >= m.day" class="vt-ms__ok">✓</span>
+            </div>
+            <p class="vt-ms__txt">{{ m.reward }}</p>
+          </div>
+        </div>
+      </section>
+
       <!-- How it works + Leaderboard Bento -->
       <div class="vt-bento">
         <section class="vt-panel">
@@ -291,8 +331,16 @@ async function copyIp() {
               <span class="vt-lb__rank" :class="i === 0 ? 'is-1' : i === 1 ? 'is-2' : i === 2 ? 'is-3' : ''">
                 {{ i + 1 }}
               </span>
+              <img
+                :src="`https://mc-heads.net/avatar/${encodeURIComponent(row.nickname)}/32`"
+                alt=""
+                width="26"
+                height="26"
+                class="vt-lb__head"
+                loading="lazy"
+              />
               <span class="vt-lb__nick">{{ row.nickname }}</span>
-              <span class="vt-lb__cnt">{{ row.votes }}</span>
+              <span class="vt-lb__cnt">{{ row.votes }} <small>{{ isEn ? 'votes' : 'гол.' }}</small></span>
             </li>
           </ul>
         </section>
@@ -527,6 +575,131 @@ async function copyIp() {
 
 .vt-bento { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1rem; }
 @media (max-width: 900px) { .vt-bento { grid-template-columns: 1fr; } }
+
+.vt-rewards {
+  padding: 1.35rem 1.45rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(460px 180px at 100% 0%, rgba(var(--acc-rgb), 0.16), transparent 72%),
+    linear-gradient(180deg, rgba(20, 24, 39, 0.92), rgba(11, 14, 24, 0.96));
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+.vt-rewards__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+.vt-rewards__title {
+  margin: 0.3rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #fff;
+}
+.vt-streak-pill {
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.36);
+}
+.vt-pervote {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.72rem 0.95rem;
+  border-radius: 12px;
+  background: rgba(var(--acc-rgb), 0.12);
+  border: 1px solid rgba(var(--acc-rgb), 0.32);
+}
+.vt-pervote__tag {
+  padding: 0.18rem 0.5rem;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: rgba(var(--acc-rgb), 0.45);
+}
+.vt-pervote__val {
+  flex: 1;
+  min-width: 200px;
+  font-size: 0.88rem;
+  color: #f8fafc;
+}
+.vt-pervote__mul {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--acc-pale);
+  font-weight: 700;
+}
+.vt-streak-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+@media (max-width: 960px) { .vt-streak-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .vt-streak-grid { grid-template-columns: 1fr; } }
+.vt-ms {
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(8, 10, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.vt-ms.is-reached {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(52, 211, 153, 0.08);
+}
+.vt-ms__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.vt-ms__day {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--acc-pale);
+}
+.vt-ms.is-reached .vt-ms__day { color: #6ee7b7; }
+.vt-ms__ok {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #34d399;
+}
+.vt-ms__txt {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: rgba(226, 232, 240, 0.84);
+}
+.vt-lb__head {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  image-rendering: pixelated;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+.vt-lb__cnt small {
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--site-text-muted);
+}
 
 .vt-panel {
   padding: 1.35rem 1.45rem;
