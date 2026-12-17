@@ -288,3 +288,28 @@ export function saveRetention(token, settings) {
 export function testRetention(token, nickname) {
   return apiRequest('/admin/retention/test', { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname }) })
 }
+
+// «Нагрузочные боты»: управление локальным Rust-пулом ботов Minecraft.
+export const getBotPool = (token) => apiRequest('/admin/bots', { ...ah(token), toast: false })
+export function spawnBotPool(token, payload) {
+  return apiRequest('/admin/bots/spawn', { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+}
+export function sendBotMessage(token, nick, message) {
+  return apiRequest(`/admin/bots/${encodeURIComponent(nick)}/chat`, { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) })
+}
+export function broadcastBotMessage(token, message, delay_ms = 150) {
+  return apiRequest('/admin/bots/broadcast', { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, delay_ms }) })
+}
+export function kickSingleBot(token, nick) {
+  return apiRequest(`/admin/bots/${encodeURIComponent(nick)}/kick`, { ...ah(token), method: 'POST' })
+}
+export function stopAllBotPool(token) {
+  return apiRequest('/admin/bots/stop-all', { ...ah(token), method: 'POST' })
+}
+export function botChatWsUrl(token, serverSlug = '') {
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://api.void-rp.ru/api/v1').replace(/\/$/, '')
+  const wsBase = apiBase.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')
+  const qs = new URLSearchParams({ token: token || '' })
+  if (serverSlug) qs.set('server', serverSlug)
+  return `${wsBase}/admin/bots/ws/chat?${qs.toString()}`
+}

@@ -330,6 +330,7 @@ const navGroups = computed(() => {
         { to: '/admin/anticheat', label: 'Античит', icon: icons.anticheat, perm: 'anticheat.view', count: 'anticheat', when: (s) => onOurMachine(s) || (s?.modules || []).includes('anticheat') },
         { to: '/admin/punishments', label: 'Наказания', icon: icons.punish, perm: 'punishments.view' },
         { to: '/admin/retention', label: 'Возврат игроков', icon: icons.retention, perm: 'retention.view' },
+        { to: '/admin/bots', label: 'Нагрузочные боты', icon: icons.players, perm: 'bots.view', when: (s) => onOurMachine(s) },
       ],
     },
     {
