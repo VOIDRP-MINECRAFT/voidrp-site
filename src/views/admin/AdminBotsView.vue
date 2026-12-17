@@ -120,9 +120,12 @@ async function handleSpawn() {
     }
     const res = await spawnBotPool(authState.accessToken, payload)
     const ticketsInfo = res.tickets_issued?.length
-      ? ` · билеты лаунчера: ${res.tickets_issued.length}`
+      ? ` · билеты: ${res.tickets_issued.length}`
       : ''
     toastSuccess(`Запущено ботов: ${res.spawned} (${res.target})${ticketsInfo}`)
+    if (res.missing_accounts?.length) {
+      toastError(`Нет в базе VoidRP: ${res.missing_accounts.join(', ')} (SkyBlock ждёт регистрацию)`)
+    }
     await refreshPool(true)
   } catch (e) {
     toastError(e?.message || 'Не удалось запустить ботов')
