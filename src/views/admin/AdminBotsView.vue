@@ -6,13 +6,16 @@ import {
   botChatStreamUrl,
   broadcastBotMessage,
   cleanupBotAccounts,
+  getBotAi,
   getBotPool,
   getBotSchedule,
   kickSingleBot,
+  saveBotAi,
   saveBotSchedule,
   sendBotMessage,
   spawnBotPool,
   stopAllBotPool,
+  testBotAi,
 } from '../../services/adminApi'
 import { toastError, toastSuccess } from '../../services/toast'
 
@@ -74,6 +77,30 @@ const schedTargetNow = ref(0)
 const schedNextChurnSec = ref(0)
 const schedEvents = ref([])
 const schedCurve = ref([])
+
+// DeepSeek AI Brain (per-server)
+const aiEnabled = ref(false)
+const aiApiBase = ref('https://api.deepseek.com/v1')
+const aiModel = ref('deepseek-chat')
+const aiApiKeyInput = ref('')
+const aiHasKey = ref(false)
+const aiKeyMasked = ref('')
+const aiMaxBots = ref(3)
+const aiMaxRpm = ref(6)
+const aiDailyTokenLimit = ref(150000)
+const aiReplyChance = ref(0.45)
+const aiMinCooldown = ref(25)
+const aiSystemPrompt = ref('')
+const aiAllowChat = ref(true)
+const aiAllowCommands = ref(true)
+const aiTokensToday = ref(0)
+const aiRequestsToday = ref(0)
+const aiLastError = ref('')
+const aiActions = ref([])
+const aiPlannedTools = ref([])
+const aiSaving = ref(false)
+const aiTesting = ref(false)
+const aiTestResult = ref(null)
 
 // Chat & command console
 const selectedBot = ref('') // '' = auto-pick first or '__all__' for broadcast
@@ -173,6 +200,97 @@ function applySchedulePreset(kind) {
     schedChurnMax.value = 30
     schedPeakTime.value = '19:30'
     schedTroughTime.value = '04:00'
+  }
+}
+
+const aiTokensPct = computed(() =>
+  Math.min(100, Math.round((aiTokensToday.value / Math.max(1, Number(aiDailyTokenLimit.value) || 150000)) * 100))
+)
+
+async function loadAi(applyForm = true) {
+  try {
+    const data = await getBotAi(authState.accessToken)
+    aiHasKey.value = Boolean(data.has_api_key)
+    aiKeyMasked.value = data.api_key_masked || ''
+    if (applyForm && data.config) {
+      aiEnabled.value = Boolean(data.config.enabled)
+      aiApiBase.value = data.config.api_base || 'https://api.deepseek.com/v1'
+      aiModel.value = data.config.model || 'deepseek-chat'
+      aiMaxBots.value = Number(data.config.max_ai_bots ?? 3)
+      aiMaxRpm.value = Number(data.config.max_rpm ?? 6)
+      aiDailyTokenLimit.value = Number(data.config.daily_token_limit ?? 150000)
+      aiReplyChance.value = Number(data.config.reply_chance ?? 0.45)
+      aiMinCooldown.value = Number(data.config.min_cooldown_sec ?? 25)
+      aiSystemPrompt.value = data.config.system_prompt || ''
+      aiAllowChat.value = Boolean(data.config.allow_chat ?? true)
+      aiAllowCommands.value = Boolean(data.config.allow_commands ?? true)
+    }
+    if (data.stats) {
+      aiTokensToday.value = Number(data.stats.tokens_used_today || 0)
+      aiRequestsToday.value = Number(data.stats.requests_today || 0)
+      aiLastError.value = data.stats.last_error || ''
+      aiActions.value = Array.isArray(data.stats.recent_actions) ? [...data.stats.recent_actions].reverse() : []
+    }
+    if (data.capabilities?.planned_survival_tools) {
+      aiPlannedTools.value = data.capabilities.planned_survival_tools
+    }
+  } catch { /* silent */ }
+}
+
+async function handleSaveAi(overrideEnabled = null, clearKey = false) {
+  if (!canManage.value) return
+  if (overrideEnabled !== null) aiEnabled.value = overrideEnabled
+  aiSaving.value = true
+  try {
+    const payload = {
+      enabled: aiEnabled.value,
+      api_base: aiApiBase.value.trim() || 'https://api.deepseek.com/v1',
+      model: aiModel.value.trim() || 'deepseek-chat',
+      max_ai_bots: Math.max(1, Math.min(50, Number(aiMaxBots.value) || 3)),
+      max_rpm: Math.max(1, Math.min(60, Number(aiMaxRpm.value) || 6)),
+      daily_token_limit: Math.max(1000, Number(aiDailyTokenLimit.value) || 150000),
+      reply_chance: Math.max(0.05, Math.min(1, Number(aiReplyChance.value) || 0.45)),
+      min_cooldown_sec: Math.max(5, Number(aiMinCooldown.value) || 25),
+      system_prompt: aiSystemPrompt.value.trim(),
+      allow_chat: aiAllowChat.value,
+      allow_commands: aiAllowCommands.value,
+      survival_body_mode: 'light',
+      api_key: aiApiKeyInput.value.trim() || null,
+      clear_api_key: clearKey,
+    }
+    const res = await saveBotAi(authState.accessToken, payload)
+    aiApiKeyInput.value = ''
+    aiHasKey.value = Boolean(res.has_api_key)
+    aiKeyMasked.value = res.api_key_masked || ''
+    if (res.stats?.recent_actions) aiActions.value = [...res.stats.recent_actions].reverse()
+    toastSuccess(clearKey ? 'Ключ DeepSeek удалён' : (aiEnabled.value ? 'DeepSeek ИИ включён' : 'Настройки DeepSeek ИИ сохранены'))
+  } catch (e) {
+    toastError(e?.message || 'Не удалось сохранить настройки ИИ')
+  } finally {
+    aiSaving.value = false
+  }
+}
+
+async function handleTestAi() {
+  if (!canManage.value || aiTesting.value) return
+  aiTesting.value = true
+  aiTestResult.value = null
+  try {
+    const res = await testBotAi(authState.accessToken, {
+      api_key: aiApiKeyInput.value.trim() || null,
+      api_base: aiApiBase.value.trim() || null,
+      model: aiModel.value.trim() || null,
+    })
+    aiTestResult.value = res
+    if (res.ok) {
+      toastSuccess(`DeepSeek отвечает (${res.latency_ms} мс): ${res.reply}`)
+    } else {
+      toastError(res.detail || 'Ключ не прошёл проверку')
+    }
+  } catch (e) {
+    toastError(e?.message || 'Ошибка проверки ключа')
+  } finally {
+    aiTesting.value = false
   }
 }
 
@@ -459,6 +577,7 @@ watch(
       chatLog.value = []
       refreshPool()
       loadSchedule(true)
+      loadAi(true)
       connectWs()
     }
   },
@@ -470,9 +589,13 @@ let schedPollTimer = null
 onMounted(() => {
   refreshPool()
   loadSchedule(true)
+  loadAi(true)
   connectWs()
   pollTimer = setInterval(() => refreshPool(true), 4000)
-  schedPollTimer = setInterval(() => loadSchedule(false), 12000)
+  schedPollTimer = setInterval(() => {
+    loadSchedule(false)
+    loadAi(false)
+  }, 12000)
 })
 
 onBeforeUnmount(() => {
@@ -974,6 +1097,169 @@ onBeforeUnmount(() => {
         </section>
       </div>
     </div>
+
+    <!-- DeepSeek AI Brain (per-server, ready for API key & future full-survival body) -->
+    <section class="bpanel bai">
+      <div class="bpanel__head">
+        <div>
+          <h2>
+            ИИ-мозг ботов (DeepSeek API)
+            <span class="btag mono">{{ serverSlug }}</span>
+          </h2>
+          <small class="bhint">
+            Подключите ключ DeepSeek — и выбранные боты начнут осмысленно общаться с игроками и вызывать команды через Tool Calling. Архитектура уже заложена под будущий движок выживания (копание, крафт, pathfinding).
+          </small>
+        </div>
+        <div class="bsched__head-r">
+          <span class="bstatus" :class="aiEnabled && aiHasKey ? 'is-online' : 'is-disconnected'">
+            {{ aiEnabled && aiHasKey ? `● ИИ активен (${aiModel})` : (aiHasKey ? '○ Ключ задан (выкл)' : '○ Нет ключа') }}
+          </span>
+          <button
+            v-if="canManage"
+            type="button"
+            class="bbtn"
+            :class="aiEnabled ? 'bbtn--danger' : 'bbtn--primary'"
+            :disabled="aiSaving || (!aiEnabled && !aiHasKey && !aiApiKeyInput.trim())"
+            @click="handleSaveAi(!aiEnabled)"
+          >
+            {{ aiEnabled ? 'Остановить ИИ' : 'Включить ИИ' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="bsched__grid">
+        <!-- Left: Key, Model & Limits -->
+        <div class="bsched__form">
+          <div class="bfield">
+            <div class="bsched__lbl-row">
+              <label>DeepSeek API Key</label>
+              <span v-if="aiHasKey" class="bhint mono">Сохранён: {{ aiKeyMasked }}</span>
+            </div>
+            <div class="bchat-form">
+              <input
+                v-model="aiApiKeyInput"
+                type="password"
+                class="binp bchat-inp mono"
+                :placeholder="aiHasKey ? 'Оставьте пустым, чтобы не менять ключ' : 'sk-...'"
+                autocomplete="off"
+                :disabled="!canManage"
+              />
+              <button
+                v-if="canManage"
+                type="button"
+                class="bbtn"
+                :disabled="aiTesting || (!aiHasKey && !aiApiKeyInput.trim())"
+                @click="handleTestAi"
+              >
+                {{ aiTesting ? 'Проверяем...' : 'Проверить ключ' }}
+              </button>
+              <button
+                v-if="canManage && aiHasKey"
+                type="button"
+                class="bbtn bbtn--danger"
+                :disabled="aiSaving"
+                @click="handleSaveAi(false, true)"
+              >
+                Сбросить
+              </button>
+            </div>
+            <small v-if="aiTestResult" class="bhint" :style="{ color: aiTestResult.ok ? '#86efac' : '#fca5a5' }">
+              {{ aiTestResult.ok ? `✓ API доступен (${aiTestResult.latency_ms} мс, модель ${aiTestResult.model})` : `✕ ${aiTestResult.detail}` }}
+            </small>
+          </div>
+
+          <div class="brow3">
+            <div class="bfield">
+              <label>Модель</label>
+              <select v-model="aiModel" class="binp mono" :disabled="!canManage">
+                <option value="deepseek-chat">deepseek-chat</option>
+                <option value="deepseek-reasoner">deepseek-reasoner</option>
+              </select>
+            </div>
+            <div class="bfield">
+              <label>ИИ-ботов (из пула)</label>
+              <input v-model.number="aiMaxBots" type="number" min="1" max="50" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Лимит RPM / Кулдаун (с)</label>
+              <div class="brow2">
+                <input v-model.number="aiMaxRpm" type="number" min="1" max="60" class="binp mono" title="Запросов в минуту" :disabled="!canManage" />
+                <input v-model.number="aiMinCooldown" type="number" min="5" max="600" class="binp mono" title="Пауза между репликами (сек)" :disabled="!canManage" />
+              </div>
+            </div>
+          </div>
+
+          <div class="brow2">
+            <div class="bfield">
+              <label>Дневной лимит токенов</label>
+              <input v-model.number="aiDailyTokenLimit" type="number" min="1000" step="10000" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Шанс ответа (0.05–1.0)</label>
+              <input v-model.number="aiReplyChance" type="number" min="0.05" max="1" step="0.05" class="binp mono" :disabled="!canManage" />
+            </div>
+          </div>
+
+          <div class="bchecks">
+            <label class="bchk">
+              <input v-model="aiAllowChat" type="checkbox" :disabled="!canManage" />
+              <span>Разрешить ответы в чат (send_chat)</span>
+            </label>
+            <label class="bchk">
+              <input v-model="aiAllowCommands" type="checkbox" :disabled="!canManage" />
+              <span>Разрешить безопасные команды (/is, /bal, /quests, /sellall)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Right: System Prompt, Budget & Capabilities -->
+        <div class="bsched__vis">
+          <div class="bfield">
+            <label>Системный промпт (характер ИИ-игроков)</label>
+            <textarea
+              v-model="aiSystemPrompt"
+              class="binp barea"
+              rows="4"
+              :disabled="!canManage"
+            />
+          </div>
+
+          <div class="bcurve">
+            <div class="bcurve__meta">
+              <span>Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b></span>
+              <span>Запросов: <b class="mono">{{ aiRequestsToday }}</b></span>
+            </div>
+            <div class="bkpi__bar"><i :style="{ width: `${aiTokensPct}%` }" /></div>
+            <div class="bhint">
+              Готово сейчас: <code class="mono">send_chat</code>, <code class="mono">run_command</code>, <code class="mono">noop</code>.
+              Заложено под движок выживания: <code class="mono">{{ aiPlannedTools.slice(0, 4).join(', ') }}</code>.
+            </div>
+            <div v-if="aiLastError" class="bhint" style="color:#fca5a5">Последняя ошибка API: {{ aiLastError }}</div>
+          </div>
+
+          <div class="bsched__foot">
+            <div v-if="aiActions.length" class="bsched__log" style="flex:1">
+              <div class="bsched__log-title">Последние решения DeepSeek</div>
+              <div class="bsched__events">
+                <div v-for="(ev, i) in aiActions.slice(0, 4)" :key="i" class="bsched__ev">
+                  <span class="bchat__ts mono">{{ ev.ts }}</span>
+                  <span>{{ ev.text }}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              v-if="canManage"
+              type="button"
+              class="bbtn bbtn--primary"
+              :disabled="aiSaving"
+              @click="handleSaveAi()"
+            >
+              {{ aiSaving ? 'Сохраняем...' : 'Сохранить ИИ' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 

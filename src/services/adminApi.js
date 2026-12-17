@@ -313,6 +313,13 @@ export function saveBotSchedule(token, payload) {
 export function cleanupBotAccounts(token) {
   return apiRequest('/admin/bots/accounts', { ...ah(token), method: 'DELETE' })
 }
+export const getBotAi = (token) => apiRequest('/admin/bots/ai', { ...ah(token), toast: false })
+export function saveBotAi(token, payload) {
+  return apiRequest('/admin/bots/ai', { ...ah(token), method: 'PUT', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+}
+export function testBotAi(token, payload = {}) {
+  return apiRequest('/admin/bots/ai/test', { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+}
 export function botChatStreamUrl(token, serverSlug = '') {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://api.void-rp.ru/api/v1').replace(/\/$/, '')
   const qs = new URLSearchParams({ token: token || '' })
