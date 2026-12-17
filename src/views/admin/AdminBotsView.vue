@@ -560,6 +560,19 @@ function connectWs() {
   }
 }
 
+function fmtActivity(b) {
+  const map = {
+    mining: '⛏ копает',
+    combat: '⚔ бой с мобом',
+    quests: '📜 квесты',
+    upgrading: '⬆ апгрейд',
+    visiting: '🧭 в гостях',
+    connecting: '… вход',
+    idle: '○ на острове',
+  }
+  return map[b.activity_state] || b.status
+}
+
 function fmtTime(ts) {
   try {
     return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -981,7 +994,7 @@ onBeforeUnmount(() => {
           </label>
           <label class="bchk">
             <input v-model="activity" type="checkbox" :disabled="!canManage" />
-            <span>Живая активность на острове (микрошаги + редкие команды)</span>
+            <span>Нативный геймплей (копание с анимацией, бой с мобами, /quests и /is upgrade)</span>
           </label>
           <label class="bchk">
             <input v-model="jitter" type="checkbox" :disabled="!canManage" />
@@ -1017,8 +1030,8 @@ onBeforeUnmount(() => {
               <thead>
                 <tr>
                   <th>Ник</th>
-                  <th>Статус</th>
-                  <th>Сервер</th>
+                  <th>Действие</th>
+                  <th>HP / Фарм</th>
                   <th>Координаты</th>
                   <th />
                 </tr>
@@ -1036,9 +1049,15 @@ onBeforeUnmount(() => {
                     <span v-if="b.is_ai" class="bai-tag" title="Управляется DeepSeek AI">ИИ</span>
                   </td>
                   <td>
-                    <span class="bstatus" :class="`is-${b.status}`">{{ b.status }}</span>
+                    <span class="bstatus" :class="[`is-${b.status}`, b.activity_state === 'combat' ? 'is-combat' : '']">
+                      {{ fmtActivity(b) }}
+                    </span>
                   </td>
-                  <td class="mono bdim">{{ b.target }}</td>
+                  <td class="mono bdim">
+                    <span :style="{ color: (b.hp ?? 20) <= 8 ? '#fca5a5' : '#86efac' }">♥ {{ Math.round(b.hp ?? 20) }}</span>
+                    <span v-if="b.blocks_mined"> · ⛏ {{ b.blocks_mined }}</span>
+                    <span v-if="b.mobs_hit"> · ⚔ {{ b.mobs_hit }}</span>
+                  </td>
                   <td class="mono bdim">{{ b.x }}, {{ b.y }}, {{ b.z }}</td>
                   <td class="bright-cell">
                     <button
@@ -1475,6 +1494,7 @@ onBeforeUnmount(() => {
 }
 .bstatus { font-size: 0.73rem; font-weight: 700; padding: 0.14rem 0.45rem; border-radius: 6px; }
 .bstatus.is-online { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+.bstatus.is-combat { background: rgba(239, 68, 68, 0.22); color: #fecaca; }
 .bstatus.is-connecting { background: rgba(245, 158, 11, 0.16); color: #fde68a; }
 .bstatus.is-disconnected { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
 
