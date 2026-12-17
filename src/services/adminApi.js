@@ -306,6 +306,10 @@ export function kickSingleBot(token, nick) {
 export function stopAllBotPool(token) {
   return apiRequest('/admin/bots/stop-all', { ...ah(token), method: 'POST' })
 }
+export const getBotSchedule = (token) => apiRequest('/admin/bots/schedule', { ...ah(token), toast: false })
+export function saveBotSchedule(token, payload) {
+  return apiRequest('/admin/bots/schedule', { ...ah(token), method: 'PUT', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+}
 export function botChatStreamUrl(token, serverSlug = '') {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://api.void-rp.ru/api/v1').replace(/\/$/, '')
   const qs = new URLSearchParams({ token: token || '' })

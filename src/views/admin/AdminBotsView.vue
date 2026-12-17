@@ -6,7 +6,9 @@ import {
   botChatStreamUrl,
   broadcastBotMessage,
   getBotPool,
+  getBotSchedule,
   kickSingleBot,
+  saveBotSchedule,
   sendBotMessage,
   spawnBotPool,
   stopAllBotPool,
@@ -43,6 +45,26 @@ const jitter = ref(true)
 const spawning = ref(false)
 const stoppingAll = ref(false)
 
+// 24/7 Schedule controller
+const schedLoaded = ref(false)
+const schedSaving = ref(false)
+const schedEnabled = ref(false)
+const schedPeakTime = ref('19:30')
+const schedTroughTime = ref('04:00')
+const schedMinBots = ref(1)
+const schedMaxBots = ref(50)
+const schedVariance = ref(4)
+const schedChurnMin = ref(3)
+const schedChurnMax = ref(9)
+const schedPrefix = ref('TestBot_')
+const schedNickText = ref('')
+const schedNowLocal = ref('--:--')
+const schedNowMinutes = ref(720)
+const schedTargetNow = ref(0)
+const schedNextChurnSec = ref(0)
+const schedEvents = ref([])
+const schedCurve = ref([])
+
 // Chat & command console
 const selectedBot = ref('') // '' = auto-pick first or '__all__' for broadcast
 const chatInput = ref('')
@@ -64,6 +86,107 @@ const parsedCustomNicks = computed(() =>
     .map((s) => s.trim())
     .filter(Boolean)
 )
+
+const parsedSchedNicks = computed(() =>
+  schedNickText.value
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+)
+
+const curveSvg = computed(() => {
+  const pts = schedCurve.value
+  if (!pts.length) return { line: '', area: '', nowX: 0, maxY: 50 }
+  const W = 520
+  const H = 132
+  const padX = 8
+  const padY = 12
+  const maxY = Math.max(5, Number(schedMaxBots.value) || 50)
+  const coords = pts.map((p, idx) => {
+    const x = padX + (idx / Math.max(pts.length - 1, 1)) * (W - padX * 2)
+    const y = H - padY - (Math.min(p.target, maxY) / maxY) * (H - padY * 2)
+    return [x, y]
+  })
+  const line = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const lastX = coords[coords.length - 1][0]
+  const firstX = coords[0][0]
+  const baseY = H - padY
+  const area = `${line} L${lastX.toFixed(1)},${baseY.toFixed(1)} L${firstX.toFixed(1)},${baseY.toFixed(1)} Z`
+  const nowX = padX + (Math.min(1439, Math.max(0, schedNowMinutes.value)) / 1440) * (W - padX * 2)
+  return { line, area, nowX, maxY }
+})
+
+async function loadSchedule(applyForm = true) {
+  try {
+    const data = await getBotSchedule(authState.accessToken)
+    if (applyForm && data.config) {
+      schedEnabled.value = Boolean(data.config.enabled)
+      schedPeakTime.value = data.config.peak_time || '19:30'
+      schedTroughTime.value = data.config.trough_time || '04:00'
+      schedMinBots.value = Number(data.config.min_bots ?? 1)
+      schedMaxBots.value = Number(data.config.max_bots ?? 50)
+      schedVariance.value = Number(data.config.variance ?? 4)
+      schedChurnMin.value = Number(data.config.churn_min_minutes ?? 3)
+      schedChurnMax.value = Number(data.config.churn_max_minutes ?? 9)
+      schedPrefix.value = data.config.prefix || 'TestBot_'
+      schedNickText.value = Array.isArray(data.config.nicknames) ? data.config.nicknames.join('\n') : ''
+    }
+    if (data.status) {
+      schedNowLocal.value = data.status.now_local || '--:--'
+      schedNowMinutes.value = Number(data.status.now_minutes || 0)
+      schedTargetNow.value = Number(data.status.target_now || 0)
+      schedNextChurnSec.value = Number(data.status.next_churn_in_sec || 0)
+      schedEvents.value = Array.isArray(data.status.recent_events) ? [...data.status.recent_events].reverse() : []
+    }
+    if (Array.isArray(data.curve)) {
+      schedCurve.value = data.curve
+    }
+    schedLoaded.value = true
+  } catch { /* silent */ }
+}
+
+async function handleSaveSchedule(overrideEnabled = null) {
+  if (!canManage.value) return
+  if (overrideEnabled !== null) schedEnabled.value = overrideEnabled
+  schedSaving.value = true
+  try {
+    const payload = {
+      enabled: schedEnabled.value,
+      host: targetHost.value.trim() || '127.0.0.1',
+      port: Number(targetPort.value) || 25570,
+      timezone: 'Europe/Moscow',
+      peak_time: schedPeakTime.value || '19:30',
+      trough_time: schedTroughTime.value || '04:00',
+      min_bots: Math.max(0, Math.min(50, Number(schedMinBots.value) || 0)),
+      max_bots: Math.max(1, Math.min(50, Number(schedMaxBots.value) || 50)),
+      variance: Math.max(0, Math.min(15, Number(schedVariance.value) || 0)),
+      churn_min_minutes: Math.max(1, Number(schedChurnMin.value) || 3),
+      churn_max_minutes: Math.max(1, Number(schedChurnMax.value) || 9),
+      nicknames: parsedSchedNicks.value,
+      prefix: schedPrefix.value.trim() || 'TestBot_',
+      jitter: jitter.value,
+      use_play_tickets: usePlayTickets.value,
+      auto_create_accounts: autoCreateAccounts.value,
+    }
+    const res = await saveBotSchedule(authState.accessToken, payload)
+    if (res.status) {
+      schedTargetNow.value = Number(res.status.target_now || 0)
+      schedNowLocal.value = res.status.now_local || schedNowLocal.value
+      schedEvents.value = Array.isArray(res.status.recent_events) ? [...res.status.recent_events].reverse() : []
+    }
+    if (Array.isArray(res.curve)) schedCurve.value = res.curve
+    toastSuccess(schedEnabled.value ? `Расписание 24/7 включено (цель сейчас: ~${schedTargetNow.value})` : 'Расписание 24/7 сохранено (выкл)')
+  } catch (e) {
+    toastError(e?.message || 'Не удалось сохранить расписание')
+  } finally {
+    schedSaving.value = false
+  }
+}
+
+function copyNicksToSchedule() {
+  if (!parsedCustomNicks.value.length) return
+  schedNickText.value = parsedCustomNicks.value.join('\n')
+}
 
 function applyPreset(p) {
   targetHost.value = p.host
@@ -240,15 +363,20 @@ watch(
   { immediate: true }
 )
 
+let schedPollTimer = null
+
 onMounted(() => {
   refreshPool()
+  loadSchedule(true)
   connectWs()
   pollTimer = setInterval(() => refreshPool(true), 4000)
+  schedPollTimer = setInterval(() => loadSchedule(false), 12000)
 })
 
 onBeforeUnmount(() => {
   destroyed = true
   clearInterval(pollTimer)
+  clearInterval(schedPollTimer)
   clearTimeout(wsReconnectTimer)
   if (ws) {
     try { ws.close() } catch { /* ignore */ }
@@ -312,6 +440,162 @@ onBeforeUnmount(() => {
         <strong class="bkpi__val" :class="wsConnected ? 'is-ok' : 'is-muted'">
           {{ wsConnected ? '● Подключён' : '○ Ожидание' }}
         </strong>
+      </div>
+    </section>
+
+    <!-- 24/7 Organic Load Schedule -->
+    <section class="bpanel bsched">
+      <div class="bpanel__head">
+        <div>
+          <h2>Расписание 24/7 — имитация живого онлайна</h2>
+          <small class="bhint">
+            Плавная суточная волна (ночью {{ schedMinBots }}–{{ Math.min(schedMaxBots, schedMinBots + 1) }}, пик в {{ schedPeakTime }} МСК до ~{{ schedMaxBots }} с естественной вариацией ±{{ schedVariance }} и редкими заходами/выходами).
+          </small>
+        </div>
+        <div class="bsched__head-r">
+          <span class="bstatus" :class="schedEnabled ? 'is-online' : 'is-disconnected'">
+            {{ schedEnabled ? `● Активно · цель ~${schedTargetNow}` : '○ Выключено' }}
+          </span>
+          <button
+            v-if="canManage"
+            type="button"
+            class="bbtn"
+            :class="schedEnabled ? 'bbtn--danger' : 'bbtn--primary'"
+            :disabled="schedSaving"
+            @click="handleSaveSchedule(!schedEnabled)"
+          >
+            {{ schedEnabled ? 'Остановить 24/7' : 'Включить 24/7' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="bsched__grid">
+        <!-- Left: Live 24h Curve + Scheduler Log -->
+        <div class="bsched__vis">
+          <div class="bcurve">
+            <div class="bcurve__meta">
+              <span>Сейчас: <b class="mono">{{ schedNowLocal }} МСК</b></span>
+              <span>Цель сейчас: <b class="mono">~{{ schedTargetNow }}</b></span>
+              <span v-if="schedEnabled">Ротация через: <b class="mono">{{ Math.ceil(schedNextChurnSec / 60) }} мин</b></span>
+            </div>
+            <svg viewBox="0 0 520 132" class="bcurve__svg" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="botCurveGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.42" />
+                  <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <line x1="8" y1="120" x2="512" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+              <line x1="8" y1="66" x2="512" y2="66" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4" stroke-width="1" />
+              <path v-if="curveSvg.area" :d="curveSvg.area" fill="url(#botCurveGrad)" />
+              <path v-if="curveSvg.line" :d="curveSvg.line" fill="none" stroke="#a78bfa" stroke-width="2.2" />
+              <line
+                :x1="curveSvg.nowX"
+                y1="8"
+                :x2="curveSvg.nowX"
+                y2="122"
+                stroke="#34d399"
+                stroke-width="1.6"
+                stroke-dasharray="3 3"
+              />
+            </svg>
+            <div class="bcurve__axis mono">
+              <span>00:00</span>
+              <span>04:00</span>
+              <span>08:00</span>
+              <span>12:00</span>
+              <span>16:00</span>
+              <span>19:30</span>
+              <span>23:30</span>
+            </div>
+          </div>
+
+          <div class="bsched__log">
+            <div class="bsched__log-title">События планировщика</div>
+            <div v-if="!schedEvents.length" class="bhint">
+              Пока нет событий. Включите расписание 24/7 — здесь появятся заходы, выходы и ротации.
+            </div>
+            <div v-else class="bsched__events">
+              <div v-for="(ev, i) in schedEvents.slice(0, 6)" :key="i" class="bsched__ev">
+                <span class="bchat__ts mono">{{ ev.ts }}</span>
+                <span>{{ ev.text }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Schedule Form -->
+        <div class="bsched__form">
+          <div class="brow3">
+            <div class="bfield">
+              <label>Время пика (МСК)</label>
+              <input v-model="schedPeakTime" type="time" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Пик (до N ботов)</label>
+              <input v-model.number="schedMaxBots" type="number" min="1" max="50" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Вариация (±)</label>
+              <input v-model.number="schedVariance" type="number" min="0" max="15" class="binp mono" :disabled="!canManage" />
+            </div>
+          </div>
+
+          <div class="brow3">
+            <div class="bfield">
+              <label>Минимум ночью</label>
+              <input v-model="schedTroughTime" type="time" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Ночной минимум</label>
+              <input v-model.number="schedMinBots" type="number" min="0" max="50" class="binp mono" :disabled="!canManage" />
+            </div>
+            <div class="bfield">
+              <label>Ротация (мин от–до)</label>
+              <div class="brow2">
+                <input v-model.number="schedChurnMin" type="number" min="1" max="120" class="binp mono" :disabled="!canManage" />
+                <input v-model.number="schedChurnMax" type="number" min="1" max="180" class="binp mono" :disabled="!canManage" />
+              </div>
+            </div>
+          </div>
+
+          <div class="bfield">
+            <div class="bsched__lbl-row">
+              <label>Пул ников для расписания ({{ parsedSchedNicks.length }})</label>
+              <button
+                v-if="canManage && parsedCustomNicks.length"
+                type="button"
+                class="bquick__btn"
+                @click="copyNicksToSchedule"
+              >
+                Взять из формы ниже
+              </button>
+            </div>
+            <textarea
+              v-model="schedNickText"
+              class="binp barea mono"
+              rows="3"
+              placeholder="Свои ники (по одному на строку, желательно 55–80 шт. для ротации). Если меньше нужного — недостающие доберутся по префиксу."
+              :disabled="!canManage"
+            />
+          </div>
+
+          <div class="bsched__foot">
+            <div class="bfield" style="flex:1">
+              <label>Запасной префикс</label>
+              <input v-model="schedPrefix" class="binp mono" maxlength="12" :disabled="!canManage" />
+            </div>
+            <button
+              v-if="canManage"
+              type="button"
+              class="bbtn bbtn--primary"
+              :disabled="schedSaving"
+              @click="handleSaveSchedule()"
+            >
+              {{ schedSaving ? 'Сохраняем...' : 'Сохранить настройки' }}
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -758,12 +1042,47 @@ onBeforeUnmount(() => {
 }
 .bquick__btn:hover { background: rgba(139, 92, 246, 0.2); color: #fff; }
 
+.bsched__head-r { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+.bsched__grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.bsched__vis { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.bsched__form { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.brow3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
+.bsched__lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.bsched__foot { display: flex; align-items: flex-end; gap: 0.65rem; flex-wrap: wrap; }
+
+.bcurve {
+  padding: 0.75rem 0.85rem;
+  border-radius: 11px;
+  background: rgba(8, 10, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.bcurve__meta { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.76rem; color: #94a3b8; }
+.bcurve__meta b { color: #f8fafc; }
+.bcurve__svg { width: 100%; height: 120px; display: block; }
+.bcurve__axis { display: flex; justify-content: space-between; font-size: 0.69rem; color: #64748b; }
+
+.bsched__log {
+  padding: 0.7rem 0.85rem;
+  border-radius: 11px;
+  background: rgba(8, 10, 18, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.bsched__log-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; font-weight: 700; }
+.bsched__events { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.77rem; color: #cbd5e1; }
+.bsched__ev { display: flex; gap: 0.5rem; }
+
 @media (max-width: 1020px) {
   .bkpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bgrid { grid-template-columns: 1fr; }
+  .bgrid, .bsched__grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .bkpi { grid-template-columns: 1fr; }
+  .bkpi, .brow3 { grid-template-columns: 1fr; }
   .bchat-sel { width: 100%; }
 }
 </style>
