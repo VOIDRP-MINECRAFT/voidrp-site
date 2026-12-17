@@ -41,6 +41,7 @@ const targetPort = ref(25570)
 const loginPassword = ref('')
 const usePlayTickets = ref(true)
 const autoCreateAccounts = ref(true)
+const autoIsland = ref(true)
 const jitter = ref(true)
 const spawning = ref(false)
 const stoppingAll = ref(false)
@@ -130,6 +131,7 @@ async function loadSchedule(applyForm = true) {
       schedChurnMax.value = Number(data.config.churn_max_minutes ?? 9)
       schedPrefix.value = data.config.prefix || 'TestBot_'
       schedNickText.value = Array.isArray(data.config.nicknames) ? data.config.nicknames.join('\n') : ''
+      if (typeof data.config.auto_island === 'boolean') autoIsland.value = data.config.auto_island
     }
     if (data.status) {
       schedNowLocal.value = data.status.now_local || '--:--'
@@ -167,6 +169,7 @@ async function handleSaveSchedule(overrideEnabled = null) {
       jitter: jitter.value,
       use_play_tickets: usePlayTickets.value,
       auto_create_accounts: autoCreateAccounts.value,
+      auto_island: autoIsland.value,
     }
     const res = await saveBotSchedule(authState.accessToken, payload)
     if (res.status) {
@@ -241,6 +244,7 @@ async function handleSpawn() {
       login_password: loginPassword.value.trim() || null,
       use_play_tickets: usePlayTickets.value,
       auto_create_accounts: autoCreateAccounts.value,
+      auto_island: autoIsland.value,
       jitter: jitter.value,
     }
     const res = await spawnBotPool(authState.accessToken, payload)
@@ -693,6 +697,10 @@ onBeforeUnmount(() => {
           <label class="bchk">
             <input v-model="autoCreateAccounts" type="checkbox" :disabled="!canManage" />
             <span>Автосоздавать тестовый аккаунт в БД (для любых ников)</span>
+          </label>
+          <label class="bchk">
+            <input v-model="autoIsland" type="checkbox" :disabled="!canManage" />
+            <span>Авто-остров SkyBlock (/is create + /is home)</span>
           </label>
           <label class="bchk">
             <input v-model="jitter" type="checkbox" :disabled="!canManage" />
