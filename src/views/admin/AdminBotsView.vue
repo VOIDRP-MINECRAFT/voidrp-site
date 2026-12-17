@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { authState, hasPermission } from '../../stores/authStore'
 import { activeServer } from '../../stores/serverStore'
 import {
-  botChatWsUrl,
+  botChatStreamUrl,
   broadcastBotMessage,
   getBotPool,
   kickSingleBot,
@@ -188,13 +188,13 @@ function connectWs() {
     ws = null
   }
   try {
-    const url = botChatWsUrl(authState.accessToken, activeServer.value?.slug || '')
-    const sock = new WebSocket(url)
-    ws = sock
-    sock.onopen = () => {
+    const url = botChatStreamUrl(authState.accessToken, activeServer.value?.slug || '')
+    const es = new EventSource(url)
+    ws = es
+    es.onopen = () => {
       wsConnected.value = true
     }
-    sock.onmessage = (ev) => {
+    es.onmessage = (ev) => {
       try {
         const item = JSON.parse(ev.data)
         chatLog.value.push(item)
@@ -208,13 +208,7 @@ function connectWs() {
         })
       } catch { /* ignore */ }
     }
-    sock.onclose = () => {
-      wsConnected.value = false
-      if (!destroyed) {
-        wsReconnectTimer = setTimeout(connectWs, 4000)
-      }
-    }
-    sock.onerror = () => {
+    es.onerror = () => {
       wsConnected.value = false
     }
   } catch {

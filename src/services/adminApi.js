@@ -306,10 +306,9 @@ export function kickSingleBot(token, nick) {
 export function stopAllBotPool(token) {
   return apiRequest('/admin/bots/stop-all', { ...ah(token), method: 'POST' })
 }
-export function botChatWsUrl(token, serverSlug = '') {
+export function botChatStreamUrl(token, serverSlug = '') {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://api.void-rp.ru/api/v1').replace(/\/$/, '')
-  const wsBase = apiBase.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')
   const qs = new URLSearchParams({ token: token || '' })
   if (serverSlug) qs.set('server', serverSlug)
-  return `${wsBase}/admin/bots/ws/chat?${qs.toString()}`
+  return `${apiBase}/admin/bots/stream?${qs.toString()}`
 }
