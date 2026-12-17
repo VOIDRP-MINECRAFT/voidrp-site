@@ -1033,6 +1033,7 @@ onBeforeUnmount(() => {
                   <td class="mono">
                     <b>{{ b.nick }}</b>
                     <span v-if="b.is_observer" class="bobs" title="Слушает общий чат для админки">Observer</span>
+                    <span v-if="b.is_ai" class="bai-tag" title="Управляется DeepSeek AI">ИИ</span>
                   </td>
                   <td>
                     <span class="bstatus" :class="`is-${b.status}`">{{ b.status }}</span>
@@ -1461,6 +1462,16 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: rgba(56, 189, 248, 0.18);
   color: #7dd3fc;
+}
+.bai-tag {
+  margin-left: 0.35rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.08rem 0.38rem;
+  border-radius: 5px;
+  background: rgba(168, 85, 247, 0.22);
+  color: #d8b4fe;
+  border: 1px solid rgba(192, 132, 252, 0.35);
 }
 .bstatus { font-size: 0.73rem; font-weight: 700; padding: 0.14rem 0.45rem; border-radius: 6px; }
 .bstatus.is-online { background: rgba(34, 197, 94, 0.16); color: #86efac; }
