@@ -81,7 +81,10 @@ const schedCurve = ref([])
 // DeepSeek AI Brain (per-server)
 const aiEnabled = ref(false)
 const aiApiBase = ref('https://api.deepseek.com/v1')
-const aiModel = ref('deepseek-chat')
+const aiModel = ref('deepseek-flash')
+const aiBudgetUsd = ref(2.0)
+const aiSpentTotalUsd = ref(0)
+const aiSpentTodayUsd = ref(0)
 const aiApiKeyInput = ref('')
 const aiHasKey = ref(false)
 const aiKeyMasked = ref('')
@@ -203,8 +206,8 @@ function applySchedulePreset(kind) {
   }
 }
 
-const aiTokensPct = computed(() =>
-  Math.min(100, Math.round((aiTokensToday.value / Math.max(1, Number(aiDailyTokenLimit.value) || 150000)) * 100))
+const aiBudgetPct = computed(() =>
+  Math.min(100, Math.round((aiSpentTotalUsd.value / Math.max(0.01, Number(aiBudgetUsd.value) || 2.0)) * 100))
 )
 
 async function loadAi(applyForm = true) {
@@ -215,7 +218,8 @@ async function loadAi(applyForm = true) {
     if (applyForm && data.config) {
       aiEnabled.value = Boolean(data.config.enabled)
       aiApiBase.value = data.config.api_base || 'https://api.deepseek.com/v1'
-      aiModel.value = data.config.model || 'deepseek-chat'
+      aiModel.value = data.config.model || 'deepseek-flash'
+      aiBudgetUsd.value = Number(data.config.budget_usd ?? 2.0)
       aiMaxBots.value = Number(data.config.max_ai_bots ?? 3)
       aiMaxRpm.value = Number(data.config.max_rpm ?? 6)
       aiDailyTokenLimit.value = Number(data.config.daily_token_limit ?? 150000)
@@ -228,6 +232,8 @@ async function loadAi(applyForm = true) {
     if (data.stats) {
       aiTokensToday.value = Number(data.stats.tokens_used_today || 0)
       aiRequestsToday.value = Number(data.stats.requests_today || 0)
+      aiSpentTodayUsd.value = Number(data.stats.spent_today_usd || 0)
+      aiSpentTotalUsd.value = Number(data.stats.spent_total_usd || 0)
       aiLastError.value = data.stats.last_error || ''
       aiActions.value = Array.isArray(data.stats.recent_actions) ? [...data.stats.recent_actions].reverse() : []
     }
@@ -245,7 +251,8 @@ async function handleSaveAi(overrideEnabled = null, clearKey = false) {
     const payload = {
       enabled: aiEnabled.value,
       api_base: aiApiBase.value.trim() || 'https://api.deepseek.com/v1',
-      model: aiModel.value.trim() || 'deepseek-chat',
+      model: aiModel.value.trim() || 'deepseek-flash',
+      budget_usd: Math.max(0.1, Number(aiBudgetUsd.value) || 2.0),
       max_ai_bots: Math.max(1, Math.min(50, Number(aiMaxBots.value) || 3)),
       max_rpm: Math.max(1, Math.min(60, Number(aiMaxRpm.value) || 6)),
       daily_token_limit: Math.max(1000, Number(aiDailyTokenLimit.value) || 150000),
@@ -1172,7 +1179,9 @@ onBeforeUnmount(() => {
             <div class="bfield">
               <label>Модель</label>
               <select v-model="aiModel" class="binp mono" :disabled="!canManage">
+                <option value="deepseek-flash">deepseek-flash (дешевле / быстрее)</option>
                 <option value="deepseek-chat">deepseek-chat</option>
+                <option value="deepseek-v4-pro">deepseek-v4-pro</option>
                 <option value="deepseek-reasoner">deepseek-reasoner</option>
               </select>
             </div>
@@ -1189,7 +1198,11 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="brow2">
+          <div class="brow3">
+            <div class="bfield">
+              <label>Бюджет ($ USD)</label>
+              <input v-model.number="aiBudgetUsd" type="number" min="0.1" step="0.5" class="binp mono" :disabled="!canManage" />
+            </div>
             <div class="bfield">
               <label>Дневной лимит токенов</label>
               <input v-model.number="aiDailyTokenLimit" type="number" min="1000" step="10000" class="binp mono" :disabled="!canManage" />
@@ -1226,13 +1239,13 @@ onBeforeUnmount(() => {
 
           <div class="bcurve">
             <div class="bcurve__meta">
-              <span>Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b></span>
-              <span>Запросов: <b class="mono">{{ aiRequestsToday }}</b></span>
+              <span>Потрачено: <b class="mono">${{ aiSpentTotalUsd.toFixed(4) }} / ${{ Number(aiBudgetUsd || 2).toFixed(2) }}</b></span>
+              <span>Сегодня: <b class="mono">${{ aiSpentTodayUsd.toFixed(4) }}</b> ({{ aiRequestsToday }} запр.)</span>
             </div>
-            <div class="bkpi__bar"><i :style="{ width: `${aiTokensPct}%` }" /></div>
+            <div class="bkpi__bar"><i :style="{ width: `${aiBudgetPct}%` }" /></div>
             <div class="bhint">
-              Готово сейчас: <code class="mono">send_chat</code>, <code class="mono">run_command</code>, <code class="mono">noop</code>.
-              Заложено под движок выживания: <code class="mono">{{ aiPlannedTools.slice(0, 4).join(', ') }}</code>.
+              Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b>.
+              Инструменты: <code class="mono">send_chat</code>, <code class="mono">run_command</code>, <code class="mono">noop</code>.
             </div>
             <div v-if="aiLastError" class="bhint" style="color:#fca5a5">Последняя ошибка API: {{ aiLastError }}</div>
           </div>
