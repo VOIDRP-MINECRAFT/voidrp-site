@@ -5,6 +5,7 @@ import { activeServer } from '../../stores/serverStore'
 import {
   botChatStreamUrl,
   broadcastBotMessage,
+  cleanupBotAccounts,
   getBotPool,
   getBotSchedule,
   kickSingleBot,
@@ -21,9 +22,14 @@ const loading = ref(true)
 const serviceOnline = ref(false)
 const serviceDetail = ref('')
 const activeCount = ref(0)
+const totalActiveCount = ref(0)
 const maxBots = ref(50)
 const rssMb = ref(0)
 const bots = ref([])
+const serverSlug = ref('skyblock')
+const serverMetrics = ref(null)
+const botpoolAccountsCount = ref(0)
+const cleaningAccounts = ref(false)
 const presets = ref([
   { id: 'skyblock', label: 'SkyBlock (Paper 26.4)', host: '127.0.0.1', port: 25570 },
   { id: 'mc_test', label: 'Тестовый стенд (mc_test)', host: '127.0.0.1', port: 25566 },
@@ -43,6 +49,7 @@ const usePlayTickets = ref(true)
 const autoCreateAccounts = ref(true)
 const autoIsland = ref(true)
 const jitter = ref(true)
+const activity = ref(true)
 const spawning = ref(false)
 const stoppingAll = ref(false)
 
@@ -53,7 +60,8 @@ const schedEnabled = ref(false)
 const schedPeakTime = ref('19:30')
 const schedTroughTime = ref('04:00')
 const schedMinBots = ref(1)
-const schedMaxBots = ref(50)
+const schedMaxBots = ref(44)
+const schedWeekendBoost = ref(15)
 const schedVariance = ref(4)
 const schedChurnMin = ref(3)
 const schedChurnMax = ref(9)
@@ -61,6 +69,7 @@ const schedPrefix = ref('TestBot_')
 const schedNickText = ref('')
 const schedNowLocal = ref('--:--')
 const schedNowMinutes = ref(720)
+const schedIsWeekend = ref(false)
 const schedTargetNow = ref(0)
 const schedNextChurnSec = ref(0)
 const schedEvents = ref([])
@@ -97,25 +106,89 @@ const parsedSchedNicks = computed(() =>
 
 const curveSvg = computed(() => {
   const pts = schedCurve.value
-  if (!pts.length) return { line: '', area: '', nowX: 0, maxY: 50 }
+  if (!pts.length) return { line: '', weekendLine: '', area: '', nowX: 0, maxY: 50 }
   const W = 520
   const H = 132
   const padX = 8
   const padY = 12
-  const maxY = Math.max(5, Number(schedMaxBots.value) || 50)
-  const coords = pts.map((p, idx) => {
-    const x = padX + (idx / Math.max(pts.length - 1, 1)) * (W - padX * 2)
-    const y = H - padY - (Math.min(p.target, maxY) / maxY) * (H - padY * 2)
-    return [x, y]
-  })
-  const line = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-  const lastX = coords[coords.length - 1][0]
-  const firstX = coords[0][0]
+  const maxVal = Math.max(
+    5,
+    Number(schedMaxBots.value) || 50,
+    ...pts.map((p) => Number(p.weekend_target ?? p.target ?? 0))
+  )
+  const maxY = Math.min(50, Math.ceil(maxVal))
+  const toPath = (key) =>
+    pts
+      .map((p, idx) => {
+        const x = padX + (idx / Math.max(pts.length - 1, 1)) * (W - padX * 2)
+        const v = Number(p[key] ?? p.target ?? 0)
+        const y = H - padY - (Math.min(v, maxY) / maxY) * (H - padY * 2)
+        return [x, y]
+      })
+      .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+      .join(' ')
+  const line = toPath('target')
+  const weekendLine = toPath('weekend_target')
+  const firstX = padX
+  const lastX = W - padX
   const baseY = H - padY
   const area = `${line} L${lastX.toFixed(1)},${baseY.toFixed(1)} L${firstX.toFixed(1)},${baseY.toFixed(1)} Z`
   const nowX = padX + (Math.min(1439, Math.max(0, schedNowMinutes.value)) / 1440) * (W - padX * 2)
-  return { line, area, nowX, maxY }
+  return { line, weekendLine, area, nowX, maxY }
 })
+
+const tpsClass = computed(() => {
+  const t = serverMetrics.value?.tps
+  if (t == null) return 'is-muted'
+  if (t >= 19) return 'is-ok'
+  if (t >= 16) return 'is-warn'
+  return 'is-off'
+})
+
+function applySchedulePreset(kind) {
+  if (kind === 'quiet') {
+    schedMinBots.value = 1
+    schedMaxBots.value = 9
+    schedWeekendBoost.value = 15
+    schedVariance.value = 2
+    schedChurnMin.value = 5
+    schedChurnMax.value = 12
+    schedPeakTime.value = '19:30'
+    schedTroughTime.value = '04:00'
+  } else if (kind === 'normal') {
+    schedMinBots.value = 1
+    schedMaxBots.value = 44
+    schedWeekendBoost.value = 15
+    schedVariance.value = 4
+    schedChurnMin.value = 3
+    schedChurnMax.value = 9
+    schedPeakTime.value = '19:30'
+    schedTroughTime.value = '04:00'
+  } else if (kind === 'stress') {
+    schedMinBots.value = 45
+    schedMaxBots.value = 50
+    schedWeekendBoost.value = 0
+    schedVariance.value = 2
+    schedChurnMin.value = 15
+    schedChurnMax.value = 30
+    schedPeakTime.value = '19:30'
+    schedTroughTime.value = '04:00'
+  }
+}
+
+async function handleCleanupAccounts() {
+  if (!canManage.value || cleaningAccounts.value) return
+  cleaningAccounts.value = true
+  try {
+    const res = await cleanupBotAccounts(authState.accessToken)
+    toastSuccess(`Удалено тех. аккаунтов: ${res.deleted} (онлайн сохранено: ${res.kept_online})`)
+    await refreshPool(true)
+  } catch (e) {
+    toastError(e?.message || 'Не удалось очистить тех. аккаунты')
+  } finally {
+    cleaningAccounts.value = false
+  }
+}
 
 async function loadSchedule(applyForm = true) {
   try {
@@ -125,17 +198,22 @@ async function loadSchedule(applyForm = true) {
       schedPeakTime.value = data.config.peak_time || '19:30'
       schedTroughTime.value = data.config.trough_time || '04:00'
       schedMinBots.value = Number(data.config.min_bots ?? 1)
-      schedMaxBots.value = Number(data.config.max_bots ?? 50)
+      schedMaxBots.value = Number(data.config.max_bots ?? 44)
+      schedWeekendBoost.value = Number(data.config.weekend_boost_pct ?? 15)
       schedVariance.value = Number(data.config.variance ?? 4)
       schedChurnMin.value = Number(data.config.churn_min_minutes ?? 3)
       schedChurnMax.value = Number(data.config.churn_max_minutes ?? 9)
       schedPrefix.value = data.config.prefix || 'TestBot_'
       schedNickText.value = Array.isArray(data.config.nicknames) ? data.config.nicknames.join('\n') : ''
+      if (data.config.host) targetHost.value = data.config.host
+      if (data.config.port) targetPort.value = Number(data.config.port)
       if (typeof data.config.auto_island === 'boolean') autoIsland.value = data.config.auto_island
+      if (typeof data.config.activity === 'boolean') activity.value = data.config.activity
     }
     if (data.status) {
       schedNowLocal.value = data.status.now_local || '--:--'
       schedNowMinutes.value = Number(data.status.now_minutes || 0)
+      schedIsWeekend.value = Boolean(data.status.is_weekend)
       schedTargetNow.value = Number(data.status.target_now || 0)
       schedNextChurnSec.value = Number(data.status.next_churn_in_sec || 0)
       schedEvents.value = Array.isArray(data.status.recent_events) ? [...data.status.recent_events].reverse() : []
@@ -160,13 +238,16 @@ async function handleSaveSchedule(overrideEnabled = null) {
       peak_time: schedPeakTime.value || '19:30',
       trough_time: schedTroughTime.value || '04:00',
       min_bots: Math.max(0, Math.min(50, Number(schedMinBots.value) || 0)),
-      max_bots: Math.max(1, Math.min(50, Number(schedMaxBots.value) || 50)),
+      max_bots: Math.max(1, Math.min(50, Number(schedMaxBots.value) || 44)),
+      weekend_boost_pct: Math.max(0, Math.min(50, Number(schedWeekendBoost.value) || 0)),
       variance: Math.max(0, Math.min(15, Number(schedVariance.value) || 0)),
       churn_min_minutes: Math.max(1, Number(schedChurnMin.value) || 3),
       churn_max_minutes: Math.max(1, Number(schedChurnMax.value) || 9),
       nicknames: parsedSchedNicks.value,
       prefix: schedPrefix.value.trim() || 'TestBot_',
       jitter: jitter.value,
+      activity: activity.value,
+      activity_commands: serverSlug.value === 'skyblock' ? ['/bal', '/is level', '/quests'] : [],
       use_play_tickets: usePlayTickets.value,
       auto_create_accounts: autoCreateAccounts.value,
       auto_island: autoIsland.value,
@@ -202,10 +283,14 @@ async function refreshPool(silent = false) {
     const data = await getBotPool(authState.accessToken)
     serviceOnline.value = Boolean(data.service_online)
     serviceDetail.value = data.detail || ''
+    serverSlug.value = data.server_slug || activeServer.value?.slug || 'skyblock'
     activeCount.value = Number(data.active || 0)
+    totalActiveCount.value = Number(data.total_active ?? data.active ?? 0)
     maxBots.value = Number(data.max_bots || 50)
     rssMb.value = Number(data.rss_mb || 0)
     bots.value = Array.isArray(data.bots) ? data.bots : []
+    serverMetrics.value = data.server_metrics || null
+    botpoolAccountsCount.value = Number(data.botpool_accounts_count || 0)
     if (Array.isArray(data.presets) && data.presets.length) {
       presets.value = data.presets
     }
@@ -246,6 +331,8 @@ async function handleSpawn() {
       auto_create_accounts: autoCreateAccounts.value,
       auto_island: autoIsland.value,
       jitter: jitter.value,
+      activity: activity.value,
+      activity_commands: serverSlug.value === 'skyblock' ? ['/bal', '/is level', '/quests'] : [],
     }
     const res = await spawnBotPool(authState.accessToken, payload)
     const parts = [`Запущено ботов: ${res.spawned} (${res.target})`]
@@ -358,10 +445,21 @@ function fmtTime(ts) {
 
 watch(
   () => activeServer.value?.slug,
-  (slug) => {
+  (slug, prev) => {
+    if (!slug) return
+    serverSlug.value = slug
     if (slug === 'skyblock') {
       targetHost.value = '127.0.0.1'
       targetPort.value = 25570
+    } else if (slug === 'desert') {
+      targetHost.value = '127.0.0.1'
+      targetPort.value = 25565
+    }
+    if (prev && prev !== slug) {
+      chatLog.value = []
+      refreshPool()
+      loadSchedule(true)
+      connectWs()
     }
   },
   { immediate: true }
@@ -422,28 +520,50 @@ onBeforeUnmount(() => {
     <!-- KPI Strip -->
     <section class="bkpi">
       <div class="bkpi__card">
-        <span class="bkpi__lbl">Статус службы</span>
-        <strong class="bkpi__val" :class="serviceOnline ? 'is-ok' : 'is-off'">
-          {{ serviceOnline ? '● Активна' : '○ Остановлена' }}
+        <span class="bkpi__lbl">Пул ботов ({{ activeServer?.name || serverSlug }})</span>
+        <strong class="bkpi__val mono" :class="serviceOnline ? 'is-ok' : 'is-off'">
+          {{ serviceOnline ? `${activeCount}` : 'Остановлен' }}
+          <small v-if="serviceOnline">/ {{ maxBots }} <template v-if="totalActiveCount > activeCount">(всего {{ totalActiveCount }})</template></small>
         </strong>
+        <span class="bhint">Чат-стрим: {{ wsConnected ? '● подключён' : '○ ожидание' }}</span>
       </div>
 
       <div class="bkpi__card">
-        <span class="bkpi__lbl">Активные боты</span>
-        <strong class="bkpi__val mono">{{ activeCount }} <small>/ {{ maxBots }}</small></strong>
-      </div>
-
-      <div class="bkpi__card">
-        <span class="bkpi__lbl">Память процесса (RSS)</span>
+        <span class="bkpi__lbl">Память пула (RSS)</span>
         <strong class="bkpi__val mono">{{ rssMb.toFixed(1) }} МБ <small>/ 500 МБ</small></strong>
         <div class="bkpi__bar"><i :style="{ width: `${ramPct}%` }" /></div>
       </div>
 
       <div class="bkpi__card">
-        <span class="bkpi__lbl">Поток чата (WebSocket)</span>
-        <strong class="bkpi__val" :class="wsConnected ? 'is-ok' : 'is-muted'">
-          {{ wsConnected ? '● Подключён' : '○ Ожидание' }}
+        <span class="bkpi__lbl">Сервер: TPS / RAM</span>
+        <strong class="bkpi__val mono" :class="tpsClass">
+          {{ serverMetrics?.tps != null ? `${Number(serverMetrics.tps).toFixed(1)} TPS` : '—' }}
+          <small v-if="serverMetrics?.mspt != null">· {{ Number(serverMetrics.mspt).toFixed(1) }} мс</small>
         </strong>
+        <span class="bhint mono">
+          <template v-if="serverMetrics?.memory_used_mb != null">
+            RAM: {{ Math.round(serverMetrics.memory_used_mb) }} / {{ Math.round(serverMetrics.memory_max_mb || 0) }} МБ
+          </template>
+          <template v-else>Метрики плагина/RCON</template>
+        </span>
+      </div>
+
+      <div class="bkpi__card">
+        <span class="bkpi__lbl">Тех. аккаунты ботов</span>
+        <div class="bkpi__row">
+          <strong class="bkpi__val mono">{{ botpoolAccountsCount }}</strong>
+          <button
+            v-if="canManage && botpoolAccountsCount > 0"
+            type="button"
+            class="bbtn bbtn--xs"
+            :disabled="cleaningAccounts"
+            title="Удалить неактивных ботов из БД (онлайн останутся)"
+            @click="handleCleanupAccounts"
+          >
+            {{ cleaningAccounts ? '...' : 'Очистить' }}
+          </button>
+        </div>
+        <span class="bhint">signup_source = botpool</span>
       </div>
     </section>
 
@@ -451,9 +571,12 @@ onBeforeUnmount(() => {
     <section class="bpanel bsched">
       <div class="bpanel__head">
         <div>
-          <h2>Расписание 24/7 — имитация живого онлайна</h2>
+          <h2>
+            Расписание 24/7 — имитация живого онлайна
+            <span class="btag mono">{{ serverSlug }}</span>
+          </h2>
           <small class="bhint">
-            Плавная суточная волна (ночью {{ schedMinBots }}–{{ Math.min(schedMaxBots, schedMinBots + 1) }}, пик в {{ schedPeakTime }} МСК до ~{{ schedMaxBots }} с естественной вариацией ±{{ schedVariance }} и редкими заходами/выходами).
+            Ночью {{ schedMinBots }}–{{ Math.min(schedMaxBots, schedMinBots + 1) }}, пик в {{ schedPeakTime }} МСК до ~{{ schedMaxBots }} (в сб–вс +{{ schedWeekendBoost }}%), вариация ±{{ schedVariance }} и редкие заходы/выходы.
           </small>
         </div>
         <div class="bsched__head-r">
@@ -478,7 +601,7 @@ onBeforeUnmount(() => {
         <div class="bsched__vis">
           <div class="bcurve">
             <div class="bcurve__meta">
-              <span>Сейчас: <b class="mono">{{ schedNowLocal }} МСК</b></span>
+              <span>Сейчас: <b class="mono">{{ schedNowLocal }} МСК{{ schedIsWeekend ? ' (выходной)' : '' }}</b></span>
               <span>Цель сейчас: <b class="mono">~{{ schedTargetNow }}</b></span>
               <span v-if="schedEnabled">Ротация через: <b class="mono">{{ Math.ceil(schedNextChurnSec / 60) }} мин</b></span>
             </div>
@@ -492,6 +615,15 @@ onBeforeUnmount(() => {
               <line x1="8" y1="120" x2="512" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
               <line x1="8" y1="66" x2="512" y2="66" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4" stroke-width="1" />
               <path v-if="curveSvg.area" :d="curveSvg.area" fill="url(#botCurveGrad)" />
+              <path
+                v-if="curveSvg.weekendLine && schedWeekendBoost > 0"
+                :d="curveSvg.weekendLine"
+                fill="none"
+                stroke="#f59e0b"
+                stroke-opacity="0.7"
+                stroke-width="1.5"
+                stroke-dasharray="4 4"
+              />
               <path v-if="curveSvg.line" :d="curveSvg.line" fill="none" stroke="#a78bfa" stroke-width="2.2" />
               <line
                 :x1="curveSvg.nowX"
@@ -515,7 +647,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="bsched__log">
-            <div class="bsched__log-title">События планировщика</div>
+            <div class="bsched__log-title">События планировщика ({{ serverSlug }})</div>
             <div v-if="!schedEvents.length" class="bhint">
               Пока нет событий. Включите расписание 24/7 — здесь появятся заходы, выходы и ротации.
             </div>
@@ -530,18 +662,30 @@ onBeforeUnmount(() => {
 
         <!-- Right: Schedule Form -->
         <div class="bsched__form">
+          <div class="bpresets">
+            <button type="button" class="bpreset" :disabled="!canManage" @click="applySchedulePreset('quiet')">
+              Тихий тест (10)
+            </button>
+            <button type="button" class="bpreset" :disabled="!canManage" @click="applySchedulePreset('normal')">
+              Обычный день (50)
+            </button>
+            <button type="button" class="bpreset" :disabled="!canManage" @click="applySchedulePreset('stress')">
+              Стресс-тест (50 сразу)
+            </button>
+          </div>
+
           <div class="brow3">
             <div class="bfield">
               <label>Время пика (МСК)</label>
               <input v-model="schedPeakTime" type="time" class="binp mono" :disabled="!canManage" />
             </div>
             <div class="bfield">
-              <label>Пик (до N ботов)</label>
+              <label>Пик будни (до N)</label>
               <input v-model.number="schedMaxBots" type="number" min="1" max="50" class="binp mono" :disabled="!canManage" />
             </div>
             <div class="bfield">
-              <label>Вариация (±)</label>
-              <input v-model.number="schedVariance" type="number" min="0" max="15" class="binp mono" :disabled="!canManage" />
+              <label>Бонус Сб–Вс (%)</label>
+              <input v-model.number="schedWeekendBoost" type="number" min="0" max="50" class="binp mono" :disabled="!canManage" />
             </div>
           </div>
 
@@ -551,8 +695,11 @@ onBeforeUnmount(() => {
               <input v-model="schedTroughTime" type="time" class="binp mono" :disabled="!canManage" />
             </div>
             <div class="bfield">
-              <label>Ночной минимум</label>
-              <input v-model.number="schedMinBots" type="number" min="0" max="50" class="binp mono" :disabled="!canManage" />
+              <label>Ночь / Вариация ±</label>
+              <div class="brow2">
+                <input v-model.number="schedMinBots" type="number" min="0" max="50" class="binp mono" title="Ночной минимум" :disabled="!canManage" />
+                <input v-model.number="schedVariance" type="number" min="0" max="15" class="binp mono" title="Вариация ±" :disabled="!canManage" />
+              </div>
             </div>
             <div class="bfield">
               <label>Ротация (мин от–до)</label>
@@ -701,6 +848,10 @@ onBeforeUnmount(() => {
           <label class="bchk">
             <input v-model="autoIsland" type="checkbox" :disabled="!canManage" />
             <span>Авто-остров SkyBlock (/is create + /is home)</span>
+          </label>
+          <label class="bchk">
+            <input v-model="activity" type="checkbox" :disabled="!canManage" />
+            <span>Живая активность на острове (микрошаги + редкие команды)</span>
           </label>
           <label class="bchk">
             <input v-model="jitter" type="checkbox" :disabled="!canManage" />
@@ -873,8 +1024,10 @@ onBeforeUnmount(() => {
 .bkpi__val { font-size: 1.12rem; font-weight: 800; color: #f8fafc; }
 .bkpi__val small { font-size: 0.78rem; color: #64748b; font-weight: 600; }
 .bkpi__val.is-ok { color: #34d399; }
+.bkpi__val.is-warn { color: #fbbf24; }
 .bkpi__val.is-off { color: #f87171; }
 .bkpi__val.is-muted { color: #94a3b8; }
+.bkpi__row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .bkpi__bar { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 2px; }
 .bkpi__bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #34d399); border-radius: 999px; transition: width 0.25s ease; }
 

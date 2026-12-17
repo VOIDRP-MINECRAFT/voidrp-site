@@ -310,6 +310,9 @@ export const getBotSchedule = (token) => apiRequest('/admin/bots/schedule', { ..
 export function saveBotSchedule(token, payload) {
   return apiRequest('/admin/bots/schedule', { ...ah(token), method: 'PUT', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
 }
+export function cleanupBotAccounts(token) {
+  return apiRequest('/admin/bots/accounts', { ...ah(token), method: 'DELETE' })
+}
 export function botChatStreamUrl(token, serverSlug = '') {
   const apiBase = (import.meta.env.VITE_API_BASE_URL || 'https://api.void-rp.ru/api/v1').replace(/\/$/, '')
   const qs = new URLSearchParams({ token: token || '' })
