@@ -101,6 +101,9 @@ const aiRequestsToday = ref(0)
 const aiLastError = ref('')
 const aiActions = ref([])
 const aiPlannedTools = ref([])
+const aiMemoriesCount = ref(0)
+const aiSkills = ref([])
+const aiEngine = ref('rust_native')
 const aiSaving = ref(false)
 const aiTesting = ref(false)
 const aiTestResult = ref(null)
@@ -229,6 +232,7 @@ async function loadAi(applyForm = true) {
       aiAllowChat.value = Boolean(data.config.allow_chat ?? true)
       aiAllowCommands.value = Boolean(data.config.allow_commands ?? true)
     }
+    if (data.engine) aiEngine.value = data.engine
     if (data.stats) {
       aiTokensToday.value = Number(data.stats.tokens_used_today || 0)
       aiRequestsToday.value = Number(data.stats.requests_today || 0)
@@ -236,6 +240,8 @@ async function loadAi(applyForm = true) {
       aiSpentTotalUsd.value = Number(data.stats.spent_total_usd || 0)
       aiLastError.value = data.stats.last_error || ''
       aiActions.value = Array.isArray(data.stats.recent_actions) ? [...data.stats.recent_actions].reverse() : []
+      aiMemoriesCount.value = Number(data.stats.memories_count || 0)
+      aiSkills.value = Array.isArray(data.stats.skills) ? data.stats.skills : []
     }
     if (data.capabilities?.planned_survival_tools) {
       aiPlannedTools.value = data.capabilities.planned_survival_tools
@@ -261,7 +267,7 @@ async function handleSaveAi(overrideEnabled = null, clearKey = false) {
       system_prompt: aiSystemPrompt.value.trim(),
       allow_chat: aiAllowChat.value,
       allow_commands: aiAllowCommands.value,
-      survival_body_mode: 'light',
+      survival_body_mode: 'rust_native',
       api_key: aiApiKeyInput.value.trim() || null,
       clear_api_key: clearKey,
     }
@@ -564,6 +570,8 @@ function fmtActivity(b) {
   const map = {
     mining: '⛏ копает',
     building: '🧱 строит',
+    crafting: '🔨 крафтит',
+    walking: '🚶 гуляет',
     eating: '🍖 ест',
     combat: '⚔ бой с мобом',
     quests: '📜 квесты',
@@ -1033,8 +1041,8 @@ onBeforeUnmount(() => {
                 <tr>
                   <th>Ник</th>
                   <th>Действие</th>
+                  <th>Инструмент / Блок</th>
                   <th>HP / Фарм</th>
-                  <th>Координаты</th>
                   <th />
                 </tr>
               </thead>
@@ -1055,13 +1063,16 @@ onBeforeUnmount(() => {
                       {{ fmtActivity(b) }}
                     </span>
                   </td>
+                  <td class="mono bdim" :title="`Инвентарь: ${b.inventory_summary || 'пусто'} · Координаты: ${b.x}, ${b.y}, ${b.z}`">
+                    <span>{{ b.held_tool || 'рука' }}</span>
+                    <span v-if="b.block_under_feet && b.block_under_feet !== 'блок'" style="opacity:0.75"> → {{ b.block_under_feet }}</span>
+                  </td>
                   <td class="mono bdim">
                     <span :style="{ color: (b.hp ?? 20) <= 8 ? '#fca5a5' : '#86efac' }">♥ {{ Math.round(b.hp ?? 20) }}</span>
                     <span v-if="b.blocks_mined"> · ⛏ {{ b.blocks_mined }}</span>
                     <span v-if="b.blocks_placed"> · 🧱 {{ b.blocks_placed }}</span>
                     <span v-if="b.mobs_hit"> · ⚔ {{ b.mobs_hit }}</span>
                   </td>
-                  <td class="mono bdim">{{ b.x }}, {{ b.y }}, {{ b.z }}</td>
                   <td class="bright-cell">
                     <button
                       v-if="canManage"
@@ -1267,8 +1278,16 @@ onBeforeUnmount(() => {
             </div>
             <div class="bkpi__bar"><i :style="{ width: `${aiBudgetPct}%` }" /></div>
             <div class="bhint">
-              Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b>.
-              Инструменты: <code class="mono">send_chat</code>, <code class="mono">run_command</code>, <code class="mono">noop</code>.
+              Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b>
+              · Движок: <b class="mono">{{ aiEngine }}</b>
+              · Память ботов: <b class="mono">{{ aiMemoriesCount }}</b>
+              · Навыков ИИ: <b class="mono">{{ aiSkills.length }}</b>
+            </div>
+            <div v-if="aiSkills.length" class="bhint" style="margin-top:4px">
+              Изобретённые навыки:
+              <span v-for="sk in aiSkills.slice(0, 6)" :key="sk.name" class="btag mono" :title="`${sk.description} (автор: ${sk.author}, исп.: ${sk.uses})`" style="margin-left:4px">
+                {{ sk.name }} ({{ sk.uses }})
+              </span>
             </div>
             <div v-if="aiLastError" class="bhint" style="color:#fca5a5">Последняя ошибка API: {{ aiLastError }}</div>
           </div>
