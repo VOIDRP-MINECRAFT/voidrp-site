@@ -38,6 +38,7 @@ const targetHost = ref('127.0.0.1')
 const targetPort = ref(25570)
 const loginPassword = ref('')
 const usePlayTickets = ref(true)
+const autoCreateAccounts = ref(true)
 const jitter = ref(true)
 const spawning = ref(false)
 const stoppingAll = ref(false)
@@ -116,13 +117,14 @@ async function handleSpawn() {
       port: Number(targetPort.value) || 25570,
       login_password: loginPassword.value.trim() || null,
       use_play_tickets: usePlayTickets.value,
+      auto_create_accounts: autoCreateAccounts.value,
       jitter: jitter.value,
     }
     const res = await spawnBotPool(authState.accessToken, payload)
-    const ticketsInfo = res.tickets_issued?.length
-      ? ` · билеты: ${res.tickets_issued.length}`
-      : ''
-    toastSuccess(`Запущено ботов: ${res.spawned} (${res.target})${ticketsInfo}`)
+    const parts = [`Запущено ботов: ${res.spawned} (${res.target})`]
+    if (res.created_accounts?.length) parts.push(`создано акк.: ${res.created_accounts.length}`)
+    if (res.tickets_issued?.length) parts.push(`билеты: ${res.tickets_issued.length}`)
+    toastSuccess(parts.join(' · '))
     if (res.missing_accounts?.length) {
       toastError(`Нет в базе VoidRP: ${res.missing_accounts.join(', ')} (SkyBlock ждёт регистрацию)`)
     }
@@ -402,7 +404,11 @@ onBeforeUnmount(() => {
         <div class="bchecks">
           <label class="bchk">
             <input v-model="usePlayTickets" type="checkbox" :disabled="!canManage" />
-            <span>Авто-билеты лаунчера VoidRP (для входа на SkyBlock 26.4)</span>
+            <span>Авто-билеты лаунчера VoidRP (вход без пароля)</span>
+          </label>
+          <label class="bchk">
+            <input v-model="autoCreateAccounts" type="checkbox" :disabled="!canManage" />
+            <span>Автосоздавать тестовый аккаунт в БД (для любых ников)</span>
           </label>
           <label class="bchk">
             <input v-model="jitter" type="checkbox" :disabled="!canManage" />
