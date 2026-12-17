@@ -563,6 +563,8 @@ function connectWs() {
 function fmtActivity(b) {
   const map = {
     mining: '⛏ копает',
+    building: '🧱 строит',
+    eating: '🍖 ест',
     combat: '⚔ бой с мобом',
     quests: '📜 квесты',
     upgrading: '⬆ апгрейд',
@@ -1056,6 +1058,7 @@ onBeforeUnmount(() => {
                   <td class="mono bdim">
                     <span :style="{ color: (b.hp ?? 20) <= 8 ? '#fca5a5' : '#86efac' }">♥ {{ Math.round(b.hp ?? 20) }}</span>
                     <span v-if="b.blocks_mined"> · ⛏ {{ b.blocks_mined }}</span>
+                    <span v-if="b.blocks_placed"> · 🧱 {{ b.blocks_placed }}</span>
                     <span v-if="b.mobs_hit"> · ⚔ {{ b.mobs_hit }}</span>
                   </td>
                   <td class="mono bdim">{{ b.x }}, {{ b.y }}, {{ b.z }}</td>
