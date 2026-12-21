@@ -632,7 +632,7 @@ watch(
       targetPort.value = 25570
     } else if (slug === 'desert') {
       targetHost.value = '127.0.0.1'
-      targetPort.value = 25565
+      targetPort.value = 25575
     }
     if (prev && prev !== slug) {
       chatLog.value = []
