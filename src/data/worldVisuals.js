@@ -106,3 +106,44 @@ export function worldTag(server, locale = 'ru') {
   if (server?.loader) return String(server.loader).toUpperCase()
   return isEn ? 'Minecraft World' : 'Игровой мир'
 }
+
+// Pre-launch / teaser metadata for worlds that are currently in final assembly
+// (automatically switches to normal live mode as soon as maintenance is turned off).
+const UPCOMING_TEASERS = {
+  desert: {
+    badgeRu: 'Скоро открытие',
+    badgeEn: 'Coming Soon',
+    noteRu: 'Финальная сборка и тест модов — следи за датой старта в Telegram',
+    noteEn: 'Final modpack assembly & testing — follow launch date in Telegram',
+    highlightsRu: [
+      { title: 'Create 6 + Aeronautics', desc: 'Физичные дирижабли, техника и автоматизация в пустыне' },
+      { title: 'Big Cannons', desc: 'Тяжёлая артиллерия, оборона баз и инженерные сражения' },
+      { title: 'Пустыня 6000×6000', desc: 'Деградация Оазиса, 3 класса руд, следы 48 ч и песчаные бури' },
+      { title: 'NeoForge 1.21.1', desc: 'Автоустановка сборки и вход в 1 клик через лаунчер VoidRP' },
+    ],
+    highlightsEn: [
+      { title: 'Create 6 + Aeronautics', desc: 'Physics airships, vehicles and desert engineering' },
+      { title: 'Big Cannons', desc: 'Heavy artillery, base defense and siege warfare' },
+      { title: '6000×6000 Wasteland', desc: 'Oasis decay, 3 ore tiers, 48h tracks and sandstorms' },
+      { title: 'NeoForge 1.21.1', desc: 'One-click modpack install via VoidRP Launcher' },
+    ],
+  },
+}
+
+export function isUpcomingWorld(server) {
+  if (!server || !server.maintenance) return false
+  const slug = String(server.slug || '').toLowerCase()
+  return Boolean(UPCOMING_TEASERS[slug])
+}
+
+export function worldTeaserInfo(server, locale = 'ru') {
+  if (!isUpcomingWorld(server)) return null
+  const slug = String(server.slug || '').toLowerCase()
+  const t = UPCOMING_TEASERS[slug]
+  const isEn = String(locale || '').startsWith('en')
+  return {
+    badge: isEn ? t.badgeEn : t.badgeRu,
+    note: isEn ? t.noteEn : t.noteRu,
+    highlights: isEn ? t.highlightsEn : t.highlightsRu,
+  }
+}

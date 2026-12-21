@@ -6,7 +6,8 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiRequest } from '../services/apiBase'
 import { setLocale } from '../i18n'
-import { worldBannerUrl, worldIconUrl } from '../data/worldVisuals'
+import { worldBannerUrl, worldIconUrl, worldTeaserInfo } from '../data/worldVisuals'
+import { siteConfig } from '../config.site.js'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -56,13 +57,17 @@ onMounted(() => {
 })
 onBeforeUnmount(() => { clearInterval(timer); clearInterval(clock); window.removeEventListener('resize', onResize) })
 
+const teaser = computed(() => (data.value ? worldTeaserInfo({ slug: slug.value, maintenance: data.value.maintenance }, locale.value) : null))
 const state = computed(() => {
   const d = data.value
   if (!d) return 'loading'
   if (d.maintenance) return 'maint'
   return d.online ? 'up' : 'down'
 })
-const stateLabel = computed(() => ({ up: t('statusPage.online'), down: t('statusPage.offline'), maint: t('statusPage.maintenance') }[state.value] || ''))
+const stateLabel = computed(() => {
+  if (teaser.value) return teaser.value.badge
+  return { up: t('statusPage.online'), down: t('statusPage.offline'), maint: t('statusPage.maintenance') }[state.value] || ''
+})
 const pct = (v) => (v == null ? t('statusPage.noData') : `${v >= 99.995 ? '100' : v.toFixed(v >= 99 ? 2 : 1)}%`)
 const barKind = (u) => (u == null ? 'empty' : u >= 99.5 ? 'good' : u >= 95 ? 'partial' : 'bad')
 const bars = computed(() => (data.value?.bars_30d || []).map((b) => ({ ...b, kind: barKind(b.uptime) })))
@@ -188,6 +193,30 @@ async function copyAddress() {
           </div>
         </div>
       </header>
+
+      <section v-if="teaser" class="st-teaser">
+        <div class="st-teaser__head">
+          <div>
+            <span class="st-teaser__badge">{{ teaser.badge }}</span>
+            <h2 class="st-teaser__title">{{ isEn ? 'Upcoming VoidRP Realm' : 'Готовится к запуску' }}</h2>
+            <p class="st-teaser__note">{{ teaser.note }}</p>
+          </div>
+          <div class="st-teaser__cta">
+            <RouterLink to="/download-launcher" class="st-btn st-btn--primary">
+              {{ isEn ? 'Download Launcher' : 'Скачать лаунчер заранее' }}
+            </RouterLink>
+            <a :href="siteConfig.telegramUrl" target="_blank" rel="noopener" class="st-btn st-btn--ghost">
+              {{ isEn ? 'Follow in Telegram' : 'Анонс в Telegram' }}
+            </a>
+          </div>
+        </div>
+        <div class="st-teaser__grid">
+          <div v-for="item in teaser.highlights" :key="item.title" class="st-teaser__item">
+            <div class="st-teaser__item-title">{{ item.title }}</div>
+            <div class="st-teaser__item-desc">{{ item.desc }}</div>
+          </div>
+        </div>
+      </section>
 
       <section class="st-facts">
         <div class="st-fact">
@@ -420,5 +449,110 @@ async function copyAddress() {
 .st-pill--up { color: var(--st-good); } .st-pill--up i { background: var(--st-good); }
 .st-pill--down { color: var(--st-bad); } .st-pill--down i { background: var(--st-bad); }
 .st-pill--maint { color: var(--st-partial); } .st-pill--maint i { background: var(--st-partial); }
+.st-teaser {
+  padding: 1.35rem 1.5rem;
+  border-radius: 20px;
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  background:
+    radial-gradient(460px 180px at 0% 0%, rgba(245, 158, 11, 0.18), transparent 72%),
+    rgba(16, 18, 28, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.st-teaser__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.st-teaser__badge {
+  display: inline-block;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+.st-teaser__title {
+  margin: 0.45rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  color: #fff;
+}
+.st-teaser__note {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: var(--st-dim);
+}
+.st-teaser__cta {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.st-btn--primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  padding: 0.62rem 1.05rem;
+  border-radius: 11px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #1c1002;
+  background: linear-gradient(180deg, #fcd34d, #f59e0b 55%, #d97706);
+  border: 1px solid rgba(254, 243, 199, 0.45);
+}
+.st-btn--primary:hover { filter: brightness(1.07); }
+.st-btn--ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  padding: 0.62rem 1.05rem;
+  border-radius: 11px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.st-btn--ghost:hover { background: rgba(245, 158, 11, 0.18); }
+.st-teaser__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (max-width: 860px) {
+  .st-teaser__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .st-teaser__grid { grid-template-columns: 1fr; }
+}
+.st-teaser__item {
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.st-teaser__item-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 0.3rem;
+}
+.st-teaser__item-desc {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--st-dim);
+}
+
 @media (prefers-reduced-motion: reduce) { .st-state--up .st-state__dot { animation: none; } }
 </style>

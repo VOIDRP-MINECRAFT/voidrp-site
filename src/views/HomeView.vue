@@ -14,7 +14,7 @@ import { apiRequest, API_BASE_URL } from '../services/apiBase.js'
 import { useAuthStore } from '../stores/authStore'
 import { serverState, activeServer, fetchServers, setActiveServer } from '../stores/serverStore'
 import { parseHexRgb } from '../composables/usePageAccent.js'
-import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent, isTechService } from '../data/worldVisuals.js'
+import { worldBannerUrl, worldIconUrl, worldHeroUrl, worldTag, resolveServerAccent, isTechService, isUpcomingWorld, worldTeaserInfo } from '../data/worldVisuals.js'
 import { publicPaletteOpen } from '../stores/publicPalette'
 import { playSlotClick, playXpChime } from '../services/voidSfx'
 import VoidPlayerSkin3D from '../components/VoidPlayerSkin3D.vue'
@@ -128,6 +128,10 @@ function feat(key) {
 }
 
 function statusMeta(s) {
+  if (isUpcomingWorld(s)) {
+    const info = worldTeaserInfo(s, locale.value)
+    return { label: info.badge, cls: 'is-soon' }
+  }
   if (s.maintenance) return { label: t('servers.maintenance'), cls: 'is-maint' }
   return s.status?.online
     ? { label: t('servers.online'), cls: 'is-online' }
@@ -135,6 +139,7 @@ function statusMeta(s) {
 }
 
 function worldStatusShort(s) {
+  if (isUpcomingWorld(s)) return worldTeaserInfo(s, locale.value).badge
   if (s.maintenance) return t('servers.maintenance')
   if (!s.status?.online) return t('servers.offline')
   if (s.status.players_online > 0) return `${s.status.players_online} ${t('hero.online')}`
@@ -1083,21 +1088,45 @@ onUnmounted(() => {
               <h3 class="h-strip__name">{{ s.name }}</h3>
               <span class="h-strip__underline" aria-hidden="true" />
               <p class="h-strip__desc">{{ s.description || worldTag(s, locale) }}</p>
+              <div v-if="worldTeaserInfo(s, locale)" class="h-strip__teaser-pills">
+                <span
+                  v-for="item in worldTeaserInfo(s, locale).highlights"
+                  :key="item.title"
+                  class="h-strip__teaser-pill"
+                >
+                  {{ item.title }}
+                </span>
+              </div>
             </div>
 
             <div class="h-strip__actions" @click.stop>
-              <button type="button" class="h-strip__ip" @click="copyWorldIp(s)">
-                <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-                <span>{{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}</span>
-              </button>
-              <button
-                type="button"
-                class="h-strip__btn"
-                :class="{ 'is-active': activeServer?.slug === s.slug }"
-                @click="chooseWorld(s)"
-              >
-                {{ activeServer?.slug === s.slug ? t('homeWorlds.current') : t('homeWorlds.choose') }}
-              </button>
+              <template v-if="isUpcomingWorld(s)">
+                <a
+                  :href="siteConfig.telegramUrl"
+                  target="_blank"
+                  rel="noopener"
+                  class="h-strip__btn h-strip__btn--teaser"
+                >
+                  {{ isEn ? 'Launch alerts in TG' : 'Анонс в Telegram' }}
+                </a>
+                <RouterLink :to="`/status/${s.slug}`" class="h-strip__ip h-strip__ip--link">
+                  <span>{{ isEn ? 'World details →' : 'О мире и статус →' }}</span>
+                </RouterLink>
+              </template>
+              <template v-else>
+                <button type="button" class="h-strip__ip" @click="copyWorldIp(s)">
+                  <span class="mc-ping" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                  <span>{{ copiedWorldSlug === s.slug ? t('hero.copied') : worldAddress(s) }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="h-strip__btn"
+                  :class="{ 'is-active': activeServer?.slug === s.slug }"
+                  @click="chooseWorld(s)"
+                >
+                  {{ activeServer?.slug === s.slug ? t('homeWorlds.current') : t('homeWorlds.choose') }}
+                </button>
+              </template>
             </div>
           </div>
         </article>
@@ -4106,6 +4135,51 @@ onUnmounted(() => {
 @media (max-width: 640px) {
   .h-vote { padding: 1.35rem 1.2rem; }
   .h-vote__cta { width: 100%; justify-content: center; }
+}
+
+.h-status.is-soon,
+.h-dock__status.is-soon {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.14);
+}
+.h-status.is-soon .h-status__dot,
+.h-dock__status.is-soon .h-dock__dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+}
+.h-strip__teaser-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  margin-top: 0.85rem;
+}
+.h-strip__teaser-pill {
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  backdrop-filter: blur(6px);
+}
+.h-strip__btn--teaser {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: #1c1002;
+  background: linear-gradient(180deg, #fcd34d, #f59e0b 55%, #d97706);
+  border-color: rgba(254, 243, 199, 0.5);
+  box-shadow: 0 4px 0 #78350f, 0 10px 24px -6px rgba(245, 158, 11, 0.65);
+}
+.h-strip__btn--teaser:hover { filter: brightness(1.07); }
+.h-strip__ip--link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
