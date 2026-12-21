@@ -4137,11 +4137,16 @@ onUnmounted(() => {
   .h-vote__cta { width: 100%; justify-content: center; }
 }
 
-.h-status.is-soon,
 .h-dock__status.is-soon {
+  color: #fbbf24;
+  background: transparent;
+  border: none;
+}
+.h-status.is-soon {
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.42);
   background: rgba(245, 158, 11, 0.14);
+  border-radius: 999px;
 }
 .h-status.is-soon .h-status__dot,
 .h-dock__status.is-soon .h-dock__dot {
