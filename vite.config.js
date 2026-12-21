@@ -11,6 +11,7 @@ export default defineConfig({
     tailwindcss(),
     sitemap({
       hostname: 'https://void-rp.ru',
+      generateRobotsTxt: false,
       dynamicRoutes: [
         '/servers',
         '/status',
