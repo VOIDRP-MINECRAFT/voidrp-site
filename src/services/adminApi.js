@@ -291,6 +291,7 @@ export function testRetention(token, nickname) {
 
 // «Нагрузочные боты»: управление локальным Rust-пулом ботов Minecraft.
 export const getBotPool = (token) => apiRequest('/admin/bots', { ...ah(token), toast: false })
+export const getBotsNeuro = (token) => apiRequest('/admin/bots/neuro', { ...ah(token), toast: false })
 export function spawnBotPool(token, payload) {
   return apiRequest('/admin/bots/spawn', { ...ah(token), method: 'POST', headers: { ...ah(token).headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
 }

@@ -90,7 +90,7 @@ const aiHasKey = ref(false)
 const aiKeyMasked = ref('')
 const aiMaxBots = ref(3)
 const aiMaxRpm = ref(6)
-const aiDailyTokenLimit = ref(150000)
+const aiDailyTokenLimit = ref(3000000)
 const aiReplyChance = ref(0.45)
 const aiMinCooldown = ref(25)
 const aiSystemPrompt = ref('')
@@ -99,6 +99,7 @@ const aiAllowCommands = ref(true)
 const aiTokensToday = ref(0)
 const aiRequestsToday = ref(0)
 const aiLastError = ref('')
+const aiBlockedReason = ref('')
 const aiActions = ref([])
 const aiPlannedTools = ref([])
 const aiMemoriesCount = ref(0)
@@ -225,7 +226,7 @@ async function loadAi(applyForm = true) {
       aiBudgetUsd.value = Number(data.config.budget_usd ?? 2.0)
       aiMaxBots.value = Number(data.config.max_ai_bots ?? 3)
       aiMaxRpm.value = Number(data.config.max_rpm ?? 6)
-      aiDailyTokenLimit.value = Number(data.config.daily_token_limit ?? 150000)
+      aiDailyTokenLimit.value = Number(data.config.daily_token_limit ?? 3000000)
       aiReplyChance.value = Number(data.config.reply_chance ?? 0.45)
       aiMinCooldown.value = Number(data.config.min_cooldown_sec ?? 25)
       aiSystemPrompt.value = data.config.system_prompt || ''
@@ -239,6 +240,7 @@ async function loadAi(applyForm = true) {
       aiSpentTodayUsd.value = Number(data.stats.spent_today_usd || 0)
       aiSpentTotalUsd.value = Number(data.stats.spent_total_usd || 0)
       aiLastError.value = data.stats.last_error || ''
+      aiBlockedReason.value = data.stats.blocked_reason || ''
       aiActions.value = Array.isArray(data.stats.recent_actions) ? [...data.stats.recent_actions].reverse() : []
       aiMemoriesCount.value = Number(data.stats.memories_count || 0)
       aiSkills.value = Array.isArray(data.stats.skills) ? data.stats.skills : []
@@ -261,7 +263,7 @@ async function handleSaveAi(overrideEnabled = null, clearKey = false) {
       budget_usd: Math.max(0.1, Number(aiBudgetUsd.value) || 2.0),
       max_ai_bots: Math.max(1, Math.min(50, Number(aiMaxBots.value) || 3)),
       max_rpm: Math.max(1, Math.min(60, Number(aiMaxRpm.value) || 6)),
-      daily_token_limit: Math.max(1000, Number(aiDailyTokenLimit.value) || 150000),
+      daily_token_limit: Math.max(1000, Number(aiDailyTokenLimit.value) || 3000000),
       reply_chance: Math.max(0.05, Math.min(1, Number(aiReplyChance.value) || 0.45)),
       min_cooldown_sec: Math.max(5, Number(aiMinCooldown.value) || 25),
       system_prompt: aiSystemPrompt.value.trim(),
@@ -275,6 +277,7 @@ async function handleSaveAi(overrideEnabled = null, clearKey = false) {
     aiApiKeyInput.value = ''
     aiHasKey.value = Boolean(res.has_api_key)
     aiKeyMasked.value = res.api_key_masked || ''
+    aiBlockedReason.value = res.stats?.blocked_reason || ''
     if (res.stats?.recent_actions) aiActions.value = [...res.stats.recent_actions].reverse()
     toastSuccess(clearKey ? 'Ключ DeepSeek удалён' : (aiEnabled.value ? 'DeepSeek ИИ включён' : 'Настройки DeepSeek ИИ сохранены'))
   } catch (e) {
@@ -651,6 +654,12 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="bhead__acts">
+        <router-link
+          :to="{ path: '/admin/bots/neuro', query: { server: activeServer?.slug || serverSlug } }"
+          class="bbtn bbtn--neuro"
+        >
+          🧠 Нейросвязи ботов
+        </router-link>
         <button type="button" class="bbtn" @click="refreshPool()">Обновить</button>
         <button
           v-if="canManage && activeCount > 0"
@@ -1278,10 +1287,21 @@ onBeforeUnmount(() => {
             </div>
             <div class="bkpi__bar"><i :style="{ width: `${aiBudgetPct}%` }" /></div>
             <div class="bhint">
-              Токены сегодня: <b class="mono">{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b>
+              Токены сегодня:
+              <b
+                class="mono"
+                :style="{ color: aiTokensToday >= aiDailyTokenLimit ? '#fca5a5' : undefined }"
+              >{{ aiTokensToday.toLocaleString('ru-RU') }} / {{ aiDailyTokenLimit.toLocaleString('ru-RU') }}</b>
+              <template v-if="aiDailyTokenLimit > 0">
+                ({{ Math.min(999, Math.round((aiTokensToday / aiDailyTokenLimit) * 100)) }}%)
+              </template>
               · Движок: <b class="mono">{{ aiEngine }}</b>
               · Память ботов: <b class="mono">{{ aiMemoriesCount }}</b>
               · Навыков ИИ: <b class="mono">{{ aiSkills.length }}</b>
+            </div>
+            <div v-if="aiEnabled && aiHasKey && aiBlockedReason" class="balert balert--warn" style="margin-top:6px">
+              <b>ИИ сейчас не работает</b>
+              <span>{{ aiBlockedReason }}</span>
             </div>
             <div v-if="aiSkills.length" class="bhint" style="margin-top:4px">
               Изобретённые навыки:
@@ -1485,6 +1505,17 @@ onBeforeUnmount(() => {
 }
 .bbtn--xs { padding: 0.28rem 0.58rem; font-size: 0.74rem; }
 .bbtn--full { width: 100%; }
+.bbtn--neuro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(34, 197, 94, 0.18));
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #ede9fe;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.12), 0 4px 18px rgba(139, 92, 246, 0.16);
+}
+.bbtn--neuro:hover { filter: brightness(1.12); }
 
 .bempty { padding: 1.4rem; text-align: center; color: #94a3b8; font-size: 0.84rem; }
 .btable-wrap { overflow-x: auto; max-height: 300px; overflow-y: auto; }
