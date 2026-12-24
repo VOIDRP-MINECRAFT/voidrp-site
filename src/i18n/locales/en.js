@@ -753,6 +753,8 @@ export default {
     rankingsCrumb: 'Rankings',
     battlepassTitle: 'Battle pass',
     battlepassDesc: 'VoidRP battle pass progress — top players, the current season and your level.',
+    playersTopTitle: 'Top players',
+    playersTopDesc: 'VoidRP player leaderboards by balance, playtime, PvP kills, mob hunting and building.',
     nationDynamicDesc: 'Nation {title} on the VoidRP server.',
   },
   notFound: {

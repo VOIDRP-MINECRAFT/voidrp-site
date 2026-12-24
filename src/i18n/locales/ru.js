@@ -753,6 +753,8 @@ emailDomainNotice: 'Только российские почтовые серв�
     rankingsCrumb: 'Рейтинг',
     battlepassTitle: 'Боевой пропуск',
     battlepassDesc: 'Прогресс боевого пропуска сервера VoidRP — топ игроков, текущий сезон и ваш уровень.',
+    playersTopTitle: 'Топ игроков',
+    playersTopDesc: 'Рейтинг игроков сервера VoidRP по балансу, времени в игре, PvP, охоте на мобов и стройке.',
     nationDynamicDesc: 'Государство {title} на сервере VoidRP.',
   },
   notFound: {
