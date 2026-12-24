@@ -48,6 +48,14 @@ const WORLD_PRESETS = {
     tagRu: 'Create · Пустыня',
     tagEn: 'Create · Desert SMP',
   },
+  classic: {
+    accent: '#22c55e',
+    banner: '/worlds/classic-banner.jpg',
+    hero: '/worlds/classic-hero.png?v=3',
+    icon: '/worlds/classic-icon.png',
+    tagRu: '1.8–26.4 · Bedrock',
+    tagEn: '1.8–26.4 · Bedrock',
+  },
 }
 
 function matchPreset(server) {
@@ -59,6 +67,7 @@ function matchPreset(server) {
   if (name.includes('build') || name.includes('стройк') || name.includes('турнир')) return WORLD_PRESETS.build
   if (name.includes('skyblock') || name.includes('oneblock') || name.includes('скайблок')) return WORLD_PRESETS.skyblock
   if (name.includes('desert') || name.includes('пустын') || name.includes('create')) return WORLD_PRESETS.desert
+  if (name.includes('classic') || name.includes('clasic') || name.includes('shkololo') || name.includes('школоло')) return WORLD_PRESETS.classic
   if (name.includes('vexvol')) return WORLD_PRESETS.vexvol
   return null
 }

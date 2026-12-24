@@ -374,9 +374,166 @@ const skyblockEn = {
   ],
 }
 
+// ─── Clasic Shkololo ────────────────────────────────────────────────────────
+
+const classicRu = {
+  title: 'Гайд по Clasic Shkololo',
+  subtitle: 'Легендарное рофло-выживание без модов для Java 1.8–26.4 и Bedrock — авто-шахта, кейсы, 50 подарков, паркур за VIP и мировые ивенты',
+  sections: [
+    {
+      id: 'about',
+      icon: '⚔️',
+      title: 'Что такое Clasic Shkololo',
+      blocks: [
+        { t: 'p', text: 'Clasic Shkololo — драйвовое классическое выживание в духе легендарных серверов с гиперинфляцией, щедрым стартом, 22 привилегиями, кейсами, кланами, свадьбами и живым спавном с мини-играми.' },
+        { t: 'ul', items: [
+          'Заходи с любой версии Minecraft Java (1.8 – 26.4) и с телефона/консоли (Minecraft Bedrock).',
+          'Моды не нужны — всё работает на серверных плагинах.',
+          'Приваты территории защищают твой дом и сундуки от гриферов.',
+          'Зарплата (/salary) начисляется автоматически каждые 10 минут — от 2 000$ до 10 000 000$.',
+          'Общий аккаунт VoidRP и магазин на сайте void-rp.ru/shop с мгновенной выдачей.',
+        ] },
+      ],
+    },
+    {
+      id: 'join',
+      icon: '🔑',
+      title: 'Как зайти (Java и Bedrock)',
+      blocks: [
+        { t: 'h', text: 'С ПК (Java Edition 1.8 – 26.4)' },
+        { t: 'ol', items: [
+          'Добавь сервер void-rp.ru (попадёшь в Небесный Хаб, где выберешь Clasic Shkololo) или напрямую void-rp.ru:25566.',
+          'Через VoidRP Launcher всё ещё проще: выбери Clasic Shkololo и нажми «Играть» (в лаунчере также доступен опциональный клиентский мод схематики BuildPrint).',
+        ] },
+        { t: 'h', text: 'С телефона / планшета / ПК (Bedrock Edition)' },
+        { t: 'ol', items: [
+          'Адрес сервера: void-rp.ru',
+          'Порт: 19132 (стандартный).',
+          'Пробелы в никах Bedrock автоматически заменяются на «_», а перед ником добавляется точка.',
+        ] },
+        { t: 'note', text: 'Если ты новичок — сразу включи защиту от PvP командой /pvpprotect! Она действует в первые 3 часа игры.' },
+      ],
+    },
+    {
+      id: 'start',
+      icon: '🚀',
+      title: 'Первые 5 минут на сервере',
+      blocks: [
+        { t: 'ol', items: [
+          'Открой главное меню /menu и забери жирный стартовый набор /kit start (алмазка, меч, яблоки, тотем).',
+          'Забери награду за вход командой /daily — 7 дней подряд призы всё круче!',
+          'Включи защиту новичка от PvP на 3 часа: /pvpprotect.',
+          'Загляни на авто-шахту /warp mine (обновляется каждые 5 минут) и накопи стартовый капитал.',
+          'Отправляйся в дикий мир через /rtp, выдели территорию топором (//wand) и запривать дом: /rg claim <имя>.',
+        ] },
+      ],
+    },
+    {
+      id: 'spawn',
+      icon: '🏰',
+      title: 'Локации и мини-игры спавна',
+      blocks: [
+        { t: 'p', text: 'На спавне живёт 18 NPC-персонажей и спрятано море активностей:' },
+        { t: 'ul', items: [
+          'Авто-шахта (/warp mine) — алмазы, изумруды и золото обновляются каждые 5 минут.',
+          'Гранд-Паркур (/warp parkour) — 55 прыжков над всем спавном с чекпоинтами. Награда за прохождение: VIP на 1 день + 15 000$!',
+          '50 спрятанных подарков — ищи красные подарочные коробки по всему спавну. За все 50: Легендарный незеритовый сет + 50 000$ + Ключ от Донат-Кейса!',
+          'Кейсы (/warp case) — Кейс с привилегиями (все 22 статуса!) и Кейс за голоса (до 2 500 000$ и шанс на Донат-Кейс).',
+          'Король горы (/warp pvp) — удерживай вершину столба на PvP-арене и получай +500$ каждые 3 секунды.',
+          'Spleef (/warp spleef) — 3-этажная арена с авто-восстановлением и лопатой Эффективность V.',
+          'Колизей (/warp mobarena) — волны мобов и Золотой Чемпион.',
+          'Лаки-блоки (/warp lucky) — 3 бесплатных Лаки-блока раз в сутки с 12 случайными исходами.',
+          'Волшебный пруд (/warp fish), Свадебная церковь (/warp church), Зал Богов (/warp top), Батуты (/warp batut), Кузнец (/warp smith) и Чаровальня (/warp enchant).',
+        ] },
+      ],
+    },
+    {
+      id: 'events',
+      icon: '🔥',
+      title: 'Авто-ивенты, экономика и голосование',
+      blocks: [
+        { t: 'ul', items: [
+          'Легендарный Аирдроп и Мировой Босс «Повелитель Бездны» — запускаются каждые 45 минут в диком мире с анонсом координат и BossBar! Проверить активный ивент или таймер: /event.',
+          'Чат-игры — каждые 7 минут в чате появляется викторина или быстрый ввод слова за денежную награду.',
+          'Торговля — серверный магазин /shop, аукцион игроков /ah и безопасный обмен без обмана /trade <ник>.',
+          'Голосование за сервер (void-rp.ru/vote) — за каждый голос на мониторингах выдаётся +2 500$, Ключ от VoteCrate, 3 алмаза и +200 XP.',
+        ] },
+      ],
+    },
+    {
+      id: 'commands',
+      icon: '⌨️',
+      title: 'Основные команды',
+      blocks: [
+        { t: 'cmd', text: '/menu', desc: 'главное меню сервера в 1 клик' },
+        { t: 'cmd', text: '/kit start', desc: 'жирный стартовый набор' },
+        { t: 'cmd', text: '/daily', desc: 'ежедневные награды за вход (7 дней)' },
+        { t: 'cmd', text: '/pvpprotect', desc: 'защита новичка от PvP (первые 3 часа)' },
+        { t: 'cmd', text: '/rtp', desc: 'телепорт в случайную точку дикого мира' },
+        { t: 'cmd', text: '//wand → /rg claim <имя>', desc: 'выделить 2 угла и заприватить дом' },
+        { t: 'cmd', text: '/warp mine, /warp case, /warp parkour', desc: 'авто-шахта, кейсы и гранд-паркур' },
+        { t: 'cmd', text: '/event', desc: 'координаты активного Аирдропа / Босса или таймер' },
+        { t: 'cmd', text: '/shop, /ah, /trade <ник>', desc: 'магазин, аукцион и безопасный обмен' },
+        { t: 'cmd', text: '/salary, /bal', desc: 'ставка зарплаты и текущий баланс' },
+        { t: 'cmd', text: '/clan, /marry <ник>', desc: 'кланы и свадьбы' },
+        { t: 'cmd', text: '/don', desc: 'просмотр всех 22 привилегий и их прав' },
+        { t: 'cmd', text: '/hints', desc: 'включить или выключить подсказки' },
+      ],
+    },
+    {
+      id: 'rules',
+      icon: '📜',
+      title: 'Правила сервера',
+      blocks: [
+        { t: 'ol', items: [
+          'Читы, X-Ray, автокликеры и дюпы строго запрещены — бан навсегда.',
+          'Оскорбления игроков и администрации, флуд и реклама — мут или бан.',
+          'Обмен ценными вещами проводите через /trade <ник>, чтобы избежать обмана.',
+          'Нашли баг — сообщите администрации и получите награду.',
+        ] },
+      ],
+    },
+  ],
+}
+
+const classicEn = {
+  title: 'Clasic Shkololo Guide',
+  subtitle: 'Action-packed classic survival for Java 1.8–26.4 & Bedrock — auto-mine, crates, 50 hidden gifts, VIP parkour & world events',
+  sections: [
+    {
+      id: 'about',
+      icon: '⚔️',
+      title: 'What is Clasic Shkololo',
+      blocks: [
+        { t: 'p', text: 'Clasic Shkololo is a fast-paced classic survival server with hyper-economy, generous starter kits, 22 ranks, crates, clans, marriages, and a bustling spawn packed with mini-games.' },
+        { t: 'ul', items: [
+          'Join from Java Edition (1.8 – 26.4) or Bedrock Edition (port 19132) — no mods required.',
+          'Land claims (WorldGuard) protect your home and chests.',
+          'Automatic salary (/salary) every 10 minutes — from $2,000 up to $10,000,000.',
+        ] },
+      ],
+    },
+    {
+      id: 'start',
+      icon: '🚀',
+      title: 'Quick Start & Commands',
+      blocks: [
+        { t: 'cmd', text: '/menu, /kit start, /daily', desc: 'main server menu, starter kit, and 7-day rewards' },
+        { t: 'cmd', text: '/pvpprotect', desc: 'newbie PvP protection during your first 3 hours' },
+        { t: 'cmd', text: '/rtp, //wand, /rg claim <name>', desc: 'random wild teleport and land claiming' },
+        { t: 'cmd', text: '/warp mine, /warp case, /warp parkour', desc: 'auto-mine, crates, and 55-jump parkour for 1-day VIP' },
+        { t: 'cmd', text: '/event', desc: 'check active Airdrop / World Boss coordinates or next timer' },
+        { t: 'cmd', text: '/shop, /ah, /trade <nick>', desc: 'server shop, auction house, and safe trading' },
+        { t: 'cmd', text: '/don, /clan, /marry', desc: 'ranks overview, clans, and marriages' },
+      ],
+    },
+  ],
+}
+
 export const serverGuides = {
   origins: { ru: originsRu, en: originsEn },
   skyblock: { ru: skyblockRu, en: skyblockEn },
+  classic: { ru: classicRu, en: classicEn },
 }
 
 export function hasServerGuide(slug) {

@@ -13,11 +13,38 @@ Disallow: /royale/host
 Disallow: /royale/live
 Disallow: /login
 Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /sso/
+Disallow: /print/
+Disallow: /link-telegram
 
 # Разрешаем статику и OG-превью
 Allow: /item-icons/
 Allow: /worlds/
 Allow: /logo.jpg
 Allow: /og-cover.jpg
+
+User-agent: Yandex
+Allow: /
+Disallow: /admin
+Disallow: /internal-admin
+Disallow: /profile
+Disallow: /profile/
+Disallow: /nation/studio
+Disallow: /game-ui
+Disallow: /game-ui/
+Disallow: /royale/host
+Disallow: /royale/live
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /sso/
+Disallow: /print/
+Disallow: /link-telegram
+Clean-param: server&tab&page&sort&q&utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&fbclid&ref /
 
 Sitemap: https://void-rp.ru/sitemap.xml

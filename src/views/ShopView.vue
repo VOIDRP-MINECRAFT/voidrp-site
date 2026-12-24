@@ -26,11 +26,67 @@ const serverOnline = ref(null)
 const expandedProduct = ref(null)
 const brokenImages = ref(new Set())
 const cartEl = ref(null)
+const activeCategory = ref('all')
+const searchQuery = ref('')
 
+const activeServerSlug = computed(() => activeServer.value?.slug || 'default')
 const activeServerName = computed(() => activeServer.value?.name || t('shop.serverFallback'))
 const nick = computed(() => auth.state.playerAccount?.minecraft_nickname || '')
 const numLocale = computed(() => (String(locale.value).startsWith('en') ? 'en-US' : 'ru-RU'))
 const rub = (v) => `${Number(v || 0).toLocaleString(numLocale.value)} ₽`
+
+const CATEGORY_ORDER = ['group', 'case', 'currency', 'item', 'other']
+const normalizeType = (type) => {
+  const k = String(type || 'other').toLowerCase()
+  return CATEGORY_ORDER.includes(k) ? k : 'other'
+}
+const categoryLabel = (type) => ({
+  all: t('shop.categoryAll'),
+  group: t('shop.catGroup'),
+  case: t('shop.catCase'),
+  currency: t('shop.catCurrency'),
+  item: t('shop.catItem'),
+  other: t('shop.catOther'),
+}[type] || t('shop.catOther'))
+
+const typeBadgeLabel = (type) => ({
+  group: t('shop.badgeGroup'),
+  case: t('shop.badgeCase'),
+  currency: t('shop.badgeCurrency'),
+  item: t('shop.badgeItem'),
+  other: t('shop.badgeOther'),
+}[normalizeType(type)] || t('shop.badgeOther'))
+
+const availableCategories = computed(() => {
+  const counts = {}
+  for (const p of products.value) {
+    const k = normalizeType(p.type)
+    counts[k] = (counts[k] || 0) + 1
+  }
+  const present = CATEGORY_ORDER.filter((k) => counts[k] > 0)
+  if (present.length <= 1) return []
+  return [
+    { key: 'all', label: categoryLabel('all'), count: products.value.length },
+    ...present.map((k) => ({ key: k, label: categoryLabel(k), count: counts[k] })),
+  ]
+})
+
+const filteredProducts = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return products.value.filter((p) => {
+    if (activeCategory.value !== 'all' && normalizeType(p.type) !== activeCategory.value) return false
+    if (q) {
+      const hay = `${p.name || ''} ${p.description || ''}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+function resetFilters() {
+  activeCategory.value = 'all'
+  searchQuery.value = ''
+}
 
 // "Хит" → the priciest product, the closest thing to a flagship offer.
 const topProductId = computed(() => {
@@ -161,19 +217,38 @@ async function loadPage() {
   }
 }
 
-// Keep the cart across a page reload or a trip to the login page.
-const CART_KEY = 'voidrp_shop_cart_v1'
+// Keep the cart per server across a page reload or a trip to the login page.
+const cartKeyFor = (slug) => `voidrp_shop_cart_v2:${slug || 'default'}`
+function loadCartForServer(slug) {
+  try {
+    cart.value = JSON.parse(sessionStorage.getItem(cartKeyFor(slug)) || '{}') || {}
+  } catch {
+    cart.value = {}
+  }
+}
 watch(cart, (value) => {
-  try { sessionStorage.setItem(CART_KEY, JSON.stringify(value)) } catch { /* storage unavailable */ }
+  try { sessionStorage.setItem(cartKeyFor(activeServerSlug.value), JSON.stringify(value)) } catch { /* storage unavailable */ }
 }, { deep: true })
 
+watch(activeServerSlug, (slug, prev) => {
+  if (slug && prev && slug !== prev) {
+    activeCategory.value = 'all'
+    searchQuery.value = ''
+    loadCartForServer(slug)
+    loadPage()
+  }
+})
+
 onMounted(() => {
-  try { cart.value = JSON.parse(sessionStorage.getItem(CART_KEY) || '{}') || {} } catch { cart.value = {} }
+  loadCartForServer(activeServerSlug.value)
   window.addEventListener('keydown', onKey)
   loadPage()
   if (route.query.success) {
     toastSuccess(t('shop.paySuccess'))
     clearCart()
+    router.replace({ path: '/shop' })
+  } else if (route.query.returned) {
+    toastSuccess(t('shop.payReturned'))
     router.replace({ path: '/shop' })
   }
 })
@@ -227,35 +302,65 @@ onBeforeUnmount(() => {
             <p>{{ t('shop.comingSoonDesc') }}</p>
           </div>
 
-          <div v-else class="sh-grid">
-            <article v-for="product in products" :key="product.id" class="sh-card" :class="{ 'in-cart': cart[product.id] }">
-              <button type="button" class="sh-card__media" :aria-label="t('shop.details')" @click="openDetails(product)">
-                <img v-if="imageOk(product)" :src="product.image" alt="" loading="lazy" @error="onImageError(product)" />
-                <span v-else class="sh-card__ph" aria-hidden="true">{{ product.name.slice(0, 1) }}</span>
-                <span class="sh-badges">
-                  <span v-if="product.id === topProductId" class="sh-badge sh-badge--hit">{{ t('shop.hit') }}</span>
-                  <span v-if="discountPct(product)" class="sh-badge sh-badge--sale">−{{ discountPct(product) }}%</span>
-                </span>
-              </button>
-              <div class="sh-card__body">
-                <h2 class="sh-card__name">{{ product.name }}</h2>
-                <p v-if="shortDescription(product)" class="sh-card__desc">{{ shortDescription(product) }}</p>
-                <button v-if="product.description" type="button" class="sh-link" @click="openDetails(product)">{{ t('shop.whatsInside') }}</button>
-                <div class="sh-card__foot">
-                  <span class="sh-price">
-                    <s v-if="discountPct(product)">{{ rub(product.old_price) }}</s>
-                    <b>{{ rub(product.price) }}</b>
-                  </span>
-                  <span v-if="cart[product.id]" class="sh-stepper">
-                    <button type="button" :aria-label="t('shop.decrease')" @click="removeFromCart(product.id)">−</button>
-                    <span>{{ cart[product.id] }}</span>
-                    <button type="button" :aria-label="t('shop.increase')" @click="addToCart(product.id)">+</button>
-                  </span>
-                  <button v-else type="button" class="sh-btn sh-btn--primary sh-btn--sm" @click="addToCart(product.id)">{{ t('shop.addToCart') }}</button>
-                </div>
+          <template v-else>
+            <div v-if="availableCategories.length || products.length > 6" class="sh-toolbar">
+              <div v-if="availableCategories.length" class="sh-tabs" role="tablist">
+                <button
+                  v-for="cat in availableCategories"
+                  :key="cat.key"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeCategory === cat.key"
+                  class="sh-tab"
+                  :class="{ 'is-active': activeCategory === cat.key }"
+                  @click="activeCategory = cat.key"
+                >
+                  <span>{{ cat.label }}</span>
+                  <span class="sh-tab__cnt">{{ cat.count }}</span>
+                </button>
               </div>
-            </article>
-          </div>
+              <div v-if="products.length > 6" class="sh-search">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"/></svg>
+                <input v-model="searchQuery" type="search" class="sh-search__input" :placeholder="t('shop.searchPlaceholder')" />
+              </div>
+            </div>
+
+            <div v-if="!filteredProducts.length" class="sh-note">
+              <p class="sh-note__title">{{ t('shop.nothingFound') }}</p>
+              <button type="button" class="sh-btn" @click="resetFilters">{{ t('shop.resetFilter') }}</button>
+            </div>
+
+            <div v-else class="sh-grid">
+              <article v-for="product in filteredProducts" :key="product.id" class="sh-card" :class="{ 'in-cart': cart[product.id] }">
+                <button type="button" class="sh-card__media" :aria-label="t('shop.details')" @click="openDetails(product)">
+                  <img v-if="imageOk(product)" :src="product.image" alt="" loading="lazy" @error="onImageError(product)" />
+                  <span v-else class="sh-card__ph" aria-hidden="true">{{ product.name.slice(0, 1) }}</span>
+                  <span class="sh-badges">
+                    <span v-if="product.id === topProductId" class="sh-badge sh-badge--hit">{{ t('shop.hit') }}</span>
+                    <span v-if="discountPct(product)" class="sh-badge sh-badge--sale">−{{ discountPct(product) }}%</span>
+                  </span>
+                  <span v-if="availableCategories.length" class="sh-type-pill">{{ typeBadgeLabel(product.type) }}</span>
+                </button>
+                <div class="sh-card__body">
+                  <h2 class="sh-card__name">{{ product.name }}</h2>
+                  <p v-if="shortDescription(product)" class="sh-card__desc">{{ shortDescription(product) }}</p>
+                  <button v-if="product.description" type="button" class="sh-link" @click="openDetails(product)">{{ t('shop.whatsInside') }}</button>
+                  <div class="sh-card__foot">
+                    <span class="sh-price">
+                      <s v-if="discountPct(product)">{{ rub(product.old_price) }}</s>
+                      <b>{{ rub(product.price) }}</b>
+                    </span>
+                    <span v-if="cart[product.id]" class="sh-stepper">
+                      <button type="button" :aria-label="t('shop.decrease')" @click="removeFromCart(product.id)">−</button>
+                      <span>{{ cart[product.id] }}</span>
+                      <button type="button" :aria-label="t('shop.increase')" @click="addToCart(product.id)">+</button>
+                    </span>
+                    <button v-else type="button" class="sh-btn sh-btn--primary sh-btn--sm" @click="addToCart(product.id)">{{ t('shop.addToCart') }}</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </template>
 
         </div>
 
@@ -366,6 +471,7 @@ onBeforeUnmount(() => {
                 <template v-else>{{ expandedProduct.name.slice(0, 1) }}</template>
               </span>
               <div>
+                <span v-if="availableCategories.length" class="sh-modal__type">{{ typeBadgeLabel(expandedProduct.type) }}</span>
                 <h2 class="sh-modal__title">{{ expandedProduct.name }}</h2>
                 <span class="sh-price sh-price--big">
                   <s v-if="discountPct(expandedProduct)">{{ rub(expandedProduct.old_price) }}</s>
@@ -412,7 +518,21 @@ onBeforeUnmount(() => {
 .sh-main { grid-area: main; }
 .sh-cart-wrap { grid-area: cart; align-self: start; }
 .sh-after { grid-area: after; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.sh-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sh-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.sh-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sh-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sh-tab { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--s-line); background: var(--s-surface); color: var(--s-muted); font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: border-color 0.15s, color 0.15s, background-color 0.15s; }
+.sh-tab:hover { border-color: var(--s-line-2); color: var(--s-text); }
+.sh-tab.is-active { color: var(--acc-contrast, #fff); background: rgba(var(--acc-rgb, 139, 92, 246), 0.18); border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.55); }
+.sh-tab__cnt { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; background: rgba(255, 255, 255, 0.08); color: inherit; }
+.sh-tab.is-active .sh-tab__cnt { background: var(--acc, #8b5cf6); color: var(--acc-contrast, #fff); }
+.sh-search { position: relative; flex: 0 1 230px; min-width: 180px; }
+.sh-search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; fill: var(--s-muted); pointer-events: none; }
+.sh-search__input { width: 100%; height: 38px; padding: 0 12px 0 34px; border-radius: 12px; border: 1px solid var(--s-line); background: var(--s-surface); color: var(--s-text); font: inherit; font-size: 0.88rem; outline: none; transition: border-color 0.15s; }
+.sh-search__input::placeholder { color: var(--s-muted); }
+.sh-search__input:focus { border-color: rgba(var(--acc-rgb, 139, 92, 246), 0.55); }
+.sh-type-pill { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: rgba(243, 244, 248, 0.92); background: rgba(12, 13, 19, 0.76); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); }
+.sh-modal__type { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-bottom: 6px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--acc-pale, #c4b5fd); background: rgba(var(--acc-rgb, 139, 92, 246), 0.16); border: 1px solid rgba(var(--acc-rgb, 139, 92, 246), 0.35); }
 .sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
 .sh-skel { height: 420px; border-radius: 18px; }
 
